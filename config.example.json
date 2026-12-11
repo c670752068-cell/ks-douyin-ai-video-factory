@@ -1,0 +1,13 @@
+{
+  "llm_provider": "qwen",
+  "dashscope_api_key": "YOUR_ALIBABA_QWEN_API_KEY",
+  "dashscope_base_url": "auto",
+  "qwen_model": "qwen3.8-flash",
+  "qwen_vl_model": "qwen3.8-flash",
+  "tts_provider": "qwen3_tts",
+  "qwen3_persona": "girl_excited",
+  "tts_rate": "+8%",
+  "batch_mode": "auto",
+  "variants_per_item": 1,
+  "max_workers": 2
+}

@@ -1,0 +1,311 @@
+import re
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .asr_llm import sanitize_filename
+from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config
+
+KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
+
+
+class KuaishouPublisherManager:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.publishing = False
+        self.login_open = False
+        self.stop_requested = False
+        self.total = 0
+        self.completed = 0
+        self.failed = 0
+        self.logs: List[str] = []
+
+    def log(self, msg: str) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        with self._lock:
+            self.logs.append(f"[{ts}] {msg}")
+            if len(self.logs) > 250:
+                self.logs = self.logs[-250:]
+
+    def list_accounts(self) -> List[str]:
+        KS_ACCOUNTS_DIR.mkdir(parents=True, exist_ok=True)
+        accs = sorted([d.name for d in KS_ACCOUNTS_DIR.iterdir() if d.is_dir()])
+        if not accs:
+            default_dir = KS_ACCOUNTS_DIR / "默认快手号1"
+            default_dir.mkdir(parents=True, exist_ok=True)
+            accs = ["默认快手号1"]
+        return accs
+
+    def get_status(self) -> Dict[str, Any]:
+        with self._lock:
+            return {
+                "publishing": self.publishing,
+                "login_open": self.login_open,
+                "total": self.total,
+                "completed": self.completed,
+                "failed": self.failed,
+                "accounts": self.list_accounts(),
+                "logs": list(self.logs[-100:]),
+            }
+
+    def request_stop(self) -> None:
+        with self._lock:
+            if self.publishing:
+                self.stop_requested = True
+        self.log("⚠️ 已请求停止后续快手自动上传任务...")
+
+    def open_account_login_window(self, account_name: str) -> Dict[str, Any]:
+        clean_acc = sanitize_filename(account_name or "默认快手号1", max_len=28)
+        with self._lock:
+            if self.login_open or self.publishing:
+                return {"ok": False, "error": "当前已有快手浏览器窗口正在运行，请先关闭该窗口后再操作。"}
+            self.login_open = True
+
+        profile_dir = KS_ACCOUNTS_DIR / clean_acc
+        profile_dir.mkdir(parents=True, exist_ok=True)
+
+        def _login_worker() -> None:
+            try:
+                from playwright.sync_api import sync_playwright
+
+                self.log(f"📱 正在打开快手账号【{clean_acc}】专属浏览器窗口，请用手机快手扫码登录（登录成功后直接关闭该浏览器窗口即可永久保存登录态）...")
+                with sync_playwright() as p:
+                    ctx = p.chromium.launch_persistent_context(
+                        user_data_dir=str(profile_dir),
+                        channel="msedge",
+                        headless=False,
+                        viewport={"width": 1280, "height": 860},
+                        args=["--disable-blink-features=AutomationControlled"],
+                    )
+                    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                    page.goto(KS_PUBLISH_URL, timeout=60_000)
+
+                    # Wait passively until user finishes scanning QR code and closes the window
+                    while len(ctx.pages) > 0:
+                        try:
+                            ctx.pages[0].wait_for_timeout(1000)
+                        except Exception:
+                            break
+                    try:
+                        ctx.close()
+                    except Exception:
+                        pass
+                self.log(f"✅ 快手账号【{clean_acc}】浏览器已关闭，登录状态已保存至本地独立目录！")
+            except Exception as e:
+                self.log(f"❌ 打开快手登录浏览器失败: {str(e)[:180]}")
+            finally:
+                with self._lock:
+                    self.login_open = False
+
+        threading.Thread(target=_login_worker, daemon=True).start()
+        return {"ok": True, "account": clean_acc}
+
+    def collect_latest_batch_records(self, batch_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+        """Reads video records from a batch folder (via publish_manifest.csv or .mp4 + .txt files)."""
+        target_dir = batch_dir
+        if target_dir is None or not target_dir.exists():
+            batches = sorted(
+                [d for d in OUTPUT_DIR.iterdir() if d.is_dir() and d.name.startswith("batch_")],
+                key=lambda x: x.stat().st_mtime,
+                reverse=True,
+            )
+            if not batches:
+                return []
+            target_dir = batches[0]
+
+        records: List[Dict[str, Any]] = []
+        for mp4 in sorted(target_dir.glob("*.mp4")):
+            txt_p = mp4.with_suffix(".txt")
+            caption = txt_p.read_text(encoding="utf-8").strip() if txt_p.exists() else mp4.stem
+            # Extract leading product ID or product name before first underscore
+            parts = mp4.stem.split("_")
+            prod_kw = parts[0] if parts else ""
+            if len(parts) >= 2 and parts[0].isdigit():
+                prod_kw = parts[0]  # Exact numeric product ID takes highest priority for cart search!
+            records.append({
+                "output_path": str(mp4),
+                "filename": mp4.name,
+                "full_caption": caption,
+                "product_kw": prod_kw,
+            })
+        return records
+
+    def start_publish_batch(
+        self,
+        records: Optional[List[Dict[str, Any]]] = None,
+        account_name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        cfg = load_config()
+        acc = sanitize_filename(account_name or cfg.get("ks_default_account", "默认快手号1"), 28)
+        items = records if records is not None else self.collect_latest_batch_records()
+        if not items:
+            return {"ok": False, "error": "没有找到待上传的成片视频，请先执行一次批量生产。"}
+
+        with self._lock:
+            if self.publishing or self.login_open:
+                return {"ok": False, "error": "当前已有快手浏览器任务正在运行中。"}
+            self.publishing = True
+            self.stop_requested = False
+            self.total = len(items)
+            self.completed = 0
+            self.failed = 0
+
+        threading.Thread(target=self._publish_worker, args=(items, acc), daemon=True).start()
+        return {"ok": True, "queued": len(items), "account": acc}
+
+    def _publish_worker(self, items: List[Dict[str, Any]], account_name: str) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+
+            cfg = load_config()
+            default_kw = (cfg.get("ks_default_product_kw") or "").strip()
+            auto_click_pub = bool(cfg.get("ks_auto_click_publish", True))
+            interval_sec = max(5, int(cfg.get("ks_publish_interval_sec", 25)))
+
+            profile_dir = KS_ACCOUNTS_DIR / account_name
+            profile_dir.mkdir(parents=True, exist_ok=True)
+
+            self.log(f"🚀 启动快手自动上传发布：账号【{account_name}】| 待发 {len(items)} 条")
+
+            with sync_playwright() as p:
+                ctx = p.chromium.launch_persistent_context(
+                    user_data_dir=str(profile_dir),
+                    channel="msedge",
+                    headless=False,
+                    viewport={"width": 1320, "height": 880},
+                    args=["--disable-blink-features=AutomationControlled"],
+                )
+                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+
+                for idx, rec in enumerate(items, start=1):
+                    if self.stop_requested:
+                        self.log("⏹ 已按请求中止后续视频发布。")
+                        break
+
+                    mp4_path = Path(rec["output_path"])
+                    if not mp4_path.exists():
+                        with self._lock:
+                            self.failed += 1
+                        self.log(f"❌ [{idx}/{len(items)}] 文件不存在: {mp4_path}")
+                        continue
+
+                    try:
+                        self.log(f"📤 [{idx}/{len(items)}] 正在打开快手发布页并上传: {mp4_path.name}")
+                        page.goto(KS_PUBLISH_URL, timeout=60_000)
+                        page.wait_for_timeout(2500)
+
+                        # If user has not logged in yet, wait passively for them to scan QR in the visible window
+                        if "passport.kuaishou.com" in page.url or page.locator("text=扫码登录").count() > 0:
+                            self.log("⚠️ 检测到当前账号尚未登录，请在弹出的浏览器窗口中用手机快手扫码登录（登录完成后将自动继续上传）...")
+                            page.wait_for_selector('input[type="file"]', state="attached", timeout=180_000)
+
+                        file_input = page.locator('input[type="file"][accept*="video"], input[type="file"]').first
+                        file_input.wait_for(state="attached", timeout=45_000)
+                        file_input.set_input_files(str(mp4_path))
+                        self.log("⏳ 视频文件已注入，正在填写标题与话题标签...")
+                        page.wait_for_timeout(3500)
+
+                        # Fill caption & hashtags
+                        caption_txt = rec.get("full_caption") or rec.get("title") or mp4_path.stem
+                        editor = page.locator(
+                            'div[contenteditable="true"], textarea[placeholder*="作品"], textarea[placeholder*="合适的话题"]'
+                        ).first
+                        if editor.count() > 0:
+                            editor.click()
+                            page.keyboard.press("Control+A")
+                            page.keyboard.press("Backspace")
+                            # Type title and hashtags cleanly so Kuaishou activates hashtag pills
+                            for token in re.split(r"(\s+)", caption_txt):
+                                if token.startswith("#"):
+                                    page.keyboard.type(token, delay=35)
+                                    page.wait_for_timeout(450)
+                                    page.keyboard.press("Space")
+                                else:
+                                    page.keyboard.type(token, delay=15)
+
+                        # Optional Product Yellow-Cart Matching (关联商品)
+                        prod_kw = default_kw or str(rec.get("product_kw") or "").strip()
+                        if prod_kw:
+                            self._try_mount_kuaishou_product(page, prod_kw)
+
+                        # Wait for video upload completion (up to 180s)
+                        self.log("⏳ 正在等待快手云端转码/上传完成...")
+                        pub_btn = page.locator('button:has-text("发布"), div[role="button"]:has-text("发布")').last
+                        ready = False
+                        for _ in range(90):
+                            page.wait_for_timeout(2000)
+                            uploading = page.locator('text=/上传中|取消上传/').count() > 0
+                            if not uploading and pub_btn.count() > 0 and pub_btn.is_enabled():
+                                ready = True
+                                break
+
+                        if not ready:
+                            raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
+
+                        if auto_click_pub:
+                            pub_btn.click()
+                            page.wait_for_timeout(4000)
+                            with self._lock:
+                                self.completed += 1
+                            self.log(f"✅ [{idx}/{len(items)}] 快手自动发布成功: {mp4_path.name}")
+                        else:
+                            with self._lock:
+                                self.completed += 1
+                            self.log(f"✅ [{idx}/{len(items)}] 已填好视频/标题/挂车（半自动确认模式，请在窗口点击发布）")
+                            page.wait_for_timeout(8000)
+
+                        if idx < len(items) and not self.stop_requested:
+                            self.log(f"🕒 防刷屏间隔等待 {interval_sec} 秒后继续下一条...")
+                            time.sleep(interval_sec)
+
+                    except Exception as item_err:
+                        with self._lock:
+                            self.failed += 1
+                        self.log(f"❌ [{idx}/{len(items)}] 上传异常: {str(item_err)[:160]}")
+
+                try:
+                    ctx.close()
+                except Exception:
+                    pass
+            self.log(f"🎉 快手批量发布队列结束：成功 {self.completed} 条，失败 {self.failed} 条。")
+        except Exception as e:
+            self.log(f"❌ 快手发布引擎异常: {str(e)[:180]}")
+        finally:
+            with self._lock:
+                self.publishing = False
+
+    def _try_mount_kuaishou_product(self, page: Any, prod_kw: str) -> None:
+        """Attempts to click Kuaishou's product association entry and select matching product in user's shelf."""
+        try:
+            add_prod_loc = page.locator('text=/关联商品|添加商品|小黄车|带货商品/').first
+            if add_prod_loc.count() == 0:
+                self.log(f"ℹ️ 当前页面未显示【关联商品】入口（请确认账号已开通快手带货权限），跳过自动挂车。")
+                return
+            add_prod_loc.click()
+            page.wait_for_timeout(1800)
+
+            search_inp = page.locator('input[placeholder*="商品"], input[placeholder*="搜索"], input[placeholder*="ID"]').last
+            if search_inp.count() > 0:
+                search_inp.fill(prod_kw)
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(2000)
+
+            # Select first radio/checkbox inside product modal
+            item_chk = page.locator('.ant-modal input[type="checkbox"], .ant-modal input[type="radio"], [class*="modal"] [class*="checkbox"]').first
+            if item_chk.count() > 0:
+                item_chk.click()
+                page.wait_for_timeout(600)
+                confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last
+                if confirm_btn.count() > 0:
+                    confirm_btn.click()
+                    page.wait_for_timeout(1000)
+                    self.log(f"🛒 已自动搜索并挂载快手小黄车商品: [{prod_kw}]")
+                    return
+            self.log(f"ℹ️ 选品车中未搜到关键词 [{prod_kw}]，已跳过挂车。")
+        except Exception as e:
+            self.log(f"ℹ️ 自动挂小黄车跳过 ({str(e)[:60]})")
+
+
+ks_publisher = KuaishouPublisherManager()

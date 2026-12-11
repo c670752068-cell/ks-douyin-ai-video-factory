@@ -1,0 +1,19 @@
+# Local API keys & runtime state (NEVER commit secrets!)
+config.json
+
+# Large binary tools & runtime logs
+bin/*.exe
+bin/*.dll
+logs/
+
+# User media workspace & browser login profiles
+workspace/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.spec

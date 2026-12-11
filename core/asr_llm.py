@@ -1,0 +1,367 @@
+import base64
+import json
+import os
+import random
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+
+from .config import resolve_alibaba_base_url
+from .ffmpeg_utils import extract_audio_wav, extract_keyframes
+
+_WHISPER_MODEL = None
+_WHISPER_SIZE_LOADED = None
+
+KUAISHOU_PERSONA_HOOKS = [
+    "【省钱平替反问风】开头用性价比反差提问留人，语气像闺蜜淘到便宜好货忍不住分享",
+    "【实在老铁实测风】不整虚的，直接上来展示它到底多实用、解决啥痛点，接地气有信任感",
+    "【高颜值惊喜种草风】刚拆快递就被颜值和质感惊艳到，口语活泼自然",
+    "【居家日常刚需风】从日常居家生活场景切入，自然带出舒服好用的真实体验",
+    "【后悔没早买分享风】用生活化聊天口吻讲拿到手试了一下真香，节奏紧凑不拖泥带水",
+    "【快节奏卖点直给风】前2秒直接亮核心亮点，每句话一个实在卖点，干脆利落",
+]
+
+
+def sanitize_filename(name: str, max_len: int = 48) -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|\r\n\t]+', "", name).strip()
+    cleaned = re.sub(r"\s+", "_", cleaned)
+    return (cleaned[:max_len] or "好物视频").strip("._ ")
+
+
+def parse_product_meta_from_filename(video_path: Path, parent_group: Optional[str] = None) -> Dict[str, str]:
+    stem = video_path.stem
+    product_id = ""
+    m_id = re.match(r"^([A-Za-z0-9\-]{3,24})[_\-\s]+(.+)$", stem)
+    if m_id and any(ch.isdigit() for ch in m_id.group(1)):
+        product_id = m_id.group(1)
+        rest = m_id.group(2)
+    else:
+        rest = stem
+
+    hashtags = re.findall(r"#([^\s#_❗!？?，,。～~😍🐷]+)", rest)
+    clean_desc = re.sub(r"#[^\s#_]+", " ", rest)
+    clean_desc = re.sub(r"[_\-]+", " ", clean_desc).strip()
+
+    if parent_group and parent_group not in ("input", "videos"):
+        product_name = parent_group
+    elif hashtags:
+        generic = {
+            "好物分享", "日常好物分享", "平价实用好物", "实用主义好物", "神奇好物",
+            "快手好物", "居家好物", "种草", "可爱到犯规", "晒晒今天穿的鞋",
+        }
+        specific = [h for h in hashtags if h not in generic and len(h) <= 10]
+        product_name = specific[0] if specific else (clean_desc[:10] or "实用好物")
+    else:
+        product_name = clean_desc[:12] if clean_desc else "实用好物"
+
+    # Strip emoji from product_name used in file prefix for maximum publisher software compatibility
+    clean_pname = re.sub(r"[^\w\u4e00-\u9fff\-]", "", product_name)[:14] or "好物"
+    product_prefix = f"{product_id}_{clean_pname}" if product_id else clean_pname
+    return {
+        "product_id": product_id,
+        "product_name": clean_pname,
+        "product_prefix": sanitize_filename(product_prefix),
+        "raw_hint": f"{clean_desc} {' '.join(hashtags)}".strip()[:220],
+    }
+
+
+def transcribe_local_whisper(video_path: Path, work_dir: Path, model_size: str = "base") -> str:
+    global _WHISPER_MODEL, _WHISPER_SIZE_LOADED
+    wav_path = work_dir / "orig_audio.wav"
+    if not extract_audio_wav(video_path, wav_path):
+        return ""
+    try:
+        from faster_whisper import WhisperModel
+        if _WHISPER_MODEL is None or _WHISPER_SIZE_LOADED != model_size:
+            try:
+                _WHISPER_MODEL = WhisperModel(model_size, device="cuda", compute_type="float16")
+            except Exception:
+                _WHISPER_MODEL = WhisperModel(model_size, device="cpu", compute_type="int8")
+            _WHISPER_SIZE_LOADED = model_size
+        segments, _ = _WHISPER_MODEL.transcribe(str(wav_path), language="zh", beam_size=2, vad_filter=True)
+        texts = [seg.text.strip() for seg in segments if seg.text and seg.text.strip()]
+        return "，".join(texts)
+    except Exception:
+        return ""
+
+
+def _call_chat_with_fallback(client: Any, candidate_models: List[str], messages: List[Dict[str, Any]], max_tokens: int = 500, temperature: float = 0.7) -> Tuple[str, str]:
+    last_err = None
+    seen = []
+    for m in candidate_models:
+        if not m or m in seen:
+            continue
+        seen.append(m)
+        try:
+            resp = client.chat.completions.create(
+                model=m,
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                extra_body={"enable_thinking": False},
+            )
+            txt = (resp.choices[0].message.content or "").strip()
+            if txt:
+                return txt, m
+        except Exception as e:
+            # Retry without extra_body if non-Qwen provider rejects enable_thinking
+            try:
+                resp = client.chat.completions.create(
+                    model=m,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                )
+                txt = (resp.choices[0].message.content or "").strip()
+                if txt:
+                    return txt, m
+            except Exception as e2:
+                last_err = e2
+    raise RuntimeError(f"模型调用失败 ({seen}): {last_err}")
+
+
+def analyze_video_with_qwen_vl(
+    video_path: Path,
+    work_dir: Path,
+    dashscope_api_key: str,
+    cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Extracts 4 keyframes and uses Alibaba Qwen multimodal model (e.g. qwen3.8-flash / qwen3.7-plus / qwen-vl-plus)
+    to extract BOTH:
+      1. Accurate product selling points & original caption meaning
+      2. Spatial layout (`product_at_bottom`, `has_old_subtitle`, `old_subtitle_y_pct`) so shoes/floor items
+         are never chopped off while old burned-in captions are cleanly blurred/cropped!
+    """
+    default_layout = {
+        "summary": "",
+        "has_old_subtitle": True,
+        "old_subtitle_y_pct": 0.78,
+        "product_at_bottom": False,
+        "vl_model_used": "",
+    }
+    if not dashscope_api_key:
+        return default_layout
+
+    frames = extract_keyframes(video_path, work_dir / "keyframes", count=4)
+    if not frames:
+        return default_layout
+
+    # Stitch 4 keyframes into a single compact 2x2 grid (~45KB) so Qwen-VL responds in ~1.5s!
+    from PIL import Image
+    imgs = [Image.open(fp).convert("RGB").resize((360, 640)) for fp in frames[:4]]
+    while len(imgs) < 4:
+        imgs.append(imgs[-1])
+    grid = Image.new("RGB", (720, 1280))
+    grid.paste(imgs[0], (0, 0))
+    grid.paste(imgs[1], (360, 0))
+    grid.paste(imgs[2], (0, 640))
+    grid.paste(imgs[3], (360, 640))
+    grid_path = work_dir / "keyframes" / "grid_2x2.jpg"
+    grid.save(str(grid_path), format="JPEG", quality=78)
+    b64 = base64.b64encode(grid_path.read_bytes()).decode("ascii")
+
+    from openai import OpenAI
+    base_url = resolve_alibaba_base_url(dashscope_api_key, cfg.get("dashscope_base_url", "auto"))
+    client = OpenAI(api_key=dashscope_api_key, base_url=base_url, timeout=18.0)
+
+    content_blocks: List[Dict[str, Any]] = [
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+        {
+            "type": "text",
+            "text": (
+                "这是同一款带货短视频按左上、右上、左下、右下拼接的4张关键帧。请分析每个单格画面并严格只输出如下 JSON（不要解释）：\n"
+                "{\n"
+                '  "summary": "80字内概括商品名称、外观材质特点与展示的真实卖点",\n'
+                '  "has_old_subtitle": true或false(单格画面中下部是否有原视频自带的中文硬字幕),\n'
+                '  "old_subtitle_y_pct": 0.78(单格画面内原字幕中心距离该单格顶部的高度比例0.0~1.0),\n'
+                '  "product_at_bottom": true或false(单格画面底部78%~95%区域是否有核心商品如穿在脚上的鞋子/拖鞋；桌面中上部小摆件填false，鞋子/拖鞋填true)\n'
+                "}"
+            ),
+        },
+    ]
+
+    candidates = [
+        cfg.get("qwen_vl_model", "qwen3.8-flash"),
+        "qwen3.8-flash",
+        "qwen3.7-plus",
+    ]
+    raw_txt, used_m = _call_chat_with_fallback(
+        client,
+        candidates,
+        [{"role": "user", "content": content_blocks}],
+        max_tokens=320,
+        temperature=0.2,
+    )
+
+    m_json = re.search(r"\{[\s\S]*\}", raw_txt)
+    if m_json:
+        try:
+            data = json.loads(m_json.group(0))
+            y_pct = float(data.get("old_subtitle_y_pct", 0.78))
+            y_pct = max(0.55, min(0.92, y_pct))
+            return {
+                "summary": str(data.get("summary", "")).strip(),
+                "has_old_subtitle": bool(data.get("has_old_subtitle", True)),
+                "old_subtitle_y_pct": y_pct,
+                "product_at_bottom": bool(data.get("product_at_bottom", False)),
+                "vl_model_used": used_m,
+            }
+        except Exception:
+            pass
+
+    default_layout["summary"] = raw_txt[:180]
+    default_layout["vl_model_used"] = used_m
+    return default_layout
+
+
+def generate_kuaishou_copy(
+    product_meta: Dict[str, str],
+    visual_summary: str,
+    orig_transcript: str,
+    target_sec: float,
+    cfg: Dict[str, Any],
+    variant_idx: int = 1,
+    rng: Optional[random.Random] = None,
+) -> Dict[str, Any]:
+    """
+    Adapts script length seamlessly from 8~10s short videos (3~4 snappy lines)
+    up to 45s detailed review videos (8~10 lines), powered by Alibaba Qwen or DeepSeek.
+    """
+    r = rng or random.Random()
+    persona = KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
+
+    # Support 7s~42s adaptive duration (e.g. 10s source video -> ~9s punchy 3-line script!)
+    target_clamped = max(6.8, min(42.0, target_sec))
+    target_chars = max(24, int(round(target_clamped * 4.2)))
+    num_lines = max(2, min(11, int(round(target_chars / 12.5))))
+
+    provider = cfg.get("llm_provider", "qwen")
+    dashscope_key = (cfg.get("dashscope_api_key") or "").strip()
+    deepseek_key = (cfg.get("deepseek_api_key") or "").strip()
+
+    use_ali = (provider == "qwen" and dashscope_key) or (not deepseek_key and dashscope_key)
+    use_ds = (provider == "deepseek" and deepseek_key) or (not dashscope_key and deepseek_key)
+
+    if provider != "offline" and (use_ali or use_ds):
+        from openai import OpenAI
+        if use_ali:
+            base_url = resolve_alibaba_base_url(dashscope_key, cfg.get("dashscope_base_url", "auto"))
+            client = OpenAI(api_key=dashscope_key, base_url=base_url, timeout=35.0)
+            candidates = [
+                cfg.get("qwen_model", "qwen3.7-plus"),
+                "qwen3.8-flash",
+                "qwen3.7-plus",
+                "qwen-plus",
+            ]
+        else:
+            base_url = cfg.get("deepseek_base_url", "https://api.deepseek.com")
+            client = OpenAI(api_key=deepseek_key, base_url=base_url, timeout=35.0)
+            candidates = [cfg.get("deepseek_model", "deepseek-chat"), "deepseek-chat"]
+
+        sys_prompt = (
+            "你是快手和抖音千万级好物带货短视频金牌口播编导。请根据商品真实信息创作一条100%过原创查重、听起来像真人闺蜜/老铁随口安利的种草口播稿和短标题。\n"
+            "严格要求：\n"
+            "1. 【去机器感核心】必须用连贯、有呼吸感的生活大白话（适当带“说实话、你看、哇塞、真的、呀、呢”等自然口语词），严禁写成四字/七字电报体或说明书排比句！\n"
+            "2. 与原文案用词差异度大于65%（重做吸睛开头钩子），但商品外观和真实功能必须100%一致；\n"
+            "3. 严禁出现违禁极限词（如：全网第一、最便宜、绝对、国家级、顶级、100%）；\n"
+            f"4. 本条视频目标时长约 {target_clamped:.1f} 秒！全文总字数严格控制在 {target_chars} 字左右，按自然说话气口拆成 {num_lines} 句单行短句（每句 9~14 个字，前后句之间语气要连贯顺畅！）；\n"
+            "5. 只输出合法 JSON：\n"
+            '{"title": "12到20字吸睛短标题(不含话题和表情)", "hashtags": ["#话题1", "#话题2", "#话题3"], "script_lines": ["连贯口语短句1", "连贯口语短句2"]}'
+        )
+        user_prompt = (
+            f"【风格角度】：{persona}\n"
+            f"【商品名称与原标题提示】：{product_meta.get('raw_hint') or product_meta.get('product_name')}\n"
+            f"【AI视觉看片提取的真实卖点】：{visual_summary or '实物细节展示'}\n"
+            f"【原音频参考(严禁照抄原句)】：{orig_transcript or '请依据画面卖点与商品提示创作'}\n"
+            f"【裂变批次种子】：V{variant_idx}-{r.randint(1000,9999)}"
+        )
+
+        raw_txt, used_m = _call_chat_with_fallback(
+            client,
+            candidates,
+            [
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_tokens=550,
+            temperature=0.85,
+        )
+        m_json = re.search(r"\{[\s\S]*\}", raw_txt)
+        if m_json:
+            parsed = json.loads(m_json.group(0))
+            lines = [str(x).strip() for x in parsed.get("script_lines", []) if str(x).strip()]
+            title = sanitize_filename(str(parsed.get("title", "")).strip(), max_len=26)
+            tags = [str(t).strip() for t in parsed.get("hashtags", []) if str(t).strip()]
+            tags = [t if t.startswith("#") else f"#{t}" for t in tags][:4]
+            if lines and title:
+                return {
+                    "title": title,
+                    "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#快手好物推荐", "#平价实用好物"],
+                    "script_lines": lines,
+                    "llm_used": used_m,
+                }
+
+    # Offline fallback (adapts line count to short 10s vs long 40s videos!)
+    pname = product_meta.get("product_name", "实用好物")
+    pool_lines = [
+        f"刚拿到手的这个{pname}，真的太让人惊喜了",
+        "颜值在线不说，做工和质感也特别扎实",
+        "细节设计特别贴心，日常用起来顺手又舒服",
+        "关键价格还特别实在，性价比直接拉满了",
+        "平时家里备上一个，幸福感一下子就上来了",
+        "喜欢的姐妹趁划算赶紧安排，真不踩雷",
+    ]
+    chosen_lines = pool_lines[: max(2, min(len(pool_lines), num_lines))]
+    return {
+        "title": sanitize_filename(f"颜值高又实用的{pname}入手太值了", max_len=26),
+        "hashtags": [f"#{pname}", "#快手好物推荐", "#日常好物分享"],
+        "script_lines": chosen_lines,
+        "llm_used": "offline-template",
+    }
+
+
+def test_api_connections(cfg: Dict[str, Any]) -> Dict[str, str]:
+    results: Dict[str, str] = {}
+    from openai import OpenAI
+
+    ali_key = (cfg.get("dashscope_api_key") or "").strip()
+    if ali_key:
+        try:
+            base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
+            client = OpenAI(api_key=ali_key, base_url=base_url, timeout=15.0)
+            txt, used_m = _call_chat_with_fallback(
+                client,
+                [cfg.get("qwen_model", "qwen3.7-plus"), "qwen3.8-flash", "qwen-plus"],
+                [{"role": "user", "content": "回复OK"}],
+                max_tokens=12,
+                temperature=0.1,
+            )
+            results["dashscope"] = f"✅ 阿里接口连接成功 (模型: {used_m} | 节点: {base_url.split('//')[-1].split('/')[0]})"
+        except Exception as e:
+            results["dashscope"] = f"❌ 连接失败: {str(e)[:120]}"
+    else:
+        results["dashscope"] = "未填写阿里密钥"
+
+    ds_key = (cfg.get("deepseek_api_key") or "").strip()
+    if ds_key:
+        try:
+            client = OpenAI(
+                api_key=ds_key,
+                base_url=cfg.get("deepseek_base_url", "https://api.deepseek.com"),
+                timeout=15.0,
+            )
+            r = client.chat.completions.create(
+                model=cfg.get("deepseek_model", "deepseek-chat"),
+                messages=[{"role": "user", "content": "回复OK"}],
+                max_tokens=10,
+            )
+            results["deepseek"] = f"✅ DeepSeek连接成功 ({(r.choices[0].message.content or '').strip()})"
+        except Exception as e:
+            results["deepseek"] = f"❌ 连接失败: {str(e)[:120]}"
+    else:
+        results["deepseek"] = "未填写(当前全套使用阿里即可)"
+
+    return results

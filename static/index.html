@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>抖音快手 AI 带货视频全自动工厂</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #172033;
+    --panel2: #1f2b44;
+    --border: #2e3d59;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #f97316;
+    --accent-hover: #ea580c;
+    --green: #22c55e;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    user-select: none;
+  }
+  input, textarea, .log-box { user-select: text; }
+  header {
+    background: linear-gradient(90deg, #172033 0%, #0b1120 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 13px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .badge {
+    font-size: 12px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(34,197,94,0.14);
+    color: #4ade80;
+    border: 1px solid rgba(34,197,94,0.35);
+    font-weight: 600;
+  }
+  .tabs {
+    max-width: 1420px;
+    margin: 14px auto 0;
+    padding: 0 22px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 10px 20px;
+    border-radius: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .container {
+    max-width: 1420px;
+    margin: 0 auto;
+    padding: 16px 22px 42px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+  }
+  @media (max-width: 1050px) { .container { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 15.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 9px;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 11px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 11px; }
+  .field { margin-bottom: 11px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    width: 100%;
+    padding: 8.5px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0b1120;
+    color: var(--text);
+    font-size: 13.5px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 150px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .input-group { display: flex; gap: 8px; }
+  .input-group input, .input-group select { flex: 1; }
+  button {
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 8.5px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  button:hover { background: #2c3c5e; }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    font-size: 15.5px;
+    padding: 12px 22px;
+    width: 100%;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-green { background: #16a34a; border-color: #16a34a; }
+  .btn-green:hover { background: #15803d; }
+  .btn-danger { background: var(--danger); border-color: var(--danger); }
+  .btn-preset { font-size: 12px; padding: 5px 11px; }
+  .btn-preset.active { background: var(--accent); border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .scan-banner {
+    background: rgba(56,189,248,0.1);
+    border: 1px solid rgba(56,189,248,0.3);
+    color: #7dd3fc;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  .progress-wrap {
+    background: #0b1120;
+    border-radius: 999px;
+    height: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin: 10px 0 7px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f97316, #22c55e);
+    transition: width 0.3s;
+  }
+  .log-box {
+    background: #070b14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    height: 235px;
+    overflow-y: auto;
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+  }
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 11px;
+    max-height: 520px;
+    overflow-y: auto;
+  }
+  .v-item {
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .v-item video {
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    background: #000;
+    border-radius: 6px;
+    display: block;
+    margin-bottom: 5px;
+  }
+  .v-title { font-weight: 600; color: #f8fafc; word-break: break-all; margin-bottom: 2px; }
+  .v-meta { color: var(--muted); font-size: 11px; }
+  .chk-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 9px 0; font-size: 12.8px; }
+  .chk-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; margin: 0; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span style="font-size:26px;">🎬</span>
+    <div>
+      <h1>抖音快手 AI 带货视频全自动工厂 (桌面版)</h1>
+      <div style="font-size:12px;color:var(--muted);">链接自动下载 / 热目录监听 ➔ 阿里千问视觉看片 + 3.0默认网红女声 ➔ 快手多号扫码自动上传挂小黄车</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span id="gpuBadge" class="badge">正在检测硬件加速...</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tabBtn1" onclick="switchTab(1)">🎬 ① AI 批量视频重制主控台</button>
+  <button class="tab-btn" id="tabBtn2" onclick="switchTab(2)">📥 ② 贴链接下载 & 下载器热联动</button>
+  <button class="tab-btn" id="tabBtn3" onclick="switchTab(3)">🚀 ③ 快手扫码登录 & 自动上传挂车发布</button>
+</div>
+
+<div class="container">
+  <!-- Left Column: Tabbed Controls -->
+  <div>
+    <!-- TAB 1: AI Remix Studio -->
+    <div class="tab-pane active" id="tabPane1">
+      <div class="card">
+        <h2><span>素材目录与裂变模式（支持 1000+ 条队列）</span></h2>
+        <div class="field">
+          <label>输入原视频文件夹（可放1000个单品视频，也可按商品建子文件夹放几十条同款视频）</label>
+          <div class="input-group">
+            <input type="text" id="input_dir" />
+            <button onclick="pickFolder('input_dir')">📁 选择目录</button>
+            <button onclick="openExplorer('input_dir')">打开</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>导出成品文件夹（自动输出 MP4 + 同名TXT + Excel清单）</label>
+          <div class="input-group">
+            <input type="text" id="output_dir" />
+            <button onclick="pickFolder('output_dir')">📁 选择目录</button>
+            <button onclick="openExplorer('output_dir')">打开</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>批量组合模式（两种模式全兼容）</label>
+            <select id="batch_mode" onchange="scanTasks()">
+              <option value="auto">智能自动识别（单文件一拖N，子文件夹同品跨片混剪）</option>
+              <option value="single_fission">模式A：单视频一拖N裂变（1000个不同商品各自切分镜重排）</option>
+              <option value="multi_pool">模式B：同商品多视频跨片混剪（跨不同博主视频抽镜头）</option>
+            </select>
+          </div>
+          <div>
+            <label>每个商品 / 每条视频裂变生成条数</label>
+            <input type="number" id="variants_per_item" min="1" max="500" value="1" onchange="scanTasks()" />
+          </div>
+        </div>
+        <div class="chk-row">
+          <label style="color:#38bdf8;font-weight:700;">
+            <input type="checkbox" id="watch_folder_enabled" onchange="saveAllConfig()" />
+            🔄 开启【热目录全自动监听】（外部下载软件一旦往输入目录落盘新视频，自动开始 AI 制作！）
+          </label>
+          <label style="color:#4ade80;font-weight:700;">
+            <input type="checkbox" id="auto_publish_after_remix" onchange="saveAllConfig()" />
+            🚀 AI 制作完成后【自动接力上传发布到快手】
+          </label>
+        </div>
+        <div id="scanBanner" class="scan-banner">正在扫描输入目录...</div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>AI 大模型与网红语音配置（已锁定确认好的阿里 3.0 网红女声）</span>
+          <button onclick="testKeys()" id="btnTestKeys">🔌 测试 API 连通性</button>
+        </h2>
+        <div class="row">
+          <div>
+            <label>阿里通义千问 API Key（自动兼容 sk-sp 套餐 / sk-ws 按量 / 百炼 Key）</label>
+            <input type="password" id="dashscope_api_key" placeholder="sk-sp-... 或 sk-..." />
+          </div>
+          <div>
+            <label>DeepSeek API Key（选填，留空即全套用阿里）</label>
+            <input type="password" id="deepseek_api_key" placeholder="留空即全套使用阿里千问" />
+          </div>
+        </div>
+        <div id="keyTestResult" class="hint" style="color:#4ade80;margin-bottom:8px;"></div>
+
+        <div class="row-3">
+          <div>
+            <label>文案改写与视觉大模型</label>
+            <select id="llm_provider">
+              <option value="qwen">阿里通义千问 Qwen3.8（套餐0额外扣费）</option>
+              <option value="deepseek">DeepSeek-V3</option>
+              <option value="offline">离线免Key测试模板</option>
+            </select>
+          </div>
+          <div>
+            <label>AI 种草配音引擎</label>
+            <select id="tts_provider" onchange="toggleTtsBoxes()">
+              <option value="qwen3_tts">✨ 阿里 3.0 旗舰真人网红女声（默认锁定）</option>
+              <option value="clone_cosy2">🧬 1:1 克隆原视频/样本库网红原声</option>
+              <option value="doubao">🔥 抖音豆包大模型（爽快思思/灿灿）</option>
+              <option value="cosyvoice">🎙️ 阿里百炼按量 CosyVoice v2</option>
+              <option value="edge">⚡ 免费基础连读配音</option>
+            </select>
+          </div>
+          <div>
+            <label>真人感语速微调</label>
+            <select id="tts_rate">
+              <option value="+0%">原速自然聊天</option>
+              <option value="+8%" selected>+8% 轻快日常（默认）</option>
+              <option value="+13%">+13% 短视频快节奏种草</option>
+              <option value="+18%">+18% 极速干脆带货</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="boxQwen3" class="field">
+          <label>默认网红说话人设（已锁定你确认好的【抖音兴奋种草女网红】）</label>
+          <select id="qwen3_persona">
+            <option value="girl_excited" selected>💖 抖音兴奋种草女网红（默认锁定 · 闺蜜安利呼吸感）</option>
+            <option value="auto_match">🎲 自动轮换 4 种女网红语气</option>
+            <option value="crisp_tech">⚡ 爽快利落测评女博主（类爽快思思）</option>
+            <option value="dongbei_sister">🔥 北方热情实在老铁女声</option>
+            <option value="cozy_vlog">🌸 温柔松弛卧室开箱女博主</option>
+            <option value="sunny_guy">☀️ 阳光实在测评男博主</option>
+          </select>
+        </div>
+
+        <div id="boxClone" style="display:none;margin-bottom:10px;">
+          <div class="row">
+            <div>
+              <label>1:1 声音克隆来源</label>
+              <select id="clone_source">
+                <option value="voice_bank">交叉克隆【网红声音样本库】真声</option>
+                <option value="current_video">直接 1:1 克隆当前原视频博主真声</option>
+              </select>
+            </div>
+            <div>
+              <label>硅基流动 API Key（CosyVoice2 零样本克隆）</label>
+              <div class="input-group">
+                <input type="password" id="siliconflow_api_key" placeholder="sk-..." />
+                <button onclick="openSpecialDir('voices')">📂 音色库</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="boxEdge" class="field" style="display:none;">
+          <label>免费音色</label>
+          <select id="edge_voice">
+            <option value="zh-CN-XiaoyiNeural">晓伊（活泼女声）</option>
+            <option value="zh-CN-liaoning-XiaobeiNeural">晓北（东北老铁女声）</option>
+            <option value="zh-CN-XiaoxiaoNeural">晓晓（温柔女声）</option>
+          </select>
+        </div>
+
+        <div id="boxCosy" class="row" style="display:none;">
+          <div>
+            <label>百炼 CosyVoice v2 音色</label>
+            <select id="cosyvoice_voice">
+              <option value="longanhuan">龙安欢（欢脱元气种草女声）</option>
+              <option value="longyingxiao">龙应笑（清甜带货女声）</option>
+              <option value="longxiaochun">龙小春（温柔女声）</option>
+            </select>
+          </div>
+          <div>
+            <label>百炼按量 Key</label>
+            <input type="password" id="bailian_tts_api_key" placeholder="sk-..." />
+          </div>
+        </div>
+
+        <div id="boxDoubao" style="display:none;margin-bottom:10px;">
+          <div class="row-3">
+            <div>
+              <label>豆包热门音色</label>
+              <select id="doubao_voice">
+                <option value="zh_female_shuangkuaisisi_emo_v2_mars_bigtts">爽快思思·多情感</option>
+                <option value="zh_female_cancan_mars_bigtts">灿灿</option>
+                <option value="zh_female_linjianvhai_moon_bigtts">邻家女孩</option>
+              </select>
+            </div>
+            <div><label>AppID</label><input type="text" id="doubao_appid" /></div>
+            <div><label>Access Token</label><input type="password" id="doubao_access_token" /></div>
+          </div>
+        </div>
+
+        <div class="chk-row">
+          <label><input type="checkbox" id="enable_qwen_vl" checked /> 千问视觉自动看片提取卖点</label>
+          <label><input type="checkbox" id="enable_smart_layout" checked /> 智能防切底部商品（鞋靴类保留全画幅并局部柔化旧字幕）</label>
+          <label><input type="checkbox" id="enable_local_asr" /> 本地 Whisper 原音听写（可选）</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>消重参数 & 导出命名规则</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-preset active" id="presetKs" onclick="applyPreset('kuaishou')">⚡ 快手极速高产档</button>
+            <button class="btn-preset" id="presetDy" onclick="applyPreset('douyin')">🛡️ 抖音深度去重档</button>
+          </div>
+        </h2>
+        <div class="row-3">
+          <div><label>旋转最小角度 (°)</label><input type="number" id="rotate_min_deg" step="0.1" value="1.4" /></div>
+          <div><label>旋转最大角度 (°) [0黑边]</label><input type="number" id="rotate_max_deg" step="0.1" value="2.3" /></div>
+          <div><label>并发线程数 (RTX 3080推荐2~3)</label><input type="number" id="max_workers" min="1" max="4" value="2" /></div>
+        </div>
+        <div class="row">
+          <div>
+            <label>桌面类视频底部旧字幕裁切：<span id="lblCrop">23%</span></label>
+            <input type="range" id="crop_bottom_pct" min="0.05" max="0.28" step="0.01" value="0.23"
+                   oninput="document.getElementById('lblCrop').innerText=Math.round(this.value*100)+'%'" />
+          </div>
+          <div>
+            <label>色彩色温与噪点指纹扰动：<span id="lblColor">50%</span></label>
+            <input type="range" id="color_jitter_strength" min="0.1" max="1.0" step="0.1" value="0.5"
+                   oninput="document.getElementById('lblColor').innerText=Math.round(this.value*100)+'%'" />
+          </div>
+        </div>
+        <div class="chk-row">
+          <label><input type="checkbox" id="shuffle_scenes" checked /> 零闪帧切分镜并打乱重排</label>
+          <label><input type="checkbox" id="enable_bottom_blur_shield" checked /> 底部边缘景深柔化遮罩</label>
+          <label><input type="checkbox" id="enable_dynamic_zoom" checked /> 稳态构图防跳帧</label>
+          <label><input type="checkbox" id="burn_subtitles" checked /> 压制单行无重叠新字幕</label>
+          <label><input type="checkbox" id="enable_bgm" checked /> 混入低音量BGM洗声纹</label>
+        </div>
+        <div class="row">
+          <div>
+            <label>导出文件名模板（自动对接快手商品ID）</label>
+            <input type="text" id="filename_template" value="{product}_{title}" />
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding-top:14px;">
+            <label style="color:var(--text);margin:0;"><input type="checkbox" id="export_sidecar_txt" checked /> 导出同名 <code>.txt</code> 标题+话题</label>
+            <label style="color:var(--text);margin:0;"><input type="checkbox" id="export_excel_manifest" checked /> 导出 <code>Excel+CSV</code> 挂车发布总表</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Link Downloader & Hot Folder -->
+    <div class="tab-pane" id="tabPane2">
+      <div class="card">
+        <h2><span>📥 粘贴视频分享链接批量无水印下载</span></h2>
+        <div class="field">
+          <label>每行粘贴 1 条分享口令或视频链接（支持写成 <code>快手商品ID | 分享链接</code> 自动绑定挂车商品号！）</label>
+          <textarea id="links_textarea" placeholder="示例1：https://v.kuaishou.com/xxxxxx&#10;示例2（带商品ID方便自动挂小黄车）：987654321 | 0.53 复制打开快手看看 https://v.kuaishou.com/yyyyyy"></textarea>
+        </div>
+        <div class="chk-row">
+          <label style="color:#4ade80;font-weight:700;">
+            <input type="checkbox" id="dl_auto_remix" checked />
+            ⚡ 下载完成后自动接力开始 AI 批量重制（若同时勾选了自动发快手，则从下载到发快手全自动一气呵成！）
+          </label>
+        </div>
+        <button class="btn-primary" id="btnDownload" onclick="startDownloadLinks()">📥 开始批量无水印下载</button>
+        <div class="hint" style="margin-top:10px;">
+          💡 <strong>与你现有大批量采集软件联动秘诀</strong>：把你现有采集软件的下载保存目录直接设为第 ① 页的 <code>输入原视频文件夹</code>，并勾上 <strong>【开启热目录全自动监听】</strong>，采集软件每下一条视频，本软件 1 秒内自动接手制作！
+        </div>
+      </div>
+      <div class="card">
+        <h2><span>下载与监听实时日志</span></h2>
+        <div class="log-box" id="dlLogBox">等待粘贴链接下载或开启热目录监听...</div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Kuaishou Multi-Account Login & Auto Publisher -->
+    <div class="tab-pane" id="tabPane3">
+      <div class="card">
+        <h2>
+          <span>📱 第一步：快手账号扫码登录管理（独立登录态永久保存，支持多账号）</span>
+          <button onclick="openSpecialDir('ks_accounts')" style="font-size:12px;">📂 账号目录</button>
+        </h2>
+        <div class="row">
+          <div>
+            <label>选择已有快手账号</label>
+            <select id="ks_account_select" onchange="document.getElementById('ks_default_account').value=this.value"></select>
+          </div>
+          <div>
+            <label>当前操作 / 新增快手账号备注名</label>
+            <input type="text" id="ks_default_account" value="默认快手号1" placeholder="如：快手母婴1号" />
+          </div>
+        </div>
+        <button class="btn-green" style="width:100%;padding:11px;font-size:14.5px;" onclick="openKsLogin()">
+          📱 弹出快手创作者后台扫码登录（扫码成功后关闭弹窗即自动保存该号）
+        </button>
+      </div>
+
+      <div class="card">
+        <h2><span>🛒 第二步：自动上传、填标题话题 & 自动匹配小黄车商品发布</span></h2>
+        <div class="row">
+          <div>
+            <label>默认挂载小黄车商品 ID 或商品关键词（留空则自动读取视频文件名前缀ID）</label>
+            <input type="text" id="ks_default_product_kw" placeholder="如：快手选品车里的商品ID 或 手机支架" />
+          </div>
+          <div>
+            <label>连续发布防刷屏间隔秒数（推荐 20~60 秒）</label>
+            <input type="number" id="ks_publish_interval_sec" min="5" max="600" value="25" />
+          </div>
+        </div>
+        <div class="chk-row">
+          <label>
+            <input type="checkbox" id="ks_auto_click_publish" checked />
+            全自动点击【发布】按钮（若取消勾选则为半自动模式：软件自动传好视频、填好标题和商品，留给你最后扫一眼点发布）
+          </label>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;">
+          <button class="btn-primary" id="btnKsPublish" onclick="startKsPublish()">🚀 一键把最新批次成片自动上传发布到快手</button>
+          <button class="btn-danger" id="btnKsStop" onclick="stopKsPublish()" style="display:none;">⏹ 停止发布</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>快手自动上传挂车日志</span></h2>
+        <div class="log-box" id="ksLogBox">首次使用请先点击上方【弹出快手创作者后台扫码登录】绑定你的快手号。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Persistent Execution & Live Video Preview -->
+  <div>
+    <div class="card">
+      <h2><span>⚡ AI 生产总控与实时进度</span></h2>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-primary" id="btnStart" onclick="startBatch()">🚀 保存配置并开始批量生产</button>
+        <button class="btn-danger" id="btnStop" onclick="stopBatch()" style="display:none;padding:12px 18px;">⏹ 停止</button>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:9px;">
+        <span id="statusText">就绪，等待启动任务</span>
+        <span id="elapsedText">耗时: 0s</span>
+      </div>
+      <div class="log-box" id="logBox">系统已就绪！默认已锁定你确认好的【阿里千问 3.0 兴奋种草女网红音】。</div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>🎬 刚导出的成片实时预览墙</span>
+        <button onclick="openCurrentBatchDir()" style="font-size:12px;padding:5px 10px;">📂 打开成片目录</button>
+      </h2>
+      <div id="videoGrid" class="video-grid">
+        <div style="color:var(--muted);font-size:13px;grid-column:1/-1;padding:20px 0;text-align:center;">
+          生产完成后，高清成片将在此处实时展示，可直接点击播放试听网红配音与字幕。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let lastRenderedCount = -1;
+let currentBatchDir = "";
+
+function switchTab(n) {
+  [1, 2, 3].forEach(i => {
+    document.getElementById('tabBtn' + i).classList.toggle('active', i === n);
+    document.getElementById('tabPane' + i).classList.toggle('active', i === n);
+  });
+}
+
+async function initPage() {
+  const [envResp, cfgResp] = await Promise.all([
+    fetch('/api/env').then(r => r.json()),
+    fetch('/api/config').then(r => r.json())
+  ]);
+
+  const caps = envResp.capabilities || {};
+  document.getElementById('gpuBadge').innerText = caps.nvenc
+    ? '🟢 NVIDIA RTX 硬件加速 (h264_nvenc) 已启用'
+    : '🟡 CPU 编码模式已就绪';
+
+  document.getElementById('input_dir').value = envResp.default_input_dir || '';
+  document.getElementById('output_dir').value = envResp.default_output_dir || '';
+  refreshAccountSelect(envResp.ks_accounts || [], cfgResp.ks_default_account);
+
+  const fields = [
+    'batch_mode', 'variants_per_item', 'deepseek_api_key', 'dashscope_api_key',
+    'llm_provider', 'tts_provider', 'tts_rate', 'qwen3_persona',
+    'clone_source', 'siliconflow_api_key', 'edge_voice',
+    'cosyvoice_voice', 'bailian_tts_api_key', 'doubao_voice', 'doubao_appid', 'doubao_access_token',
+    'rotate_min_deg', 'rotate_max_deg', 'max_workers', 'crop_bottom_pct',
+    'color_jitter_strength', 'filename_template',
+    'ks_default_account', 'ks_default_product_kw', 'ks_publish_interval_sec'
+  ];
+  fields.forEach(k => {
+    const el = document.getElementById(k);
+    if (el && cfgResp[k] !== undefined) el.value = cfgResp[k];
+  });
+  toggleTtsBoxes();
+
+  const checks = [
+    'enable_qwen_vl', 'enable_local_asr', 'shuffle_scenes', 'enable_smart_layout',
+    'enable_bottom_blur_shield', 'enable_dynamic_zoom', 'burn_subtitles', 'enable_bgm',
+    'export_sidecar_txt', 'export_excel_manifest',
+    'watch_folder_enabled', 'auto_publish_after_remix', 'ks_auto_click_publish'
+  ];
+  checks.forEach(k => {
+    const el = document.getElementById(k);
+    if (el && cfgResp[k] !== undefined) el.checked = !!cfgResp[k];
+  });
+
+  document.getElementById('lblCrop').innerText = Math.round((cfgResp.crop_bottom_pct || 0.23) * 100) + '%';
+  document.getElementById('lblColor').innerText = Math.round((cfgResp.color_jitter_strength || 0.5) * 100) + '%';
+
+  await scanTasks();
+  setInterval(pollAllStatuses, 1500);
+}
+
+function refreshAccountSelect(accs, selectedAcc) {
+  const sel = document.getElementById('ks_account_select');
+  sel.innerHTML = accs.map(a => `<option value="${a}" ${a === selectedAcc ? 'selected' : ''}>${a}</option>`).join('');
+}
+
+function toggleTtsBoxes() {
+  const p = document.getElementById('tts_provider').value;
+  document.getElementById('boxQwen3').style.display = (p === 'qwen3_tts') ? 'block' : 'none';
+  document.getElementById('boxClone').style.display = (p === 'clone_cosy2') ? 'block' : 'none';
+  document.getElementById('boxEdge').style.display = (p === 'edge') ? 'block' : 'none';
+  document.getElementById('boxCosy').style.display = (p === 'cosyvoice') ? 'grid' : 'none';
+  document.getElementById('boxDoubao').style.display = (p === 'doubao') ? 'block' : 'none';
+}
+
+function collectConfig() {
+  return {
+    batch_mode: document.getElementById('batch_mode').value,
+    variants_per_item: parseInt(document.getElementById('variants_per_item').value || '1', 10),
+    deepseek_api_key: document.getElementById('deepseek_api_key').value.trim(),
+    dashscope_api_key: document.getElementById('dashscope_api_key').value.trim(),
+    llm_provider: document.getElementById('llm_provider').value,
+    tts_provider: document.getElementById('tts_provider').value,
+    tts_rate: document.getElementById('tts_rate').value,
+    qwen3_persona: document.getElementById('qwen3_persona').value,
+    clone_source: document.getElementById('clone_source').value,
+    siliconflow_api_key: document.getElementById('siliconflow_api_key').value.trim(),
+    edge_voice: document.getElementById('edge_voice').value,
+    cosyvoice_voice: document.getElementById('cosyvoice_voice').value,
+    bailian_tts_api_key: document.getElementById('bailian_tts_api_key').value.trim(),
+    doubao_voice: document.getElementById('doubao_voice').value,
+    doubao_appid: document.getElementById('doubao_appid').value.trim(),
+    doubao_access_token: document.getElementById('doubao_access_token').value.trim(),
+    rotate_min_deg: parseFloat(document.getElementById('rotate_min_deg').value || '1.4'),
+    rotate_max_deg: parseFloat(document.getElementById('rotate_max_deg').value || '2.3'),
+    max_workers: parseInt(document.getElementById('max_workers').value || '2', 10),
+    crop_bottom_pct: parseFloat(document.getElementById('crop_bottom_pct').value || '0.23'),
+    color_jitter_strength: parseFloat(document.getElementById('color_jitter_strength').value || '0.5'),
+    filename_template: document.getElementById('filename_template').value.trim() || '{product}_{title}',
+    enable_qwen_vl: document.getElementById('enable_qwen_vl').checked,
+    enable_local_asr: document.getElementById('enable_local_asr').checked,
+    shuffle_scenes: document.getElementById('shuffle_scenes').checked,
+    enable_smart_layout: document.getElementById('enable_smart_layout').checked,
+    enable_bottom_blur_shield: document.getElementById('enable_bottom_blur_shield').checked,
+    enable_dynamic_zoom: document.getElementById('enable_dynamic_zoom').checked,
+    burn_subtitles: document.getElementById('burn_subtitles').checked,
+    enable_bgm: document.getElementById('enable_bgm').checked,
+    export_sidecar_txt: document.getElementById('export_sidecar_txt').checked,
+    export_excel_manifest: document.getElementById('export_excel_manifest').checked,
+    watch_folder_enabled: document.getElementById('watch_folder_enabled').checked,
+    auto_publish_after_remix: document.getElementById('auto_publish_after_remix').checked,
+    ks_default_account: document.getElementById('ks_default_account').value.trim() || '默认快手号1',
+    ks_default_product_kw: document.getElementById('ks_default_product_kw').value.trim(),
+    ks_publish_interval_sec: parseInt(document.getElementById('ks_publish_interval_sec').value || '25', 10),
+    ks_auto_click_publish: document.getElementById('ks_auto_click_publish').checked,
+  };
+}
+
+async function saveAllConfig() {
+  await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(collectConfig())
+  });
+}
+
+function applyPreset(p) {
+  document.getElementById('presetKs').classList.toggle('active', p === 'kuaishou');
+  document.getElementById('presetDy').classList.toggle('active', p === 'douyin');
+  if (p === 'kuaishou') {
+    document.getElementById('rotate_min_deg').value = 1.3;
+    document.getElementById('rotate_max_deg').value = 2.2;
+    document.getElementById('crop_bottom_pct').value = 0.23;
+    document.getElementById('color_jitter_strength').value = 0.45;
+  } else {
+    document.getElementById('rotate_min_deg').value = 1.8;
+    document.getElementById('rotate_max_deg').value = 2.8;
+    document.getElementById('crop_bottom_pct').value = 0.23;
+    document.getElementById('color_jitter_strength').value = 0.75;
+  }
+  document.getElementById('lblCrop').innerText = Math.round(document.getElementById('crop_bottom_pct').value * 100) + '%';
+  document.getElementById('lblColor').innerText = Math.round(document.getElementById('color_jitter_strength').value * 100) + '%';
+}
+
+async function scanTasks() {
+  const resp = await fetch('/api/scan', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      input_dir: document.getElementById('input_dir').value.trim(),
+      batch_mode: document.getElementById('batch_mode').value,
+      variants_per_item: parseInt(document.getElementById('variants_per_item').value || '1', 10),
+    })
+  }).then(r => r.json());
+  document.getElementById('scanBanner').innerText = resp.ok
+    ? `📊 已识别待生产成片队列：${resp.tasks} 条（单视频分镜重构 ${resp.single_fission_tasks} 条，同品跨片混剪 ${resp.multi_pool_tasks} 条）`
+    : '⚠️ ' + (resp.error || '目录不可读');
+}
+
+async function pickFolder(inputId) {
+  const cur = document.getElementById(inputId).value;
+  const resp = await fetch('/api/pick_folder', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ path: cur })
+  }).then(r => r.json());
+  if (resp.ok && resp.path) {
+    document.getElementById(inputId).value = resp.path;
+    if (inputId === 'input_dir') await scanTasks();
+  }
+}
+
+async function openExplorer(inputId) {
+  await fetch('/api/open_folder', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ path: document.getElementById(inputId).value })
+  });
+}
+
+async function openSpecialDir(target) {
+  await fetch('/api/open_folder', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ target })
+  });
+}
+
+async function openCurrentBatchDir() {
+  const p = currentBatchDir || document.getElementById('output_dir').value;
+  await fetch('/api/open_folder', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ path: p, target: 'output' })
+  });
+}
+
+async function testKeys() {
+  const btn = document.getElementById('btnTestKeys');
+  const box = document.getElementById('keyTestResult');
+  btn.disabled = true;
+  box.innerText = '正在测试连接...';
+  try {
+    const resp = await fetch('/api/test_keys', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(collectConfig())
+    }).then(r => r.json());
+    const r = resp.results || {};
+    box.innerText = `${r.dashscope || ''}   ${r.deepseek || ''}`;
+  } catch (e) {
+    box.innerText = '测试出错: ' + e;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function startBatch() {
+  lastRenderedCount = -1;
+  const resp = await fetch('/api/start', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      input_dir: document.getElementById('input_dir').value.trim(),
+      output_dir: document.getElementById('output_dir').value.trim(),
+      config_updates: collectConfig()
+    })
+  }).then(r => r.json());
+  if (!resp.ok) alert(resp.error || '启动失败');
+}
+
+async function stopBatch() { await fetch('/api/stop', { method: 'POST' }); }
+
+async function startDownloadLinks() {
+  const txt = document.getElementById('links_textarea').value.trim();
+  if (!txt) { alert('请先粘贴至少一条视频链接'); return; }
+  await saveAllConfig();
+  const resp = await fetch('/api/download_links', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      links_text: txt,
+      target_dir: document.getElementById('input_dir').value.trim(),
+      auto_start_remix: document.getElementById('dl_auto_remix').checked
+    })
+  }).then(r => r.json());
+  if (!resp.ok) alert(resp.error || '下载启动失败');
+}
+
+async function openKsLogin() {
+  const acc = document.getElementById('ks_default_account').value.trim() || '默认快手号1';
+  const resp = await fetch('/api/ks/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ account_name: acc, config_updates: collectConfig() })
+  }).then(r => r.json());
+  if (!resp.ok) alert(resp.error);
+}
+
+async function startKsPublish() {
+  const acc = document.getElementById('ks_default_account').value.trim() || '默认快手号1';
+  const resp = await fetch('/api/ks/publish', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ account_name: acc, config_updates: collectConfig() })
+  }).then(r => r.json());
+  if (!resp.ok) alert(resp.error);
+}
+
+async function stopKsPublish() { await fetch('/api/ks/stop', { method: 'POST' }); }
+
+async function pollAllStatuses() {
+  try {
+    const [st, dl, ks] = await Promise.all([
+      fetch('/api/status').then(r => r.json()),
+      fetch('/api/download_status').then(r => r.json()),
+      fetch('/api/ks/status').then(r => r.json()),
+    ]);
+
+    currentBatchDir = st.batch_dir || '';
+    document.getElementById('btnStart').disabled = st.running;
+    document.getElementById('btnStop').style.display = st.running ? 'inline-block' : 'none';
+
+    const pct = st.total > 0 ? Math.round(((st.completed + st.failed) / st.total) * 100) : 0;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('statusText').innerText = st.running
+      ? `正在生产中: ${st.completed} / ${st.total} 条 (失败 ${st.failed})`
+      : (st.total > 0 ? `生产完毕: 成功 ${st.completed} / ${st.total} 条` : '就绪，等待启动任务');
+    document.getElementById('elapsedText').innerText = `耗时: ${st.elapsed_sec || 0}s`;
+
+    if (st.logs && st.logs.length > 0) {
+      const lb = document.getElementById('logBox');
+      lb.innerText = st.logs.join('\n');
+      lb.scrollTop = lb.scrollHeight;
+    }
+
+    if (dl.logs && dl.logs.length > 0) {
+      const dlb = document.getElementById('dlLogBox');
+      dlb.innerText = dl.logs.join('\n');
+      dlb.scrollTop = dlb.scrollHeight;
+    }
+    document.getElementById('btnDownload').disabled = dl.downloading;
+
+    if (ks.logs && ks.logs.length > 0) {
+      const klb = document.getElementById('ksLogBox');
+      klb.innerText = ks.logs.join('\n');
+      klb.scrollTop = klb.scrollHeight;
+    }
+    if (ks.accounts) {
+      refreshAccountSelect(ks.accounts, document.getElementById('ks_default_account').value);
+    }
+    document.getElementById('btnKsPublish').disabled = ks.publishing;
+    document.getElementById('btnKsStop').style.display = ks.publishing ? 'inline-block' : 'none';
+
+    if (st.results && st.results.length !== lastRenderedCount) {
+      lastRenderedCount = st.results.length;
+      const grid = document.getElementById('videoGrid');
+      if (st.results.length > 0) {
+        grid.innerHTML = st.results.slice().reverse().slice(0, 12).map(item => `
+          <div class="v-item">
+            <video controls preload="metadata" src="${item.rel_url}"></video>
+            <div class="v-title">${item.filename}</div>
+            <div class="v-meta">${item.duration}s · 旋转${item.angle_deg}° · ${item.clips_used}镜 · ${item.encoder}</div>
+          </div>
+        `).join('');
+      }
+    }
+  } catch (e) {}
+}
+
+initPage();
+</script>
+</body>
+</html>
