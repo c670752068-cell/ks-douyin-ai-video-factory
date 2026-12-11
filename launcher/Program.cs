@@ -31,6 +31,9 @@ namespace KsVideoFactoryLauncher
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        [DllImport("user32.dll")]
+        private static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
         [STAThread]
         static void Main()
         {
@@ -183,10 +186,11 @@ namespace KsVideoFactoryLauncher
             return uiProfile;
         }
 
-        private static void ApplyDarkTitleBarAsync()
+        private static void ApplyDarkTitleBarAsync(int posX, int posY, int winW, int winH)
         {
             Thread t = new Thread(() =>
             {
+                bool resized = false;
                 for (int attempt = 0; attempt < 20; attempt++)
                 {
                     Thread.Sleep(250);
@@ -209,6 +213,11 @@ namespace KsVideoFactoryLauncher
                                 DwmSetWindowAttribute(hWnd, 34, ref borderColor, sizeof(int));   // DWMWA_BORDER_COLOR
                                 DwmSetWindowAttribute(hWnd, 35, ref captionColor, sizeof(int));  // DWMWA_CAPTION_COLOR
                                 DwmSetWindowAttribute(hWnd, 36, ref textColor, sizeof(int));     // DWMWA_TEXT_COLOR
+                                if (!resized)
+                                {
+                                    MoveWindow(hWnd, posX, posY, winW, winH, true);
+                                    resized = true;
+                                }
                                 applied = true;
                             }
                             catch { }
@@ -231,6 +240,11 @@ namespace KsVideoFactoryLauncher
             };
 
             string uiProfile = EnsureDarkUiProfile();
+            int winW = 1160;
+            int winH = 700;
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int posX = Math.Max(0, wa.Left + (wa.Width - winW) / 2);
+            int posY = Math.Max(0, wa.Top + (wa.Height - winH) / 2);
 
             foreach (string edge in edgePaths)
             {
@@ -242,10 +256,11 @@ namespace KsVideoFactoryLauncher
                         Arguments = "--app=" + AppUrl +
                             " --user-data-dir=\"" + uiProfile + "\"" +
                             " --force-dark-mode --no-first-run --no-default-browser-check" +
-                            " --window-size=1440,920",
+                            " --window-size=" + winW + "," + winH +
+                            " --window-position=" + posX + "," + posY,
                         UseShellExecute = true
                     });
-                    ApplyDarkTitleBarAsync();
+                    ApplyDarkTitleBarAsync(posX, posY, winW, winH);
                     return;
                 }
             }
