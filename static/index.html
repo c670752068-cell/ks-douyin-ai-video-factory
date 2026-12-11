@@ -1,1117 +1,1036 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>带货发财树 AI 2.0V · 抖音快手带货视频工作台</title>
-<style>
-  :root {
-    --bg: #f4f6f9;
-    --card: #ffffff;
-    --border: #e3e8ef;
-    --border-strong: #cbd5e1;
-    --text: #1e293b;
-    --muted: #64748b;
-    --emerald: #116e55;
-    --emerald-hover: #0d5945;
-    --emerald-mid: #10b981;
-    --emerald-soft: #e3f5ef;
-    --emerald-soft-hover: #d0eee4;
-    --emerald-text: #0f6850;
-    --info-bg: #eef2f6;
-    --danger: #dc2626;
-    --danger-soft: #fee2e2;
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>带货发财树 AI - 抖音快手电商短视频工作台</title>
+<script src="/static/vendor/tailwindcss.js"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "primary-container": "#0f766e",
+          "primary-fixed": "#9cf2e8",
+          "on-error-container": "#93000a",
+          "inverse-surface": "#283044",
+          "on-primary-fixed": "#00201d",
+          "on-secondary": "#ffffff",
+          "surface-container-highest": "#dae2fd",
+          "primary": "#005c55",
+          "on-tertiary-container": "#ffe5db",
+          "on-primary": "#ffffff",
+          "secondary": "#53615e",
+          "on-secondary-container": "#596764",
+          "on-tertiary-fixed": "#370e00",
+          "on-background": "#131b2e",
+          "surface-bright": "#faf8ff",
+          "error": "#ba1a1a",
+          "on-primary-fixed-variant": "#00504a",
+          "error-container": "#ffdad6",
+          "tertiary-container": "#9c573a",
+          "surface": "#faf8ff",
+          "primary-fixed-dim": "#80d5cb",
+          "surface-dim": "#d2d9f4",
+          "surface-container-lowest": "#ffffff",
+          "tertiary-fixed": "#ffdbce",
+          "inverse-on-surface": "#eef0ff",
+          "outline-variant": "#bdc9c6",
+          "tertiary-fixed-dim": "#ffb598",
+          "on-surface": "#131b2e",
+          "surface-container": "#eaedff",
+          "on-surface-variant": "#3e4947",
+          "background": "#faf8ff",
+          "surface-variant": "#dae2fd",
+          "surface-tint": "#006a63",
+          "outline": "#6e7977",
+          "on-secondary-fixed-variant": "#3b4a46",
+          "on-error": "#ffffff",
+          "secondary-fixed-dim": "#bacac5",
+          "surface-container-high": "#e2e7ff",
+          "on-primary-container": "#a3faef",
+          "tertiary": "#7f4025",
+          "inverse-primary": "#80d5cb",
+          "secondary-fixed": "#d6e6e1",
+          "on-tertiary": "#ffffff",
+          "surface-container-low": "#f2f3ff",
+          "on-tertiary-fixed-variant": "#72361b",
+          "secondary-container": "#d6e6e1",
+          "on-secondary-fixed": "#101e1b"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        "spacing": {
+          "space-lg": "1rem",
+          "space-md": "0.75rem",
+          "space-sm": "0.5rem",
+          "space-xl": "1.5rem",
+          "margin": "1.5rem",
+          "space-xs": "0.25rem",
+          "gutter": "1rem"
+        },
+        "fontFamily": {
+          "label-sm": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "body-md": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "title-lg": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "headline-sm": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "headline-lg": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "headline-md": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "label-md": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "body-lg": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "title-md": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "body-sm": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"],
+          "label-lg": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"]
+        },
+        "fontSize": {
+          "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+          "body-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+          "title-lg": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+          "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+          "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+          "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+          "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+          "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+          "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+          "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+          "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }]
+        }
+      }
+    }
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    font-size: 13.5px;
-    overflow: hidden;
+</script>
+<style>
+  @font-face {
+    font-family: 'Material Symbols Outlined';
+    font-style: normal;
+    font-weight: 400;
+    src: url('/static/vendor/material-symbols.woff2') format('woff2');
+  }
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 18px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
     user-select: none;
   }
-  input, textarea, .selectable { user-select: text; }
-
-  /* Layout Shell */
-  .app-shell {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
+  .ambient-card {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
   }
-
-  /* 1. Top Title Header */
-  .top-header {
-    background: var(--card);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
-  .brand-box { display: flex; align-items: center; gap: 11px; }
-  .brand-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: conic-gradient(from 140deg, #10b981, #fbbf24, #f97316, #ec4899, #6366f1, #10b981);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    font-weight: 800;
-    font-size: 17px;
-    box-shadow: 0 2px 6px rgba(16,185,129,0.25);
+  .h-4\.5 {
+    height: 1.125rem;
   }
-  .brand-title { font-size: 17px; font-weight: 700; color: #0f172a; line-height: 1.2; }
-  .brand-sub { font-size: 11.5px; color: var(--muted); }
-  .header-right { display: flex; align-items: center; gap: 8px; }
-  .version-tag { font-size: 12px; color: var(--muted); margin-right: 6px; }
-
-  /* 2. Global Single-Folder & Queue Action Bar (发财树 Top Bar) */
-  .folder-bar-wrap {
-    padding: 10px 16px 0;
-    flex-shrink: 0;
-  }
-  .folder-bar {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 11px 14px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-  }
-  .fb-row1 {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 10px;
-  }
-  .fb-path-input {
-    flex: 1;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #f9fbfd;
-    color: var(--text);
-    font-size: 13.5px;
-    outline: none;
-    transition: border-color 0.15s;
-  }
-  .fb-path-input:focus { border-color: var(--emerald); background: #fff; }
-  .fb-path-input:disabled { background: #eef2f6; color: #64748b; }
-
-  .fb-row2 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .fb-controls-left, .fb-controls-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .inline-label { font-size: 12.5px; color: #475569; }
-  .hint-muted { font-size: 12px; color: #94a3b8; }
-
-  /* Buttons & Inputs */
-  select, input[type="text"], input[type="password"], input[type="number"], textarea {
-    font-family: inherit;
-    font-size: 13px;
-    color: var(--text);
-    background: #f9fbfd;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 6px 10px;
-    outline: none;
-  }
-  select:focus, input:focus, textarea:focus { border-color: var(--emerald); background: #fff; }
-  .compact-select { height: 32px; padding: 0 26px 0 10px; }
-  .compact-num { width: 62px; height: 32px; text-align: center; }
-
-  .btn {
-    height: 33px;
-    padding: 0 14px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: #f8fafc;
-    color: #334155;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    transition: all 0.14s ease;
-  }
-  .btn:hover:not(:disabled) { background: #eef2f6; border-color: var(--border-strong); }
-  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
-  .btn-soft {
-    background: var(--emerald-soft);
-    color: var(--emerald-text);
-    border-color: #c6e9dc;
-  }
-  .btn-soft:hover:not(:disabled) { background: var(--emerald-soft-hover); border-color: #a7decb; }
-  .btn-primary {
-    background: var(--emerald);
-    color: #ffffff;
-    border-color: var(--emerald);
-    padding: 0 20px;
-  }
-  .btn-primary:hover:not(:disabled) { background: var(--emerald-hover); border-color: var(--emerald-hover); }
-  .btn-danger-soft {
-    background: var(--danger-soft);
-    color: var(--danger);
-    border-color: #fecaca;
-  }
-
-  /* Emerald Pill Switch */
-  .sw-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-size: 13px;
-    color: #334155;
-    white-space: nowrap;
-  }
-  .sw-label input { display: none; }
-  .sw-track {
-    width: 36px;
-    height: 20px;
-    background: #cbd5e1;
-    border-radius: 999px;
-    position: relative;
-    transition: background 0.18s;
-    flex-shrink: 0;
-  }
-  .sw-track::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-    transition: transform 0.18s;
-  }
-  .sw-label input:checked + .sw-track { background: var(--emerald); }
-  .sw-label input:checked + .sw-track::after { transform: translateX(16px); }
-  .sw-label input:disabled + .sw-track { opacity: 0.5; cursor: not-allowed; }
-
-  /* 3. Workspace Split Body */
-  .workspace-body {
-    flex: 1;
-    display: flex;
-    overflow: hidden;
-    padding: 12px 16px 10px;
-    gap: 16px;
-  }
-
-  /* Left Navigation Sidebar */
-  .sidebar {
-    width: 196px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 10px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    flex-shrink: 0;
-  }
-  .nav-group-title {
-    font-size: 11.5px;
-    color: #94a3b8;
-    padding: 2px 10px 8px;
-    font-weight: 600;
-  }
-  .nav-item {
-    width: 100%;
-    text-align: left;
-    padding: 9px 12px;
-    border-radius: 8px;
-    border: none;
-    background: transparent;
-    color: #334155;
-    font-size: 13.5px;
-    font-weight: 500;
-    cursor: pointer;
-    margin-bottom: 3px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    transition: background 0.12s;
-  }
-  .nav-item:hover { background: #f1f5f9; }
-  .nav-item.active {
-    background: var(--emerald-soft);
-    color: var(--emerald-text);
-    font-weight: 700;
-  }
-  .sidebar-footer {
-    border-top: 1px solid var(--border);
-    padding: 12px 8px 2px;
-  }
-  .queue-stat-label { font-size: 12px; color: var(--muted); }
-  .queue-stat-num {
-    font-size: 28px;
-    font-weight: 800;
-    color: var(--emerald);
-    line-height: 1.25;
-    margin: 2px 0 8px;
-  }
-  .queue-stat-num span { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
-  .ver-foot { margin-top: 10px; font-size: 11.5px; color: #94a3b8; line-height: 1.5; }
-  .ver-foot b { color: var(--emerald); font-size: 12.5px; }
-
-  /* Main Stage */
-  .main-stage {
-    flex: 1;
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-  .page-header { margin-bottom: 12px; }
-  .page-header h2 { margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; }
-  .page-header p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
-
-  .cards-grid {
-    display: grid;
-    grid-template-columns: 1fr 1.15fr;
-    gap: 14px;
-    align-items: start;
-  }
-  @media (max-width: 1020px) { .cards-grid { grid-template-columns: 1fr; } }
-
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 18px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-  }
-  .card h3 {
-    margin: 0 0 12px;
-    font-size: 14.5px;
-    font-weight: 700;
-    color: #0f172a;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .notice-gray {
-    background: #f1f5f9;
-    color: #475569;
-    border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 12.5px;
-    line-height: 1.65;
-    margin-bottom: 10px;
-  }
-  .notice-emerald {
-    background: #e9f7f2;
-    color: #0f6850;
-    border: 1px solid #ccebe0;
-    border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 12.5px;
-    line-height: 1.7;
-    margin-bottom: 14px;
-  }
-
-  .switch-stack { display: flex; flex-direction: column; gap: 12px; }
-  .track-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 16px;
-    margin-top: 12px;
-  }
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: 12.5px; font-weight: 600; color: #475569; margin-bottom: 5px; }
-  .field input[type="text"], .field input[type="password"], .field input[type="number"], .field select, .field textarea {
-    width: 100%;
-  }
-  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-  .log-panel {
-    background: #0f172a;
-    color: #e2e8f0;
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
-    line-height: 1.55;
-    border-radius: 8px;
-    padding: 10px 12px;
-    height: 280px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-  }
-
-  /* 4. Bottom Status & Progress Footer */
-  .status-footer {
-    height: 36px;
-    background: var(--card);
-    border-top: 1px solid var(--border);
-    padding: 0 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    font-size: 12px;
-    color: var(--muted);
-    flex-shrink: 0;
-  }
-  .prog-track {
-    flex: 1;
-    max-width: 560px;
+  ::-webkit-scrollbar {
+    width: 6px;
     height: 6px;
-    background: #e2e8f0;
-    border-radius: 999px;
-    overflow: hidden;
   }
-  .prog-fill {
-    height: 100%;
-    width: 0%;
-    background: var(--emerald);
-    border-radius: 999px;
-    transition: width 0.25s ease;
+  ::-webkit-scrollbar-track {
+    background: transparent;
   }
-
-  /* Modals */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.42);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-    padding: 20px;
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
   }
-  .modal-backdrop.open { display: flex; }
-  .modal-card {
-    background: var(--card);
-    border-radius: 14px;
-    width: 100%;
-    max-width: 760px;
-    max-height: 86vh;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
-    overflow: hidden;
-  }
-  .modal-card.wide { max-width: 960px; }
-  .modal-head {
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .modal-head h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
-  .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
-  .modal-foot {
-    padding: 11px 18px;
-    border-top: 1px solid var(--border);
-    background: #f8fafc;
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  /* Queue & Report Tables */
-  .clean-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .clean-table th, .clean-table td {
-    text-align: left;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--border);
-  }
-  .clean-table th { background: #f8fafc; color: #475569; font-weight: 600; }
-  .pill {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-  .pill-ok { background: #dcfce7; color: #166534; }
-  .pill-err { background: #fee2e2; color: #991b1b; }
-  .pill-stop { background: #f1f5f9; color: #475569; }
-
-  .preview-layout {
-    display: grid;
-    grid-template-columns: 260px 1fr;
-    gap: 16px;
-    min-height: 440px;
-  }
-  .preview-list {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow-y: auto;
-    max-height: 460px;
-  }
-  .preview-item {
-    padding: 9px 11px;
-    border-bottom: 1px solid var(--border);
-    cursor: pointer;
-    font-size: 12.5px;
-  }
-  .preview-item:hover { background: #f8fafc; }
-  .preview-item.active { background: var(--emerald-soft); color: var(--emerald-text); font-weight: 600; }
-  .preview-player-box {
-    background: #0f172a;
-    border-radius: 10px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 10px;
-  }
-  .preview-player-box video {
-    max-height: 390px;
-    max-width: 100%;
-    border-radius: 6px;
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
   }
 </style>
 </head>
-<body>
-<div class="app-shell">
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased h-screen w-screen overflow-hidden flex flex-col select-none">
 
-  <!-- 1. Top Header Bar -->
-  <header class="top-header">
-    <div class="brand-box">
-      <div class="brand-logo">AI</div>
-      <div>
-        <div class="brand-title">带货发财树 AI</div>
-        <div class="brand-sub">抖音快手电商短视频工作台</div>
-      </div>
+<!-- Toast Banner -->
+<div id="stitchToast" class="fixed top-16 right-6 z-50 hidden px-4 py-2.5 rounded-xl bg-surface-container-lowest border border-primary-container/40 ambient-card flex items-center gap-2.5 transition-all">
+  <span class="w-2 h-2 rounded-full bg-primary-container shrink-0"></span>
+  <span id="stitchToastText" class="font-label-md text-label-md text-on-surface"></span>
+</div>
+
+<!-- Zone 1: Top Window Header Bar (56px) -->
+<header class="h-14 shrink-0 bg-surface-container-lowest border-b border-outline-variant px-6 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container via-surface-tint to-primary-fixed flex items-center justify-center shadow-sm">
+      <span class="material-symbols-outlined text-on-primary" style="font-size: 18px;">park</span>
     </div>
-    <div class="header-right">
-      <span class="version-tag" id="topEngineBadge">2.0V · 无锁版 · 阿里千问3.8 + 3.0网红女声</span>
-      <button class="btn" onclick="openReportModal()">完成报告</button>
-      <button class="btn" onclick="openModal('logModal')">查看日志</button>
-      <button class="btn" onclick="openModal('settingsModal')">软件设置</button>
+    <div class="flex items-baseline gap-2.5">
+      <h1 class="font-title-lg text-title-lg font-semibold text-on-surface tracking-tight">带货发财树 AI</h1>
+      <span class="font-body-sm text-body-sm text-on-surface-variant">抖音快手电商短视频工作台</span>
     </div>
-  </header>
+  </div>
+  <div class="flex items-center gap-3">
+    <div class="px-2.5 py-1 rounded-md bg-secondary-fixed/60 border border-outline-variant/60 flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+      <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.0V · 千问3.8视觉 + 3.0真人网红女声 · RTX NVENC</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="openReportModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">assessment</span>
+        <span>完成报告</span>
+      </button>
+      <button onclick="openModal('logModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">article</span>
+        <span>查看日志</span>
+      </button>
+      <button onclick="openModal('settingsModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">tune</span>
+        <span>软件设置</span>
+      </button>
+    </div>
+  </div>
+</header>
 
-  <!-- 2. Global Persistent Single-Folder & Queue Control Bar -->
-  <div class="folder-bar-wrap">
-    <div class="folder-bar">
-      <div class="fb-row1">
-        <input type="text" id="work_folder" class="fb-path-input" placeholder="请选择或粘贴要处理的视频工作文件夹路径（支持任意盘符，如 D:\带货素材）" onchange="onFolderInputChanged()" />
-        <label class="sw-label" title="开启后同时扫描工作文件夹及下一层子文件夹（只往下一层，自动跳过制作成功/制作失败）">
-          <input type="checkbox" id="include_subfolders" checked onchange="saveAndScan()" />
-          <span class="sw-track"></span>
-          <span>包含子文件夹（一层）</span>
-        </label>
-        <label class="sw-label" title="关闭=成功后直接覆盖原视频并同步改同名封面；开启=输出到「制作成功」子文件夹，原文件不动">
-          <input type="checkbox" id="create_success_folder" onchange="saveQuickPrefs()" />
-          <span class="sw-track"></span>
-          <span>新建制作成功文件夹</span>
-        </label>
-        <button class="btn" id="browseFolderBtn" onclick="pickWorkFolder()">浏览</button>
+<!-- Main Workspace Container -->
+<div class="flex-1 flex flex-col gap-3 p-4 overflow-hidden">
+
+  <!-- Zone 2: Persistent Global Single-Folder & Queue Control Card -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3 ambient-card shrink-0 flex flex-col gap-2.5">
+    <!-- Row 1 -->
+    <div class="flex items-center gap-3">
+      <div class="flex-1 relative flex items-center">
+        <span class="material-symbols-outlined text-on-surface-variant absolute left-3 pointer-events-none" style="font-size: 18px;">folder_open</span>
+        <input id="work_folder" onchange="onFolderInputChanged()" class="select-text w-full pl-9 pr-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant" type="text" placeholder="请选择或粘贴要处理的视频工作文件夹路径（支持任意盘符，如 H:\00带货好物类目）"/>
       </div>
+      <div class="flex items-center gap-4 px-2">
+        <div onclick="clickSwitchById('include_subfolders', true)" class="flex items-center gap-2 cursor-pointer select-none" title="开启后同时扫描工作文件夹及下一层子文件夹（只往下一层，自动跳过制作成功/制作失败）">
+          <button id="sw-include_subfolders" data-bool-id="include_subfolders" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end disabled:opacity-50" role="switch" type="button">
+            <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+          </button>
+          <span class="font-label-md text-label-md text-on-surface">包含子文件夹（一层）</span>
+        </div>
+        <div onclick="clickSwitchById('create_success_folder', false)" class="flex items-center gap-2 cursor-pointer select-none" title="关闭=成功后直接覆盖原视频并同步改同名封面；开启=输出到「制作成功」子文件夹，原文件不动">
+          <button id="sw-create_success_folder" data-bool-id="create_success_folder" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start disabled:opacity-50" role="switch" type="button">
+            <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+          </button>
+          <span class="font-label-md text-label-md text-on-surface">新建制作成功文件夹</span>
+        </div>
+      </div>
+      <button id="browseFolderBtn" onclick="pickWorkFolder()" class="px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors active:scale-95 disabled:opacity-50" type="button">
+        浏览
+      </button>
+    </div>
 
-      <div class="fb-row2">
-        <div class="fb-controls-left">
-          <span class="inline-label">带货风格</span>
-          <select id="copy_style" class="compact-select" onchange="saveQuickPrefs()">
+    <!-- Row 2 -->
+    <div class="flex items-center justify-between gap-4 pt-0.5 flex-wrap">
+      <!-- Row 2 Left -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-md text-label-md text-on-surface-variant">带货风格:</span>
+          <select id="copy_style" onchange="saveQuickPrefs()" class="py-1 pl-2.5 pr-7 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
             <option value="seed_grass">种草安利风</option>
-            <option value="promo_excited">高能促销风</option>
-            <option value="pain_point">痛点实测风</option>
-            <option value="calm_review">品质好物风</option>
+            <option value="pain_point">痛点强转化风</option>
+            <option value="calm_review">测评对比风</option>
+            <option value="promo_excited">沉浸式高能开箱风</option>
           </select>
-
-          <span class="inline-label" style="margin-left:6px;">制作数量</span>
-          <input type="number" id="process_qty" class="compact-num" min="0" max="99999" value="0" onchange="saveAndScan()" />
-          <span class="hint-muted">0 = 全部</span>
-
-          <span class="inline-label" style="margin-left:6px;">并行</span>
-          <select id="max_workers" class="compact-select" onchange="saveQuickPrefs()">
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-md text-label-md text-on-surface-variant">制作数量:</span>
+          <input id="process_qty" onchange="saveAndScan()" class="select-text tabular-nums w-16 py-1 px-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none" min="0" type="number" value="0"/>
+          <span class="font-label-sm text-label-sm text-on-surface-variant">0 = 全部</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-md text-label-md text-on-surface-variant">并行:</span>
+          <select id="max_workers" onchange="saveQuickPrefs()" class="tabular-nums py-1 pl-2.5 pr-7 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
             <option value="1">1</option>
-            <option value="2" selected>2</option>
-            <option value="4">4</option>
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
             <option value="6">6</option>
             <option value="8">8</option>
             <option value="12">12</option>
           </select>
         </div>
+      </div>
 
-        <div class="fb-controls-right">
-          <button class="btn btn-soft" onclick="addQueueFolderSmart()" title="若剪贴板已复制文件夹路径将自动识别加入排队，否则弹出文件夹选择框">+ 排队文件夹</button>
-          <button class="btn" id="queueCountBtn" onclick="openQueueModal()">排队 0</button>
-          <button class="btn" onclick="openCurrentWorkFolder()">打开文件夹</button>
-          <button class="btn btn-soft" onclick="openPreviewModal()">预览效果</button>
-          <button class="btn btn-primary" id="startBtn" onclick="startBatch()">开始处理</button>
-          <button class="btn" id="stopBtn" onclick="stopBatch()" disabled>停止</button>
-        </div>
+      <!-- Row 2 Right -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="addQueueFolderSmart()" title="若剪贴板已复制文件夹路径将自动识别加入排队，否则弹出文件夹选择框" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors active:scale-95" type="button">
+          + 排队文件夹
+        </button>
+        <button id="queueCountBtn" onclick="openQueueModal()" class="tabular-nums px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors active:scale-95" type="button">
+          排队 0
+        </button>
+        <button onclick="openCurrentWorkFolder()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors active:scale-95" type="button">
+          打开文件夹
+        </button>
+        <button onclick="openPreviewModal()" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors active:scale-95" type="button">
+          预览效果
+        </button>
+        <button id="startBtn" onclick="startBatch()" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors shadow-sm active:scale-95 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" type="button">
+          <span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+          <span>开始处理</span>
+        </button>
+        <button id="stopBtn" onclick="stopBatch()" disabled class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed" type="button">
+          停止
+        </button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- 3. Split Body: Left Sidebar + Main Content -->
-  <div class="workspace-body">
-    <aside class="sidebar">
+  <!-- Zone 3: Main Split Workspace -->
+  <div class="flex-1 flex gap-4 overflow-hidden">
+
+    <!-- Left Vertical Sidebar (208px / w-52) -->
+    <aside class="w-52 shrink-0 bg-surface-container-lowest border border-outline-variant rounded-xl p-3 ambient-card flex flex-col justify-between">
       <div>
-        <div class="nav-group-title">制作设置</div>
-        <button class="nav-item active" id="nav-output" onclick="switchPage('output')">输出与模式</button>
-        <button class="nav-item" id="nav-voice" onclick="switchPage('voice')">配音与字幕</button>
-        <button class="nav-item" id="nav-visual" onclick="switchPage('visual')">画面与消重</button>
-        <button class="nav-item" id="nav-download" onclick="switchPage('download')">无水印采集</button>
-        <button class="nav-item" id="nav-publish" onclick="switchPage('publish')">快手自动发布</button>
+        <div class="px-2.5 py-1.5 mb-1">
+          <span class="font-label-sm text-label-sm text-on-surface-variant">制作设置</span>
+        </div>
+        <nav class="flex flex-col gap-1" id="sidebar-nav">
+          <button id="nav-output" onclick="switchPage('output')" class="nav-item w-full px-3 py-2 rounded-lg bg-secondary-fixed text-primary font-label-lg text-label-lg font-semibold flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">tune</span>
+            <span>输出与模式</span>
+          </button>
+          <button id="nav-voice" onclick="switchPage('voice')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">record_voice_over</span>
+            <span>配音与字幕</span>
+          </button>
+          <button id="nav-visual" onclick="switchPage('visual')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">auto_fix_high</span>
+            <span>画面与消重</span>
+          </button>
+          <button id="nav-download" onclick="switchPage('download')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">cloud_download</span>
+            <span>无水印采集</span>
+          </button>
+          <button id="nav-publish" onclick="switchPage('publish')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">publish</span>
+            <span>快手自动发布</span>
+          </button>
+        </nav>
       </div>
 
-      <div class="sidebar-footer">
-        <div class="queue-stat-label">当前队列</div>
-        <div class="queue-stat-num"><strong id="sidebarVideoCount">0</strong><span>个视频</span></div>
-        <select id="quick_qwen_model" style="width:100%; margin-bottom:4px;" onchange="onQuickModelSwitch()">
-          <option value="qwen3.8-flash">3.8 Flash (快)</option>
-          <option value="qwen3.7-plus">3.7 Plus (精)</option>
-        </select>
-        <div style="font-size:11px; color:#94a3b8;">千问视觉模型（可切换）</div>
-        <div class="ver-foot">
-          <b>版本 2.0V</b><br />
-          <span id="gpuCapLabel">正在检测显卡加速...</span>
+      <!-- Bottom Pinned Summary Widget -->
+      <div class="pt-3 border-t border-outline-variant/60 flex flex-col gap-2.5 px-1">
+        <div class="bg-surface-container-low/70 rounded-lg p-2.5 border border-outline-variant/50">
+          <div class="font-label-sm text-label-sm text-on-surface-variant mb-0.5">当前队列</div>
+          <div class="flex items-baseline gap-1">
+            <span id="sidebarVideoCount" class="tabular-nums font-headline-lg text-headline-lg font-bold text-primary-container leading-none">0</span>
+            <span class="font-label-md text-label-md text-on-surface-variant">个视频</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <select id="quick_qwen_model" onchange="onQuickModelSwitch()" class="w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
+            <option value="qwen3.8-flash">3.8 Flash (快)</option>
+            <option value="qwen3.7-plus">3.7 Plus (精)</option>
+            <option value="qwen4-max">4.0 Max (旗舰)</option>
+          </select>
+          <span class="font-label-sm text-label-sm text-on-surface-variant px-0.5">千问视觉模型（可切换）</span>
+        </div>
+        <div class="pt-1 flex items-center gap-1.5 text-on-surface-variant">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary-container shrink-0"></span>
+          <span id="gpuCapLabel" class="font-label-sm text-label-sm truncate">版本 2.0V · RTX 硬件加速已就绪</span>
         </div>
       </div>
     </aside>
 
-    <main class="main-stage">
-      <!-- PAGE 1: 输出与模式 (Default active, matching 发财树 AI 4.6V) -->
-      <section id="page-output">
-        <div class="page-header">
-          <h2>输出与模式</h2>
-          <p>确认单文件夹输出覆盖规则、带货类目赛道与批量模式</p>
+    <!-- Right Main Stage -->
+    <main class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- PAGE 1: 输出与模式 (1:1 Stitch Layout) -->
+      <div id="page-output" class="flex-1 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-0.5 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">输出与模式</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">确认单文件夹覆盖规则、带货类目赛道与自动化流转</p>
         </div>
-        <div class="cards-grid">
-          <div class="card">
-            <h3>输出设置</h3>
-            <div class="notice-gray">
-              并行数在顶部调整。<br />
-              较高并行数会增加电脑与显卡负载（推荐 2～6 并行）。
+
+        <div class="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <!-- Left Card: 输出设置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">输出设置</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">folder_special</span>
             </div>
-            <div class="notice-emerald">
-              默认：成功后覆盖原文件并同步改同名封面（不留备份，不能回退）。<br />
-              开启新建文件夹：输出到「制作成功」，原文件与原封面不动。<br />
-              失败 / 停止：原视频和同名封面均保持原位不动（也可下方开启移入制作失败）。
+
+            <!-- Soft gray info callout -->
+            <div class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3.5 py-2.5 flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 18px;">info</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">并行数在顶部调整。较高并行数会增加电脑与显卡负载。</span>
             </div>
-            <div class="switch-stack">
-              <label class="sw-label">
-                <input type="checkbox" id="open_after_complete" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>📂 完成后自动打开输出文件夹</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="move_failed_to_subfolder" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>📁 失败视频连同同名封面移入「制作失败」文件夹</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="keep_product_id_prefix" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🏷️ 原文件名带数字商品ID前缀时自动保留（方便自动挂车）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="export_sidecar_txt" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>📝 额外生成同名 TXT 标题话题文案文件</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="export_excel_manifest" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>📊 额外生成 Excel 一键发布匹配表</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="auto_publish_after_remix" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🚀 全部制作完成后自动接力上传发布到快手</span>
-              </label>
+
+            <!-- Soft emerald rule callout box -->
+            <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3.5 py-3 flex flex-col gap-1.5">
+              <div class="flex items-start gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5 shrink-0"></span>
+                <p class="font-body-sm text-body-sm text-on-secondary-fixed">默认：成功后覆盖原文件并同步改同名封面（不留备份）。</p>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5 shrink-0"></span>
+                <p class="font-body-sm text-body-sm text-on-secondary-fixed">开启新建文件夹：输出到「制作成功」，原文件不动。</p>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5 shrink-0"></span>
+                <p class="font-body-sm text-body-sm text-on-secondary-fixed">失败 / 停止：原视频和同名封面均保持原位不动。</p>
+              </div>
+            </div>
+
+            <!-- Vertical list of emerald toggle switches -->
+            <div class="flex flex-col divide-y divide-outline-variant/50">
+              <div onclick="clickSwitchById('open_after_complete', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">完成后自动打开输出文件夹</span>
+                <button id="sw-open_after_complete" data-bool-id="open_after_complete" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('move_failed_to_subfolder', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">失败视频连同封面移入「制作失败」</span>
+                <button id="sw-move_failed_to_subfolder" data-bool-id="move_failed_to_subfolder" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('keep_product_id_prefix', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">保留原文件名数字商品ID前缀（自动挂小黄车）</span>
+                <button id="sw-keep_product_id_prefix" data-bool-id="keep_product_id_prefix" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('export_sidecar_txt', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">额外生成同名 TXT 标题话题文案</span>
+                <button id="sw-export_sidecar_txt" data-bool-id="export_sidecar_txt" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('export_excel_manifest', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">额外生成 Excel 一键发布匹配表</span>
+                <button id="sw-export_excel_manifest" data-bool-id="export_excel_manifest" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('auto_publish_after_remix', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface">制作完成后自动接力上传发布到快手</span>
+                <button id="sw-auto_publish_after_remix" data-bool-id="auto_publish_after_remix" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <h3>模式与带货赛道设置</h3>
-            <div class="switch-stack" style="padding-bottom:12px; border-bottom:1px solid var(--border);">
-              <label class="sw-label">
-                <input type="checkbox" id="rename_only_mode" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span><b>仅重命名模式（保留原声原画，千问看画面起爆款标题+改同名封面）</b></span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="multi_pool_toggle" onchange="onMultiPoolToggle()" />
-                <span class="sw-track"></span>
-                <span>同款多视频跨片混剪模式（子文件夹多条素材打散互拼，自动输出到制作成功）</span>
-              </label>
+          <!-- Right Card: 模式与带货赛道设置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">模式与带货赛道设置</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">category</span>
             </div>
 
-            <div style="margin-top:12px; font-size:12.5px; color:var(--muted); font-weight:600;">
-              带货类目赛道（自动匹配口播卖点侧重与底部防切保护）：
-            </div>
-            <div class="track-grid">
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="general" checked onchange="selectTrack('general')" />
-                <span class="sw-track"></span>
-                <span>📦 通用百货好物赛道</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="footwear" onchange="selectTrack('footwear')" />
-                <span class="sw-track"></span>
-                <span>👟 鞋靴棉拖赛道（底部护品防切）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="digital" onchange="selectTrack('digital')" />
-                <span class="sw-track"></span>
-                <span>🔌 数码小家电桌面配件</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="kitchen" onchange="selectTrack('kitchen')" />
-                <span class="sw-track"></span>
-                <span>🍳 厨房居家美食好物</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="beauty" onchange="selectTrack('beauty')" />
-                <span class="sw-track"></span>
-                <span>💄 美妆个护赛道（规避违禁词）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" class="track-chk" data-track="clothing" onchange="selectTrack('clothing')" />
-                <span class="sw-track"></span>
-                <span>👗 服装穿搭服饰赛道</span>
-              </label>
+            <!-- Top mode toggles -->
+            <div class="flex flex-col gap-2.5">
+              <div onclick="clickSwitchById('rename_only_mode', false)" class="p-3 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-3">仅重命名模式（保留原声原画，看画面起爆款标题+改封面）</span>
+                <button id="sw-rename_only_mode" data-bool-id="rename_only_mode" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="toggleMultiPoolMode()" class="p-3 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-3">同款多视频跨片混剪模式（自动输出至制作成功）</span>
+                <button id="sw-multi_pool_mode" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
             </div>
 
-            <div class="row-2" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
-              <div class="field" style="margin:0;">
-                <label>目标平台参数预设</label>
-                <select id="platform_preset" onchange="saveQuickPrefs()">
-                  <option value="kuaishou">快手带货优选（防查重高宽容度）</option>
-                  <option value="douyin">抖音带货严选（帧率微抖动加强消重）</option>
+            <div class="border-t border-outline-variant/60"></div>
+
+            <!-- 2-column grid of category track switches -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div id="track-card-general" onclick="selectTrack('general')" class="track-card p-2.5 rounded-lg border border-primary-container/30 bg-secondary-fixed/30 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-primary-container shrink-0" style="font-size: 16px;">shopping_bag</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate">通用百货好物赛道</span>
+                </div>
+                <button id="track-sw-general" aria-checked="true" class="w-8 h-4.5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+
+              <div id="track-card-footwear" onclick="selectTrack('footwear')" class="track-card p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low/50 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 16px;">steps</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate" title="鞋靴棉拖赛道（底部护品防切）">鞋靴棉拖赛道（底部护品防切）</span>
+                </div>
+                <button id="track-sw-footwear" aria-checked="false" class="w-8 h-4.5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+
+              <div id="track-card-digital" onclick="selectTrack('digital')" class="track-card p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low/50 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 16px;">devices</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate">数码小家电赛道</span>
+                </div>
+                <button id="track-sw-digital" aria-checked="false" class="w-8 h-4.5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+
+              <div id="track-card-kitchen" onclick="selectTrack('kitchen')" class="track-card p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low/50 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 16px;">restaurant</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate">厨房居家美食好物</span>
+                </div>
+                <button id="track-sw-kitchen" aria-checked="false" class="w-8 h-4.5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+
+              <div id="track-card-beauty" onclick="selectTrack('beauty')" class="track-card p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low/50 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 16px;">face_retouching_natural</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate">美妆个护合规赛道</span>
+                </div>
+                <button id="track-sw-beauty" aria-checked="false" class="w-8 h-4.5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+
+              <div id="track-card-clothing" onclick="selectTrack('clothing')" class="track-card p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-lowest hover:bg-surface-container-low/50 flex items-center justify-between cursor-pointer select-none transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="track-icon material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 16px;">checkroom</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate">服装穿搭服饰赛道</span>
+                </div>
+                <button id="track-sw-clothing" aria-checked="false" class="w-8 h-4.5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0 ml-2" role="switch" type="button">
+                  <span class="w-3.5 h-3.5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Bottom platform & fission count selector -->
+            <div class="mt-auto pt-3 border-t border-outline-variant/60 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-2">
+                <span class="font-label-md text-label-md text-on-surface-variant">混剪每组裂变：</span>
+                <input id="variants_per_item" onchange="saveAndScan()" type="number" min="1" max="50" value="1" class="select-text tabular-nums w-16 py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none"/>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-md text-label-md text-on-surface-variant">目标平台：</span>
+                <select id="platform_preset" onchange="saveQuickPrefs()" class="py-1.5 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
+                  <option value="kuaishou">快手带货优选</option>
+                  <option value="douyin">抖音电商精选</option>
                 </select>
               </div>
-              <div class="field" style="margin:0;">
-                <label>跨片混剪时每组生成条数</label>
-                <input type="number" id="variants_per_item" min="1" max="50" value="1" onchange="saveAndScan()" />
-              </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- PAGE 2: 配音与字幕 -->
-      <section id="page-voice" style="display:none;">
-        <div class="page-header">
-          <h2>配音与字幕</h2>
-          <p>默认已锁定您确认通过的阿里千问 3.0 旗舰网红女声（套餐内零额外费用），配单行防重叠动态字幕</p>
+      <div id="page-voice" class="hidden flex-1 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-0.5 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">配音与字幕</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">默认已锁定阿里千问 3.0 旗舰真人网红女声（套餐内零额外费用），配合 RMS 气口对齐单行不重叠字幕</p>
         </div>
-        <div class="cards-grid">
-          <div class="card">
-            <h3>AI 网红配音设置</h3>
-            <div class="notice-emerald">
-              当前默认使用 <b>阿里 Qwen-Audio-3.0-TTS-Plus 旗舰高能种草网红女声</b>，整段自然连贯呼吸气口合成，无机器人停顿感，且直接使用您的阿里密钥，0 额外克隆费！
+
+        <div class="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <!-- Left Card: AI 网红配音引擎 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">AI 网红配音引擎</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">graphic_eq</span>
             </div>
-            <div class="field">
-              <label>配音语音引擎</label>
-              <select id="tts_provider" onchange="saveQuickPrefs()">
-                <option value="qwen3_tts">🌟 阿里千问 3.0 旗舰真人网红大模型语音（默认锁定·0额外费用）</option>
-                <option value="clone_cosy2">🧬 1:1 零样本声音克隆（克隆原视频博主或网红音色库 WAV/MP3）</option>
-                <option value="doubao">🔥 火山引擎豆包大模型语音（爽快思思 / 灿灿）</option>
-                <option value="cosyvoice">🎙️ 阿里百炼 CosyVoice v2 语音</option>
-                <option value="edge">⚡ 微软 Edge-TTS 免费神经网络语音</option>
+
+            <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3.5 py-3 flex items-start gap-2.5">
+              <span class="material-symbols-outlined text-primary-container shrink-0 mt-0.5" style="font-size: 18px;">verified</span>
+              <p class="font-body-sm text-body-sm text-on-secondary-fixed">已默认锁定您确认通过的 <b>阿里 Qwen-Audio-3.0-TTS-Plus 高能种草网红女声</b>，整段自然呼吸气口合成，无机器人断句感，0 额外克隆费用。</p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="font-label-md text-label-md text-on-surface-variant">配音语音模型</label>
+              <select id="tts_provider" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
+                <option value="qwen3_tts">阿里千问 3.0 旗舰真人网红大模型音色（默认锁定·0额外费）</option>
+                <option value="clone_cosy2">1:1 零样本声音克隆（克隆原片博主或网红音色库样本）</option>
+                <option value="doubao">火山引擎豆包大模型语音（爽快思思 / 灿灿）</option>
+                <option value="cosyvoice">阿里百炼 CosyVoice v2 语音</option>
+                <option value="edge">微软 Edge-TTS 免费神经网络语音</option>
               </select>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label>阿里 3.0 网红人设音色</label>
-                <select id="qwen3_persona" onchange="saveQuickPrefs()">
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">阿里 3.0 网红人设音色</label>
+                <select id="qwen3_persona" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                   <option value="girl_excited">高能种草女声（默认确认款）</option>
                   <option value="girl_warm">亲切闺蜜分享女声</option>
                   <option value="girl_sweet">活力甜美少女音</option>
                   <option value="boy_steady">沉稳好物测评男声</option>
                 </select>
               </div>
-              <div class="field">
-                <label>口播语速微调</label>
-                <select id="tts_rate" onchange="saveQuickPrefs()">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">真人带货语速</label>
+                <select id="tts_rate" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                   <option value="+6%">自然舒缓 (+6%)</option>
                   <option value="+13%" selected>真人带货黄金语速 (+13%)</option>
                   <option value="+20%">快节奏高能种草 (+20%)</option>
                 </select>
               </div>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label>1:1 克隆模式音源（仅选克隆引擎时生效）</label>
-                <select id="clone_source" onchange="saveQuickPrefs()">
+
+            <div class="border-t border-outline-variant/60 pt-3 flex flex-col gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">1:1 克隆模式音源（仅切换至克隆引擎时生效）</label>
+                <select id="clone_source" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                   <option value="voice_bank">使用本地网红音色库样本（放入 voices 目录永久复用）</option>
                   <option value="current_video">直接提取每条原视频自己的博主声音 1:1 克隆</option>
                 </select>
               </div>
-              <div class="field">
-                <label>本地网红音色库目录</label>
-                <button class="btn" style="width:100%;" onclick="openSpecialFolder('voices')">📂 打开网红音色库 (workspace/voices)</button>
-              </div>
+              <button onclick="openSpecialFolder('voices')" type="button" class="self-start px-3.5 py-2 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-2">
+                <span class="material-symbols-outlined" style="font-size: 16px;">folder_open</span>
+                <span>打开本地网红音色库 (workspace/voices)</span>
+              </button>
             </div>
           </div>
 
-          <div class="card">
-            <h3>单行不重叠字幕与命名规则</h3>
-            <div class="switch-stack" style="margin-bottom:14px;">
-              <label class="sw-label">
-                <input type="checkbox" id="burn_subtitles" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>烧录单行高清动态带货字幕（RMS 气口精准对齐，彻底杜绝双行黑框重叠）</span>
-              </label>
+          <!-- Right Card: 单行防重叠字幕与命名 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">单行防重叠字幕与命名模板</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">subtitles</span>
             </div>
-            <div class="field">
-              <label>字幕视觉样式预设</label>
-              <select id="subtitle_style" onchange="saveQuickPrefs()">
-                <option value="random_clean">✨ 智能随机清爽高清描边（每条自动换配色防查重）</option>
-                <option value="yellow_pop">🔥 爆款明黄黑描边大字</option>
-                <option value="clean_white">🤍 极简纯白立体深描边</option>
-                <option value="warm_orange">🍊 活力暖橙种草带货字</option>
+
+            <div onclick="clickSwitchById('burn_subtitles', false)" class="p-3 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+              <span class="font-body-md text-body-md text-on-surface pr-3">烧录单行高清动态带货字幕（RMS 呼吸气口精准对齐，零黑框重叠）</span>
+              <button id="sw-burn_subtitles" data-bool-id="burn_subtitles" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="font-label-md text-label-md text-on-surface-variant">字幕视觉描边样式</label>
+              <select id="subtitle_style" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
+                <option value="random_clean">智能随机清爽高清描边（每条自动换配色加强消重）</option>
+                <option value="yellow_pop">爆款明黄立体黑描边大字</option>
+                <option value="clean_white">极简纯白深描边种草字</option>
+                <option value="warm_orange">活力暖橙高转化带货字</option>
               </select>
             </div>
-            <div class="field">
-              <label>输出视频与封面命名模板</label>
-              <select id="filename_template" onchange="saveQuickPrefs()">
+
+            <div class="flex flex-col gap-1.5">
+              <label class="font-label-md text-label-md text-on-surface-variant">输出视频与同步封面命名格式</label>
+              <select id="filename_template" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                 <option value="{title}">纯 AI 爆款短标题（例：十几块钱真正一物多用的手机支架.mp4）</option>
                 <option value="{product}_{title}">商品前缀 + AI 标题（例：手机支架_十几块钱真正一物多用.mp4）</option>
               </select>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- PAGE 3: 画面与消重 -->
-      <section id="page-visual" style="display:none;">
-        <div class="page-header">
-          <h2>画面与消重</h2>
-          <p>内接矩形旋转零黑角、千问视觉底部护品去旧字幕、0.15秒切点防闪帧重构</p>
+      <div id="page-visual" class="hidden flex-1 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-0.5 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">画面与消重</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">内接矩形旋转零黑边数学解算、千问视觉底部护品去旧字幕、0.15s 安全切点零闪帧重构</p>
         </div>
-        <div class="cards-grid">
-          <div class="card">
-            <h3>几何防黑边与智能去旧字幕</h3>
-            <div class="switch-stack" style="margin-bottom:14px;">
-              <label class="sw-label">
-                <input type="checkbox" id="enable_qwen_vl" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>👁️ 开启千问多模态 2×2 拼图极速看片（~1.5秒识别真实卖点与旧字幕高度）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="enable_smart_layout" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🛡️ 智能底部护品防切（识别到鞋子/拖鞋在画面底部时改用局部毛玻璃遮旧字幕）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="enable_bottom_blur_shield" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🌫️ 桌面商品底部 9.5% 柔焦防露字幕护盾</span>
-              </label>
+
+        <div class="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <!-- Left Card: 几何旋转无黑边与智能去旧字幕 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">几何旋转无黑边与智能去旧字幕</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">crop_rotate</span>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label>微旋转最小角度 (°)</label>
-                <input type="number" id="rotate_min_deg" step="0.1" min="0" max="6" value="1.4" onchange="saveQuickPrefs()" />
+
+            <div class="flex flex-col divide-y divide-outline-variant/50">
+              <div onclick="clickSwitchById('enable_qwen_vl', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">千问多模态 2×2 拼图极速看片（提取真实卖点与原字幕位置）</span>
+                <button id="sw-enable_qwen_vl" data-bool-id="enable_qwen_vl" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
               </div>
-              <div class="field">
-                <label>微旋转最大角度 (°)</label>
-                <input type="number" id="rotate_max_deg" step="0.1" min="0" max="6" value="2.3" onchange="saveQuickPrefs()" />
+              <div onclick="clickSwitchById('enable_smart_layout', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">智能底部护品防切（鞋子/拖鞋在底部时自动改用局部毛玻璃遮字幕）</span>
+                <button id="sw-enable_smart_layout" data-bool-id="enable_smart_layout" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('enable_bottom_blur_shield', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">桌面商品底部 9.5% 柔焦防露旧字幕双保险</span>
+                <button id="sw-enable_bottom_blur_shield" data-bool-id="enable_bottom_blur_shield" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
               </div>
             </div>
-            <div class="field">
-              <label>桌面商品底部裁切旧字幕比例（默认 0.23 = 裁去底部 23%）</label>
-              <input type="number" id="crop_bottom_pct" step="0.01" min="0.05" max="0.28" value="0.23" onchange="saveQuickPrefs()" />
+
+            <div class="grid grid-cols-3 gap-3 pt-1">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">最小旋转角度 (°)</label>
+                <input id="rotate_min_deg" onchange="saveQuickPrefs()" type="number" step="0.1" min="0" max="6" value="1.4" class="select-text tabular-nums w-full py-1.5 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">最大旋转角度 (°)</label>
+                <input id="rotate_max_deg" onchange="saveQuickPrefs()" type="number" step="0.1" min="0" max="6" value="2.3" class="select-text tabular-nums w-full py-1.5 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">底部裁切比例</label>
+                <input id="crop_bottom_pct" onchange="saveQuickPrefs()" type="number" step="0.01" min="0.05" max="0.28" value="0.23" class="select-text tabular-nums w-full py-1.5 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container outline-none"/>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <h3>零闪帧分镜重排与深层指纹消重</h3>
-            <div class="switch-stack" style="margin-bottom:14px;">
-              <label class="sw-label">
-                <input type="checkbox" id="shuffle_scenes" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🎬 智能高光黄金前 3 秒钩子提权 + 分镜顺序重构（含切点前后 0.15s 防闪帧精修）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="allow_horizontal_flip" onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>↔️ 允许随机水平镜像翻转（商品包装上有明显文字时请保持关闭）</span>
-              </label>
-              <label class="sw-label">
-                <input type="checkbox" id="enable_bgm" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>🎵 混入轻柔背景音乐声床 + 彻底剥离原视频 MD5/EXIF 元数据</span>
-              </label>
+          <!-- Right Card: 零闪帧分镜重构与深层指纹消重 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">零闪帧分镜重排与深层指纹消重</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">movie_edit</span>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label>色彩色温微偏移强度 (0~1)</label>
-                <input type="number" id="color_jitter_strength" step="0.1" min="0" max="1" value="0.5" onchange="saveQuickPrefs()" />
+
+            <div class="flex flex-col divide-y divide-outline-variant/50">
+              <div onclick="clickSwitchById('shuffle_scenes', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">高光前 3 秒钩子提权 + 分镜打散重构（切点前后 0.15s 防闪帧精修）</span>
+                <button id="sw-shuffle_scenes" data-bool-id="shuffle_scenes" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
               </div>
-              <div class="field">
-                <label>时域微胶片噪点强度 (0~8)</label>
-                <input type="number" id="noise_strength" step="1" min="0" max="8" value="3" onchange="saveQuickPrefs()" />
+              <div onclick="clickSwitchById('allow_horizontal_flip', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">允许随机水平镜像翻转（商品包装上有文字时请保持关闭）</span>
+                <button id="sw-allow_horizontal_flip" data-bool-id="allow_horizontal_flip" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('enable_bgm', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">混入轻柔背景音乐底噪 + 彻底清空原视频 MD5 / EXIF 元数据</span>
+                <button id="sw-enable_bgm" data-bool-id="enable_bgm" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">色彩色温微偏移强度 (0 ~ 1)</label>
+                <input id="color_jitter_strength" onchange="saveQuickPrefs()" type="number" step="0.1" min="0" max="1" value="0.5" class="select-text tabular-nums w-full py-1.5 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">时域微胶片噪点强度 (0 ~ 8)</label>
+                <input id="noise_strength" onchange="saveQuickPrefs()" type="number" step="1" min="0" max="8" value="3" class="select-text tabular-nums w-full py-1.5 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container outline-none"/>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- PAGE 4: 无水印采集 -->
-      <section id="page-download" style="display:none;">
-        <div class="page-header">
-          <h2>无水印采集</h2>
-          <p>支持抖音、快手、小红书单视频口令与达人主页批量 1080P 无水印下载，直落当前工作文件夹</p>
+      <div id="page-download" class="hidden flex-1 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-0.5 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">无水印采集</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">支持抖音、快手、小红书单视频分享口令与达人主页批量 1080P 无水印下载，直落顶部选中的工作文件夹</p>
         </div>
-        <div class="cards-grid">
-          <div class="card">
-            <h3>批量粘贴视频或达人主页链接</h3>
-            <div class="field">
-              <label>每行一条链接或直接粘贴App分享口令（默认下载到顶部选中的工作文件夹）</label>
-              <textarea id="downloadLinksInput" rows="7" placeholder="示例：&#10;7.46 复制打开抖音，看看【好物分享】https://v.douyin.com/xxxxxx/&#10;https://www.kuaishou.com/short-video/3x8abc...&#10;https://www.xiaohongshu.com/explore/66a..."></textarea>
+
+        <div class="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <!-- Left Card: 批量链接输入 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-3.5 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">粘贴视频或达人主页链接</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">cloud_download</span>
             </div>
-            <div class="row-2" style="align-items:center; margin-bottom:12px;">
-              <div class="field" style="margin:0;">
-                <label>达人主页最多采集条数</label>
-                <input type="number" id="maxProfileVideos" min="5" max="200" value="30" />
+
+            <textarea id="downloadLinksInput" rows="6" class="select-text w-full p-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none resize-none" placeholder="每行一条链接或直接粘贴 App 分享口令：&#10;7.46 复制打开抖音，看看【好物分享】https://v.douyin.com/xxxxxx/&#10;https://www.kuaishou.com/short-video/3x8abc...&#10;https://www.xiaohongshu.com/explore/66a..."></textarea>
+
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-2">
+                <span class="font-label-md text-label-md text-on-surface-variant">主页最大采集数:</span>
+                <input id="maxProfileVideos" type="number" min="5" max="200" value="30" class="select-text tabular-nums w-20 py-1 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md outline-none"/>
               </div>
-              <div style="padding-top:18px;">
-                <label class="sw-label">
-                  <input type="checkbox" id="autoStartAfterDl" checked />
-                  <span class="sw-track"></span>
-                  <span>下载完成后立即自动开始 AI 制作</span>
-                </label>
+              <div onclick="toggleLocalUiSwitch('sw-autoStartAfterDl')" class="flex items-center gap-2 cursor-pointer select-none">
+                <button id="sw-autoStartAfterDl" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+                <span class="font-label-md text-label-md text-on-surface">下载完自动开始 AI 制作</span>
               </div>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-              <button class="btn btn-primary" onclick="startLinkDownload()">⬇️ 开始 1080P 无水印下载</button>
-              <button class="btn" onclick="scraperLogin('douyin')">🔑 抖音扫码续期</button>
-              <button class="btn" onclick="scraperLogin('kuaishou')">🔑 快手扫码续期</button>
-              <button class="btn" onclick="scraperLogin('xiaohongshu')">🔑 小红书扫码续期</button>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="startLinkDownload()" type="button" class="px-4 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors shadow-sm flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">download</span>
+                <span>开始 1080P 无水印下载</span>
+              </button>
+              <button onclick="scraperLogin('douyin')" type="button" class="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md">抖音扫码续期</button>
+              <button onclick="scraperLogin('kuaishou')" type="button" class="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md">快手扫码续期</button>
+              <button onclick="scraperLogin('xiaohongshu')" type="button" class="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md">小红书扫码续期</button>
             </div>
-            <label class="sw-label">
-              <input type="checkbox" id="watch_folder_enabled" onchange="saveQuickPrefs()" />
-              <span class="sw-track"></span>
-              <span>🔄 开启外部下载软件【热目录监听】（外部软件一旦往当前工作文件夹落盘新视频，自动触发 AI 制作）</span>
-            </label>
+
+            <div class="mt-auto pt-3 border-t border-outline-variant/60">
+              <div onclick="clickSwitchById('watch_folder_enabled', false)" class="flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-sm text-body-sm text-on-surface-variant pr-3">开启外部下载器【热目录自动监听】（新视频落入工作文件夹即自动制作）</span>
+                <button id="sw-watch_folder_enabled" data-bool-id="watch_folder_enabled" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div class="card">
-            <h3>无水印下载实时日志</h3>
-            <div class="log-panel selectable" id="dlLogBox">等待粘贴下载任务（已自动复用本机三平台高清登录态）...</div>
+          <!-- Right Card: 下载日志 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-3 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">无水印采集实时日志</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">terminal</span>
+            </div>
+            <pre id="dlLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-xs leading-relaxed overflow-y-auto whitespace-pre-wrap">等待粘贴下载任务（已自动复用本机抖音/快手/小红书三平台高清会话）...</pre>
           </div>
         </div>
-      </section>
+      </div>
 
       <!-- PAGE 5: 快手自动发布 -->
-      <section id="page-publish" style="display:none;">
-        <div class="page-header">
-          <h2>快手自动发布</h2>
-          <p>多账号独立浏览器持久化保存扫码登录态，自动填写 AI 标题话题并搜索挂载小黄车商品</p>
+      <div id="page-publish" class="hidden flex-1 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        <div class="flex flex-col gap-0.5 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">快手自动发布</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">多账号独立浏览器指纹持久化保存登录态，自动注入成片、填写 AI 标题话题并搜索挂载小黄车商品</p>
         </div>
-        <div class="cards-grid">
-          <div class="card">
-            <h3>快手带货账号与小黄车挂车配置</h3>
-            <div class="row-2">
-              <div class="field">
-                <label>选择已保存快手号</label>
-                <select id="ksAccountSelect" onchange="document.getElementById('ks_default_account').value=this.value"></select>
-              </div>
-              <div class="field">
-                <label>账号名称（输入新名字可新增多号）</label>
-                <input type="text" id="ks_default_account" value="默认快手号1" onchange="saveQuickPrefs()" />
-              </div>
+
+        <div class="grid grid-cols-2 gap-4 flex-1 min-h-0">
+          <!-- Left Card: 快手账号与挂车设置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">快手多账号与小黄车挂车配置</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">storefront</span>
             </div>
-            <div style="display:flex; gap:8px; margin-bottom:14px;">
-              <button class="btn btn-soft" onclick="openKsLogin()">📱 弹出浏览器扫码登录该快手号</button>
-              <button class="btn" onclick="openSpecialFolder('ks_accounts')">📂 打开账号缓存目录</button>
-            </div>
-            <div class="row-2">
-              <div class="field">
-                <label>默认挂载小黄车商品 ID 或关键词（可留空按文件名前缀匹配）</label>
-                <input type="text" id="ks_default_product_kw" placeholder="如：102938475 或 手机支架" onchange="saveQuickPrefs()" />
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">已保存快手账号</label>
+                <select id="ksAccountSelect" onchange="document.getElementById('ks_default_account').value=this.value; saveQuickPrefs();" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"></select>
               </div>
-              <div class="field">
-                <label>每条视频发布防刷屏间隔（秒）</label>
-                <input type="number" id="ks_publish_interval_sec" min="5" max="600" value="25" onchange="saveQuickPrefs()" />
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">当前/新建账号名</label>
+                <input id="ks_default_account" onchange="saveQuickPrefs()" type="text" value="默认快手号1" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
               </div>
             </div>
-            <div style="margin-bottom:14px;">
-              <label class="sw-label">
-                <input type="checkbox" id="ks_auto_click_publish" checked onchange="saveQuickPrefs()" />
-                <span class="sw-track"></span>
-                <span>上传并填好标题/小黄车后全自动点击【发布】（关闭则为半自动人工核对）</span>
-              </label>
+
+            <div class="flex items-center gap-2">
+              <button onclick="openKsLogin()" type="button" class="px-3.5 py-2 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">qr_code_scanner</span>
+                <span>弹出浏览器扫码登录该快手号</span>
+              </button>
+              <button onclick="openSpecialFolder('ks_accounts')" type="button" class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors">
+                打开账号缓存目录
+              </button>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-primary" onclick="startKsPublish()">🚀 一键上传当前批次成品到快手</button>
-              <button class="btn btn-danger-soft" onclick="stopKsPublish()">停止上传</button>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">默认小黄车商品 ID / 关键词</label>
+                <input id="ks_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空则按视频前缀数字ID匹配" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">每条发布防刷屏间隔（秒）</label>
+                <input id="ks_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="25" class="select-text tabular-nums w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+            </div>
+
+            <div onclick="clickSwitchById('ks_auto_click_publish', false)" class="p-3 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+              <span class="font-body-md text-body-md text-on-surface pr-3">填好标题与小黄车后全自动点击【发布】（关闭为半自动核对）</span>
+              <button id="sw-ks_auto_click_publish" data-bool-id="ks_auto_click_publish" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+              </button>
+            </div>
+
+            <div class="mt-auto flex items-center gap-2.5">
+              <button onclick="startKsPublish()" type="button" class="px-4 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors shadow-sm flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">rocket_launch</span>
+                <span>一键上传当前批次成品到快手</span>
+              </button>
+              <button onclick="stopKsPublish()" type="button" class="px-3.5 py-2 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md transition-colors">
+                停止上传
+              </button>
             </div>
           </div>
 
-          <div class="card">
-            <h3>快手上传挂车实时日志</h3>
-            <div class="log-panel selectable" id="ksLogBox">首次使用请先点击左侧【弹出浏览器扫码登录】，扫码成功后关闭该浏览器即可永久免扫码上传。</div>
+          <!-- Right Card: 快手发布日志 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 ambient-card flex flex-col gap-3 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">快手上传挂车实时日志</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
+            </div>
+            <pre id="ksLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-xs leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请点击左侧【弹出浏览器扫码登录】，扫码成功后关闭该浏览器窗口即可永久免扫码上传。</pre>
           </div>
         </div>
-      </section>
+      </div>
+
     </main>
   </div>
-
-  <!-- 4. Bottom Full-Width Status & Progress Bar -->
-  <footer class="status-footer">
-    <div id="bottomSummaryText">成功 0 · 失败 0 · 停止 0 / 共 0</div>
-    <div class="prog-track"><div class="prog-fill" id="bottomProgFill"></div></div>
-    <div id="bottomClockText">系统时间 --</div>
-  </footer>
 </div>
 
+<!-- Zone 4: Bottom Full-Width Status Footer Bar (36px) -->
+<footer class="h-9 shrink-0 bg-surface-container-lowest border-t border-outline-variant px-6 flex items-center justify-between">
+  <div class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-2 tabular-nums">
+    <span id="footerPulseDot" class="w-2 h-2 rounded-full bg-primary-container"></span>
+    <span id="bottomSummaryText">成功 0 · 失败 0 · 停止 0 / 共 0</span>
+  </div>
+  <div class="w-80 flex items-center gap-2.5">
+    <div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+      <div id="bottomProgFill" class="h-full rounded-full bg-primary-container transition-all duration-300" style="width: 0%;"></div>
+    </div>
+    <span id="bottomPctText" class="tabular-nums font-label-sm text-label-sm text-primary font-semibold w-9 text-right">0%</span>
+  </div>
+  <div id="bottomClockText" class="tabular-nums font-label-sm text-label-sm text-on-surface-variant">
+    系统时间 --
+  </div>
+</footer>
+
 <!-- MODAL 1: 排队文件夹管理 (排队 N) -->
-<div class="modal-backdrop" id="queueModal">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3>📋 排队文件夹列表（当前文件夹做完自动按顺序接力下一个）</h3>
-      <button class="btn" onclick="closeModal('queueModal')">关闭</button>
-    </div>
-    <div class="modal-body">
-      <div class="notice-gray" style="margin-bottom:12px;">
-        提示：每个文件夹加入排队时会自动锁定当时的「带货风格、是否新建制作成功文件夹、类目赛道」设置。若您复制了文件夹路径，点「+ 添加文件夹」会自动从剪贴板识别粘贴！
+<div id="queueModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-3xl max-h-[82vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">playlist_add_check</span>
+        <h3 class="font-title-md text-title-md text-on-surface">排队文件夹列表（当前文件夹完成后自动按顺序接力）</h3>
       </div>
-      <table class="clean-table">
-        <thead>
-          <tr><th>序号</th><th>锁定模式配置</th><th>视频数</th><th>文件夹路径</th><th>操作</th></tr>
-        </thead>
-        <tbody id="queueTableBody">
-          <tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:24px;">当前暂无排队的文件夹</td></tr>
-        </tbody>
-      </table>
+      <button onclick="closeModal('queueModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
-    <div class="modal-foot">
-      <button class="btn btn-soft" onclick="addQueueFolderPickerOnly()">＋ 浏览添加文件夹</button>
-      <button class="btn btn-danger-soft" onclick="clearQueueFolders()">清空排队</button>
-      <button class="btn btn-primary" onclick="closeModal('queueModal')">确定</button>
+    <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3">
+      <div class="bg-surface-container-low border border-outline-variant/60 rounded-lg px-3.5 py-2.5 font-body-sm text-body-sm text-on-surface-variant">
+        每个文件夹加入排队时会自动快照锁定当时的「带货风格、是否新建制作成功文件夹、类目赛道」配置。若剪贴板已复制文件夹路径，点击顶部「+ 排队文件夹」将自动粘贴入队。
+      </div>
+      <div class="border border-outline-variant/70 rounded-lg overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-surface-container-low/80 border-b border-outline-variant/70 font-label-md text-label-md text-on-surface-variant">
+              <th class="py-2.5 px-3 w-14">序号</th>
+              <th class="py-2.5 px-3">锁定模式配置</th>
+              <th class="py-2.5 px-3 w-20">视频数</th>
+              <th class="py-2.5 px-3">文件夹路径</th>
+              <th class="py-2.5 px-3 w-20 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="queueTableBody" class="divide-y divide-outline-variant/50 font-body-sm text-body-sm"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end gap-2">
+      <button onclick="addQueueFolderPickerOnly()" class="px-3.5 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md">+ 浏览添加文件夹</button>
+      <button onclick="clearQueueFolders()" class="px-3.5 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md">清空排队</button>
+      <button onclick="closeModal('queueModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">确定</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL 2: 预览效果 -->
-<div class="modal-backdrop" id="previewModal">
-  <div class="modal-card wide">
-    <div class="modal-head">
-      <h3>🎬 视频效果预览（本批已完成成品 / 当前工作文件夹视频）</h3>
-      <button class="btn" onclick="closePreviewModal()">关闭</button>
+<div id="previewModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">smart_display</span>
+        <h3 class="font-title-md text-title-md text-on-surface">视频效果预览（本批已完成成品 / 当前工作文件夹视频）</h3>
+      </div>
+      <button onclick="closePreviewModal()" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
-    <div class="modal-body">
-      <div class="preview-layout">
-        <div class="preview-list" id="previewListBox"></div>
-        <div>
-          <div class="preview-player-box">
-            <video id="previewVideoPlayer" controls playsinline></video>
-          </div>
-          <div id="previewMetaBox" class="selectable" style="margin-top:10px; font-size:12.5px; color:#334155; line-height:1.6;"></div>
+    <div class="p-5 overflow-y-auto flex-1 grid grid-cols-12 gap-4 min-h-[430px]">
+      <div id="previewListBox" class="col-span-4 border border-outline-variant/70 rounded-lg overflow-y-auto max-h-[440px] divide-y divide-outline-variant/50"></div>
+      <div class="col-span-8 flex flex-col gap-3">
+        <div class="bg-inverse-surface rounded-xl p-2.5 flex items-center justify-center min-h-[340px]">
+          <video id="previewVideoPlayer" controls playsinline class="max-h-[360px] max-w-full rounded-lg"></video>
         </div>
+        <div id="previewMetaBox" class="select-text bg-surface-container-low/60 border border-outline-variant/60 rounded-lg px-3.5 py-2.5 font-body-sm text-body-sm text-on-surface leading-relaxed"></div>
       </div>
     </div>
-    <div class="modal-foot">
-      <button class="btn" onclick="openCurrentWorkFolder()">📂 打开所在文件夹</button>
-      <button class="btn btn-primary" onclick="closePreviewModal()">关闭预览</button>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end gap-2">
+      <button onclick="openCurrentWorkFolder()" class="px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-label-md text-label-md">打开所在文件夹</button>
+      <button onclick="closePreviewModal()" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">关闭预览</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL 3: 完成报告 -->
-<div class="modal-backdrop" id="reportModal">
-  <div class="modal-card wide">
-    <div class="modal-head">
-      <h3>📊 批次完成报告</h3>
-      <button class="btn" onclick="closeModal('reportModal')">关闭</button>
+<div id="reportModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">assessment</span>
+        <h3 class="font-title-md text-title-md text-on-surface">批次完成报告</h3>
+      </div>
+      <button onclick="closeModal('reportModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
-    <div class="modal-body selectable" id="reportModalBody">
-      <div style="text-align:center; color:#94a3b8; padding:30px;">暂无完成报告</div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn btn-primary" onclick="closeModal('reportModal')">确定</button>
+    <div id="reportModalBody" class="select-text p-5 overflow-y-auto flex-1"></div>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end">
+      <button onclick="closeModal('reportModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">确定</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL 4: 查看日志 -->
-<div class="modal-backdrop" id="logModal">
-  <div class="modal-card wide">
-    <div class="modal-head">
-      <h3>📜 实时运行日志</h3>
-      <button class="btn" onclick="closeModal('logModal')">关闭</button>
+<div id="logModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-4xl max-h-[84vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">article</span>
+        <h3 class="font-title-md text-title-md text-on-surface">实时运行日志</h3>
+      </div>
+      <button onclick="closeModal('logModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
-    <div class="modal-body">
-      <div class="log-panel selectable" id="mainLogBox" style="height:420px;">等待任务启动...</div>
+    <div class="p-5 flex-1 overflow-hidden flex flex-col">
+      <pre id="mainLogBox" class="select-text rounded-xl bg-inverse-surface text-inverse-on-surface p-4 font-mono text-xs leading-relaxed h-[420px] overflow-y-auto whitespace-pre-wrap">等待任务启动...</pre>
     </div>
-    <div class="modal-foot">
-      <button class="btn btn-primary" onclick="closeModal('logModal')">关闭</button>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end">
+      <button onclick="closeModal('logModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">关闭</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL 5: 软件设置 (API 密钥与连接测试) -->
-<div class="modal-backdrop" id="settingsModal">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3>⚙️ 软件与大模型 API 密钥设置（保存在本机，自动识别接口节点）</h3>
-      <button class="btn" onclick="closeModal('settingsModal')">关闭</button>
+<div id="settingsModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-2xl max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">tune</span>
+        <h3 class="font-title-md text-title-md text-on-surface">软件与大模型 API 密钥设置（本地加密存储，自动识别节点）</h3>
+      </div>
+      <button onclick="closeModal('settingsModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
-    <div class="modal-body">
-      <div class="row-2">
-        <div class="field">
-          <label>主力文案大模型引擎</label>
-          <select id="llm_provider">
+    <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3.5">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">主力文案大模型引擎</label>
+          <select id="llm_provider" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none">
             <option value="qwen">阿里千问全套（视觉 + 文案 + 3.0网红语音）</option>
             <option value="deepseek">DeepSeek 写文案 + 阿里千问视觉/语音</option>
           </select>
         </div>
-        <div class="field">
-          <label>阿里千问文本/视觉模型名称</label>
-          <input type="text" id="qwen_model" value="qwen3.8-flash" />
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">阿里千问文本/视觉模型名称</label>
+          <input id="qwen_model" type="text" value="qwen3.8-flash" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
         </div>
       </div>
-      <div class="field">
-        <label>阿里千问 API Key（支持 sk-sp- 套餐Key / sk-ws- 按量Key / 百炼Key，自动匹配接口地址）</label>
-        <input type="password" id="dashscope_api_key" placeholder="sk-sp-..." />
+
+      <div class="flex flex-col gap-1.5">
+        <label class="font-label-md text-label-md text-on-surface-variant">阿里千问 API Key（支持 sk-sp- 套餐Key / sk-ws- 按量Key / 百炼Key）</label>
+        <input id="dashscope_api_key" type="password" placeholder="sk-sp-..." class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
       </div>
-      <div class="row-2">
-        <div class="field">
-          <label>可选：DeepSeek API Key</label>
-          <input type="password" id="deepseek_api_key" placeholder="留空则全套使用阿里千问" />
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">可选：DeepSeek API Key</label>
+          <input id="deepseek_api_key" type="password" placeholder="留空则全套使用阿里千问" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
         </div>
-        <div class="field">
-          <label>可选：硅基流动 API Key（仅 1:1 声音克隆用）</label>
-          <input type="password" id="siliconflow_api_key" placeholder="sk-..." />
-        </div>
-      </div>
-      <div class="row-2">
-        <div class="field">
-          <label>可选：火山豆包 AppID</label>
-          <input type="text" id="doubao_appid" placeholder="默认阿里网红音色无需填写" />
-        </div>
-        <div class="field">
-          <label>可选：火山豆包 Access Token</label>
-          <input type="password" id="doubao_access_token" placeholder="默认阿里网红音色无需填写" />
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">可选：硅基流动 API Key（仅 1:1 声音克隆用）</label>
+          <input id="siliconflow_api_key" type="password" placeholder="sk-..." class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
         </div>
       </div>
-      <div id="apiTestResultBox" class="notice-gray selectable" style="display:none;"></div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">可选：火山豆包 AppID</label>
+          <input id="doubao_appid" type="text" placeholder="默认阿里网红音色无需填写" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="font-label-md text-label-md text-on-surface-variant">可选：火山豆包 Access Token</label>
+          <input id="doubao_access_token" type="password" placeholder="默认阿里网红音色无需填写" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+        </div>
+      </div>
+
+      <div id="apiTestResultBox" class="hidden select-text bg-secondary-fixed/50 border border-primary-container/25 rounded-lg px-3.5 py-2.5 font-body-sm text-body-sm text-on-secondary-fixed"></div>
     </div>
-    <div class="modal-foot">
-      <button class="btn btn-soft" onclick="testApiKeys()">🔌 测试 API 连通性</button>
-      <button class="btn btn-primary" onclick="saveSettingsModal()">💾 保存设置</button>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end gap-2">
+      <button onclick="testApiKeys()" class="px-3.5 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md">测试 API 连通性</button>
+      <button onclick="saveSettingsModal()" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">保存设置</button>
     </div>
   </div>
 </div>
@@ -1121,7 +1040,9 @@
   let lastScanSamples = [];
   let latestResults = [];
   let isBatchRunning = false;
+  let toastTimer = null;
 
+  const TRACKS = ["general", "footwear", "digital", "kitchen", "beauty", "clothing"];
   const BOOL_IDS = [
     "include_subfolders", "create_success_folder", "open_after_complete",
     "move_failed_to_subfolder", "keep_product_id_prefix", "export_sidecar_txt",
@@ -1145,6 +1066,125 @@
     "noise_strength", "ks_publish_interval_sec"
   ]);
 
+  function showToast(msg, ms = 3200) {
+    const box = document.getElementById("stitchToast");
+    document.getElementById("stitchToastText").textContent = msg;
+    box.classList.remove("hidden");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.add("hidden"), ms);
+  }
+
+  // --- Stitch Switch Visual State Controller ---
+  function setStitchSwitch(btn, checked) {
+    if (!btn) return;
+    btn.setAttribute("aria-checked", checked ? "true" : "false");
+    const dot = btn.querySelector("span");
+    if (checked) {
+      btn.classList.remove("bg-outline-variant/60", "justify-start");
+      btn.classList.add("bg-primary-container", "justify-end");
+      if (dot) {
+        dot.classList.remove("bg-surface-container-lowest");
+        dot.classList.add("bg-on-primary");
+      }
+    } else {
+      btn.classList.remove("bg-primary-container", "justify-end");
+      btn.classList.add("bg-outline-variant/60", "justify-start");
+      if (dot) {
+        dot.classList.remove("bg-on-primary");
+        dot.classList.add("bg-surface-container-lowest");
+      }
+    }
+  }
+
+  function getStitchSwitch(id) {
+    const btn = document.getElementById("sw-" + id);
+    return btn ? btn.getAttribute("aria-checked") === "true" : false;
+  }
+
+  async function clickSwitchById(id, rescan = false) {
+    const btn = document.getElementById("sw-" + id);
+    if (!btn || btn.disabled) return;
+    const next = btn.getAttribute("aria-checked") !== "true";
+    setStitchSwitch(btn, next);
+    if (rescan) {
+      await saveAndScan();
+    } else {
+      await saveQuickPrefs();
+    }
+  }
+
+  function toggleLocalUiSwitch(btnId) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    setStitchSwitch(btn, btn.getAttribute("aria-checked") !== "true");
+  }
+
+  async function toggleMultiPoolMode() {
+    const btn = document.getElementById("sw-multi_pool_mode");
+    const next = btn.getAttribute("aria-checked") !== "true";
+    setStitchSwitch(btn, next);
+    if (next) {
+      setStitchSwitch(document.getElementById("sw-create_success_folder"), true);
+    }
+    await saveAndScan();
+  }
+
+  function renderTrackSelection(activeTrack) {
+    currentTrack = TRACKS.includes(activeTrack) ? activeTrack : "general";
+    for (const t of TRACKS) {
+      const card = document.getElementById("track-card-" + t);
+      const sw = document.getElementById("track-sw-" + t);
+      const icon = card ? card.querySelector(".track-icon") : null;
+      const isOn = (t === currentTrack);
+      setStitchSwitch(sw, isOn);
+      if (card) {
+        if (isOn) {
+          card.classList.remove("border-outline-variant/70", "bg-surface-container-lowest", "hover:bg-surface-container-low/50");
+          card.classList.add("border-primary-container/30", "bg-secondary-fixed/30");
+        } else {
+          card.classList.remove("border-primary-container/30", "bg-secondary-fixed/30");
+          card.classList.add("border-outline-variant/70", "bg-surface-container-lowest", "hover:bg-surface-container-low/50");
+        }
+      }
+      if (icon) {
+        icon.classList.toggle("text-primary-container", isOn);
+        icon.classList.toggle("text-on-surface-variant", !isOn);
+      }
+    }
+  }
+
+  async function selectTrack(track) {
+    renderTrackSelection(track);
+    await saveQuickPrefs();
+  }
+
+  function switchPage(name) {
+    for (const p of ["output", "voice", "visual", "download", "publish"]) {
+      const pageEl = document.getElementById("page-" + p);
+      const navEl = document.getElementById("nav-" + p);
+      if (p === name) {
+        pageEl.classList.remove("hidden");
+        navEl.classList.remove("text-on-surface-variant", "hover:bg-surface-container-low", "hover:text-on-surface");
+        navEl.classList.add("bg-secondary-fixed", "text-primary", "font-semibold");
+      } else {
+        pageEl.classList.add("hidden");
+        navEl.classList.remove("bg-secondary-fixed", "text-primary", "font-semibold");
+        navEl.classList.add("text-on-surface-variant", "hover:bg-surface-container-low", "hover:text-on-surface");
+      }
+    }
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    el.classList.remove("hidden");
+    el.classList.add("flex");
+  }
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    el.classList.add("hidden");
+    el.classList.remove("flex");
+  }
+
   function updateClock() {
     const now = new Date();
     const pad = n => String(n).padStart(2, "0");
@@ -1154,40 +1194,15 @@
   setInterval(updateClock, 1000);
   updateClock();
 
-  function switchPage(name) {
-    for (const p of ["output", "voice", "visual", "download", "publish"]) {
-      document.getElementById("page-" + p).style.display = (p === name) ? "block" : "none";
-      document.getElementById("nav-" + p).classList.toggle("active", p === name);
-    }
-  }
-
-  function openModal(id) { document.getElementById(id).classList.add("open"); }
-  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
-
-  function selectTrack(track) {
-    currentTrack = track;
-    document.querySelectorAll(".track-chk").forEach(el => {
-      el.checked = (el.dataset.track === track);
-    });
-    saveQuickPrefs();
-  }
-
-  function onMultiPoolToggle() {
-    const on = document.getElementById("multi_pool_toggle").checked;
-    if (on) {
-      document.getElementById("create_success_folder").checked = true;
-    }
-    saveAndScan();
-  }
-
+  // --- Config Serialization ---
   function collectConfigPayload() {
+    const isMulti = document.getElementById("sw-multi_pool_mode").getAttribute("aria-checked") === "true";
     const data = {
       ecommerce_track: currentTrack,
-      batch_mode: document.getElementById("multi_pool_toggle").checked ? "multi_pool" : "single_fission",
+      batch_mode: isMulti ? "multi_pool" : "single_fission",
     };
     for (const id of BOOL_IDS) {
-      const el = document.getElementById(id);
-      if (el) data[id] = Boolean(el.checked);
+      data[id] = getStitchSwitch(id);
     }
     for (const id of VAL_IDS) {
       const el = document.getElementById(id);
@@ -1200,18 +1215,18 @@
 
   function applyConfigToUI(cfg) {
     for (const id of BOOL_IDS) {
-      const el = document.getElementById(id);
-      if (el && cfg[id] !== undefined) el.checked = Boolean(cfg[id]);
+      if (cfg[id] !== undefined) {
+        setStitchSwitch(document.getElementById("sw-" + id), Boolean(cfg[id]));
+      }
     }
     for (const id of VAL_IDS) {
       const el = document.getElementById(id);
-      if (el && cfg[id] !== undefined && cfg[id] !== null) el.value = cfg[id];
+      if (el && cfg[id] !== undefined && cfg[id] !== null) {
+        el.value = cfg[id];
+      }
     }
-    currentTrack = cfg.ecommerce_track || "general";
-    document.querySelectorAll(".track-chk").forEach(el => {
-      el.checked = (el.dataset.track === currentTrack);
-    });
-    document.getElementById("multi_pool_toggle").checked = (cfg.batch_mode === "multi_pool");
+    renderTrackSelection(cfg.ecommerce_track || "general");
+    setStitchSwitch(document.getElementById("sw-multi_pool_mode"), cfg.batch_mode === "multi_pool");
     const qm = cfg.qwen_vl_model || cfg.qwen_model || "qwen3.8-flash";
     const qs = document.getElementById("quick_qwen_model");
     if ([...qs.options].some(o => o.value === qm)) qs.value = qm;
@@ -1226,8 +1241,8 @@
 
     const caps = envRes.capabilities || {};
     document.getElementById("gpuCapLabel").textContent = caps.nvenc
-      ? "⚡ RTX NVENC 硬件加速就绪"
-      : "CPU 编码就绪";
+      ? "版本 2.0V · RTX 硬件加速已就绪"
+      : "版本 2.0V · CPU 编码已就绪";
     document.getElementById("queueCountBtn").textContent = `排队 ${envRes.queue_count || 0}`;
 
     const accSel = document.getElementById("ksAccountSelect");
@@ -1238,6 +1253,9 @@
       opt.textContent = a;
       accSel.appendChild(opt);
     });
+    if (cfgRes.ks_default_account && [...accSel.options].some(o => o.value === cfgRes.ks_default_account)) {
+      accSel.value = cfgRes.ks_default_account;
+    }
 
     await scanFolder();
     pollAllStatuses();
@@ -1245,11 +1263,10 @@
   }
 
   async function saveQuickPrefs() {
-    const payload = collectConfigPayload();
     await fetch("/api/config", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(payload)
+      body: JSON.stringify(collectConfigPayload())
     });
   }
 
@@ -1257,6 +1274,7 @@
     const m = document.getElementById("quick_qwen_model").value;
     document.getElementById("qwen_model").value = m;
     await saveQuickPrefs();
+    showToast(`已切换千问视觉与文案模型为 ${m}`);
   }
 
   async function onFolderInputChanged() {
@@ -1324,11 +1342,13 @@
     if (res.ok) {
       document.getElementById("queueCountBtn").textContent = `排队 ${res.count}`;
       if (res.from_clipboard) {
-        alert(`📋 已自动从剪贴板识别并加入排队（第 ${res.count} 个）：\n${res.item.folder}\n模式：${res.item.mode_label}（${res.item.video_count} 个视频）`);
+        showToast(`已从剪贴板识别并加入排队（第 ${res.count} 个）：${res.item.folder}`);
+      } else {
+        showToast(`已加入排队（第 ${res.count} 个 · ${res.item.video_count}个视频）`);
       }
       refreshQueueTable();
     } else if (!res.cancelled && res.error) {
-      alert(res.error);
+      showToast(res.error);
     }
   }
 
@@ -1342,7 +1362,7 @@
       document.getElementById("queueCountBtn").textContent = `排队 ${res.count}`;
       refreshQueueTable();
     } else if (!res.cancelled && res.error) {
-      alert(res.error);
+      showToast(res.error);
     }
   }
 
@@ -1357,16 +1377,18 @@
     const tbody = document.getElementById("queueTableBody");
     const items = res.items || [];
     if (!items.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:24px;">当前暂无排队的文件夹（点击「+ 排队文件夹」可连续添加多个目录顺序自动执行）</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-on-surface-variant">当前暂无排队的文件夹（点击顶部「+ 排队文件夹」可连续添加多个目录顺序自动执行）</td></tr>`;
       return;
     }
     tbody.innerHTML = items.map((it, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td><span class="pill pill-ok">${escapeHtml(it.mode_label)}</span></td>
-        <td>${it.video_count} 个</td>
-        <td style="word-break:break-all;">${escapeHtml(it.folder)}</td>
-        <td><button class="btn btn-danger-soft" style="height:26px; padding:0 10px; font-size:12px;" onclick="removeQueueItem('${it.id}')">移除</button></td>
+      <tr class="hover:bg-surface-container-low/50 transition-colors">
+        <td class="py-2.5 px-3 tabular-nums">${idx + 1}</td>
+        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-secondary-fixed text-primary font-label-sm text-label-sm">${escapeHtml(it.mode_label)}</span></td>
+        <td class="py-2.5 px-3 tabular-nums">${it.video_count} 个</td>
+        <td class="py-2.5 px-3 break-all select-text">${escapeHtml(it.folder)}</td>
+        <td class="py-2.5 px-3 text-right">
+          <button onclick="removeQueueItem('${it.id}')" class="px-2.5 py-1 rounded-md bg-error-container text-on-error-container font-label-sm text-label-sm">移除</button>
+        </td>
       </tr>
     `).join("");
   }
@@ -1394,21 +1416,23 @@
       body: JSON.stringify({work_folder: payload.work_folder, config_updates: payload})
     }).then(r => r.json());
     if (!res.ok) {
-      alert(res.error || "启动失败");
+      showToast(res.error || "启动失败");
       return;
     }
     if (res.work_folder) {
       document.getElementById("work_folder").value = res.work_folder;
     }
+    showToast("开始执行批量处理任务...");
     pollAllStatuses();
   }
 
   async function stopBatch() {
     await fetch("/api/stop", {method: "POST"});
+    showToast("已请求停止，未完成的任务不会覆盖原文件");
   }
 
   function setControlsLocked(locked) {
-    for (const id of ["work_folder", "include_subfolders", "create_success_folder", "browseFolderBtn"]) {
+    for (const id of ["work_folder", "sw-include_subfolders", "sw-create_success_folder", "browseFolderBtn"]) {
       const el = document.getElementById(id);
       if (el) el.disabled = locked;
     }
@@ -1443,8 +1467,10 @@
       const pct = tot > 0 ? Math.min(100, Math.round((handled / tot) * 100)) : 0;
 
       document.getElementById("bottomSummaryText").textContent =
-        `成功 ${done} · 失败 ${fail} · 停止 ${stop} / 共 ${tot}` + (st.running ? ` （正在处理 · 已用时 ${st.elapsed_sec}s）` : "");
+        `成功 ${done} · 失败 ${fail} · 停止 ${stop} / 共 ${tot}` + (st.running ? ` （处理中 · ${st.elapsed_sec}s）` : "");
       document.getElementById("bottomProgFill").style.width = pct + "%";
+      document.getElementById("bottomPctText").textContent = pct + "%";
+      document.getElementById("footerPulseDot").classList.toggle("animate-ping", isBatchRunning);
 
       if (st.logs && st.logs.length) {
         const logBox = document.getElementById("mainLogBox");
@@ -1454,8 +1480,7 @@
       latestResults = st.results || [];
     } catch (e) {}
 
-    // Poll downloader & Kuaishou publisher when those pages are visible
-    if (document.getElementById("page-download").style.display !== "none") {
+    if (!document.getElementById("page-download").classList.contains("hidden")) {
       try {
         const dl = await fetch("/api/download_status").then(r => r.json());
         if (dl.logs && dl.logs.length) {
@@ -1463,7 +1488,7 @@
         }
       } catch (e) {}
     }
-    if (document.getElementById("page-publish").style.display !== "none") {
+    if (!document.getElementById("page-publish").classList.contains("hidden")) {
       try {
         const ks = await fetch("/api/ks/status").then(r => r.json());
         if (ks.logs && ks.logs.length) {
@@ -1480,30 +1505,32 @@
     const items = [];
     for (const r of [...latestResults].reverse()) {
       items.push({
-        badge: "成品",
+        isFinished: true,
+        badge: "本批成品",
         title: r.filename,
         url: r.rel_url,
-        meta: `<b>新标题：</b>${escapeHtml(r.title)}<br/><b>话题：</b>${escapeHtml(r.hashtags || "")}<br/><b>参数：</b>${r.duration}s · 旋转 ${r.angle_deg}° · ${r.encoder}<br/><b>口播文案：</b>${escapeHtml(r.script || "保留原声")}`
+        meta: `<b>新标题：</b>${escapeHtml(r.title)} &nbsp; <span class="text-primary">${escapeHtml(r.hashtags || "")}</span><br/><b>参数：</b>${r.duration}s · 旋转 ${r.angle_deg}° · ${r.encoder}<br/><b>口播文案：</b>${escapeHtml(r.script || "保留原声")}`
       });
     }
     for (const s of lastScanSamples) {
       items.push({
-        badge: "文件夹视频",
+        isFinished: false,
+        badge: "当前文件夹",
         title: s.name,
         url: s.url,
-        meta: `<b>文件名：</b>${escapeHtml(s.name)}<br/><b>完整路径：</b>${escapeHtml(s.path)}`
+        meta: `<b>文件名：</b>${escapeHtml(s.name)}<br/><b>路径：</b>${escapeHtml(s.path)}`
       });
     }
 
     if (!items.length) {
-      alert("当前工作文件夹中还没有可预览的视频文件。");
+      showToast("当前工作文件夹中还没有可预览的视频文件");
       return;
     }
 
     listBox.innerHTML = items.map((it, i) => `
-      <div class="preview-item ${i === 0 ? 'active' : ''}" onclick="selectPreviewItem(${i})" id="prev-it-${i}">
-        <span class="pill ${it.badge === '成品' ? 'pill-ok' : 'pill-stop'}">${it.badge}</span>
-        <div style="margin-top:4px; word-break:break-all;">${escapeHtml(it.title)}</div>
+      <div id="prev-it-${i}" onclick="selectPreviewItem(${i})" class="p-3 cursor-pointer transition-colors ${i === 0 ? 'bg-secondary-fixed/60 text-primary font-semibold' : 'hover:bg-surface-container-low/60'}">
+        <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium mb-1 ${it.isFinished ? 'bg-primary-container text-on-primary' : 'bg-surface-container text-on-surface-variant'}">${it.badge}</span>
+        <div class="font-body-sm text-body-sm break-all">${escapeHtml(it.title)}</div>
       </div>
     `).join("");
 
@@ -1516,7 +1543,15 @@
     const items = window._previewItems || [];
     const it = items[idx];
     if (!it) return;
-    document.querySelectorAll(".preview-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+    items.forEach((_, i) => {
+      const el = document.getElementById("prev-it-" + i);
+      if (!el) return;
+      if (i === idx) {
+        el.className = "p-3 cursor-pointer transition-colors bg-secondary-fixed/60 text-primary font-semibold";
+      } else {
+        el.className = "p-3 cursor-pointer transition-colors hover:bg-surface-container-low/60";
+      }
+    });
     const player = document.getElementById("previewVideoPlayer");
     player.src = it.url;
     player.play().catch(() => {});
@@ -1535,38 +1570,50 @@
     const res = await fetch("/api/report").then(r => r.json());
     const box = document.getElementById("reportModalBody");
     if (!res.ok) {
-      box.innerHTML = `<div style="text-align:center; color:#64748b; padding:32px;">${escapeHtml(res.error)}</div>`;
+      box.innerHTML = `<div class="py-12 text-center text-on-surface-variant">${escapeHtml(res.error)}</div>`;
       openModal("reportModal");
       return;
     }
     const rep = res.report;
     let html = `
-      <div class="notice-emerald">
-        <b>执行时间：</b>${rep.started_at} ～ ${rep.finished_at}（耗时 ${rep.elapsed_sec} 秒） |
-        <b>处理文件夹：</b>${rep.folders_processed} 个 |
-        <b>汇总：</b>成功 <b>${rep.completed}</b> · 失败 <b>${rep.failed}</b> · 停止 <b>${rep.stopped}</b> / 共 <b>${rep.total}</b>
+      <div class="bg-secondary-fixed/50 border border-primary-container/25 rounded-lg px-4 py-3 mb-4 font-body-sm text-body-sm text-on-secondary-fixed flex flex-wrap items-center justify-between gap-2">
+        <span><b>执行时段：</b>${rep.started_at} ～ ${rep.finished_at}（耗时 ${rep.elapsed_sec} 秒）</span>
+        <span><b>处理目录：</b>${rep.folders_processed} 个 ｜ 成功 <b>${rep.completed}</b> · 失败 <b>${rep.failed}</b> · 停止 <b>${rep.stopped}</b> / 共 <b>${rep.total}</b></span>
       </div>
     `;
     for (const fr of (rep.folder_reports || [])) {
       html += `
-        <div style="margin:14px 0 6px; font-weight:700; color:#0f172a;">
-          📂 ${escapeHtml(fr.folder)} <span class="pill pill-ok" style="margin-left:6px;">${escapeHtml(fr.mode_label)}</span>
+        <div class="mb-2 flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary-container" style="font-size:17px;">folder</span>
+          <span class="font-title-md text-title-md text-on-surface break-all">${escapeHtml(fr.folder)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-secondary-fixed text-primary font-label-sm text-label-sm">${escapeHtml(fr.mode_label)}</span>
         </div>
-        <table class="clean-table" style="margin-bottom:14px;">
-          <thead><tr><th>原视频名</th><th>状态</th><th>输出新文件名</th><th>详情说明</th></tr></thead>
-          <tbody>
-            ${(fr.items || []).map(it => {
-              const cls = it.status === "ok" ? "pill-ok" : (it.status === "failed" ? "pill-err" : "pill-stop");
-              const lbl = it.status === "ok" ? "成功" : (it.status === "failed" ? "失败" : "已停止");
-              return `<tr>
-                <td style="word-break:break-all;">${escapeHtml(it.source)}</td>
-                <td><span class="pill ${cls}">${lbl}</span></td>
-                <td style="word-break:break-all;">${escapeHtml(it.target || "-")}</td>
-                <td>${escapeHtml(it.reason || "")}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
+        <div class="border border-outline-variant/70 rounded-lg overflow-hidden mb-5">
+          <table class="w-full text-left border-collapse font-body-sm text-body-sm">
+            <thead>
+              <tr class="bg-surface-container-low/80 border-b border-outline-variant/70 font-label-md text-label-md text-on-surface-variant">
+                <th class="py-2 px-3">原视频文件名</th>
+                <th class="py-2 px-3 w-20">状态</th>
+                <th class="py-2 px-3">输出新文件名</th>
+                <th class="py-2 px-3">处理详情</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant/50">
+              ${(fr.items || []).map(it => {
+                const badgeCls = it.status === "ok"
+                  ? "bg-secondary-fixed text-primary"
+                  : (it.status === "failed" ? "bg-error-container text-on-error-container" : "bg-surface-container text-on-surface-variant");
+                const lbl = it.status === "ok" ? "成功" : (it.status === "failed" ? "失败" : "已停止");
+                return `<tr>
+                  <td class="py-2 px-3 break-all">${escapeHtml(it.source)}</td>
+                  <td class="py-2 px-3"><span class="px-2 py-0.5 rounded font-label-sm text-label-sm ${badgeCls}">${lbl}</span></td>
+                  <td class="py-2 px-3 break-all">${escapeHtml(it.target || "-")}</td>
+                  <td class="py-2 px-3 text-on-surface-variant">${escapeHtml(it.reason || "")}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       `;
     }
     box.innerHTML = html;
@@ -1576,7 +1623,7 @@
   // --- Settings & API Test ---
   async function testApiKeys() {
     const box = document.getElementById("apiTestResultBox");
-    box.style.display = "block";
+    box.classList.remove("hidden");
     box.textContent = "正在测试 API 连通性，请稍候...";
     const res = await fetch("/api/test_keys", {
       method: "POST",
@@ -1596,24 +1643,27 @@
     const qs = document.getElementById("quick_qwen_model");
     if ([...qs.options].some(o => o.value === m)) qs.value = m;
     closeModal("settingsModal");
+    showToast("软件与 API 密钥设置已保存");
   }
 
   // --- Downloader & Kuaishou Publisher Actions ---
   async function startLinkDownload() {
     const txt = document.getElementById("downloadLinksInput").value.trim();
-    if (!txt) { alert("请先粘贴至少一条视频或主页链接！"); return; }
+    if (!txt) { showToast("请先粘贴至少一条视频或达人主页链接"); return; }
     const wf = document.getElementById("work_folder").value.trim();
+    const autoStart = document.getElementById("sw-autoStartAfterDl").getAttribute("aria-checked") === "true";
     const res = await fetch("/api/download_links", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         links_text: txt,
         target_dir: wf || null,
-        auto_start_remix: document.getElementById("autoStartAfterDl").checked,
+        auto_start_remix: autoStart,
         max_profile_videos: Number(document.getElementById("maxProfileVideos").value || 30)
       })
     }).then(r => r.json());
-    if (!res.ok) alert(res.error || "启动下载失败");
+    if (!res.ok) showToast(res.error || "启动下载失败");
+    else showToast("已开始 1080P 无水印采集...");
   }
 
   async function scraperLogin(platform) {
@@ -1622,7 +1672,8 @@
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({platform})
     }).then(r => r.json());
-    if (!res.ok) alert(res.error || "唤起扫码窗口失败");
+    if (!res.ok) showToast(res.error || "唤起扫码窗口失败");
+    else showToast("已唤起扫码窗口，扫码完成后关闭窗口即可");
   }
 
   async function openKsLogin() {
@@ -1632,7 +1683,8 @@
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
     }).then(r => r.json());
-    if (!res.ok) alert(res.error);
+    if (!res.ok) showToast(res.error);
+    else showToast(`已打开快手号【${acc}】专属浏览器，请用手机扫码登录`);
   }
 
   async function startKsPublish() {
@@ -1642,11 +1694,13 @@
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
     }).then(r => r.json());
-    if (!res.ok) alert(res.error);
+    if (!res.ok) showToast(res.error);
+    else showToast(`已启动快手号【${acc}】自动上传挂车队列`);
   }
 
   async function stopKsPublish() {
     await fetch("/api/ks/stop", {method: "POST"});
+    showToast("已请求停止后续快手上传任务");
   }
 
   function escapeHtml(s) {
