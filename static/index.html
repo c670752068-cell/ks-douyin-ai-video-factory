@@ -4,7 +4,8 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="color-scheme" content="dark"/>
-<meta name="theme-color" id="metaThemeColor" content="#101217"/>
+<meta name="theme-color" id="metaThemeColor" content="#111319"/>
+<link rel="manifest" href="/static/manifest.json"/>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23059669'/%3E%3Cpath d='M32 13L19 31h26L32 13zm0 11L15 43h34L32 24zm-3 19h6v9h-6z' fill='%23ffffff'/%3E%3C/svg%3E"/>
 <title>带货发财树 AI - 抖音快手电商短视频工作台</title>
 <script src="/static/vendor/tailwindcss.js"></script>
@@ -76,17 +77,17 @@
           "label-lg": ["Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "sans-serif"]
         },
         "fontSize": {
-          "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "500" }],
-          "body-md": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
-          "title-lg": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
-          "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
-          "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
-          "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
-          "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
-          "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
-          "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
-          "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
-          "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }]
+          "label-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+          "body-md": ["15px", { "lineHeight": "23px", "fontWeight": "400" }],
+          "title-lg": ["18px", { "lineHeight": "26px", "fontWeight": "600" }],
+          "headline-sm": ["21px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+          "headline-lg": ["34px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+          "headline-md": ["25px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+          "label-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+          "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+          "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+          "body-sm": ["14px", { "lineHeight": "21px", "fontWeight": "400" }],
+          "label-lg": ["15px", { "lineHeight": "22px", "fontWeight": "500" }]
         }
       }
     }
@@ -163,7 +164,7 @@
     font-family: 'Material Symbols Outlined';
     font-weight: normal;
     font-style: normal;
-    font-size: 18px;
+    font-size: 20px;
     line-height: 1;
     letter-spacing: normal;
     text-transform: none;
@@ -236,37 +237,37 @@
   <span id="stitchToastText" class="font-label-md text-label-md text-on-surface"></span>
 </div>
 
-<!-- Zone 1: Top Window Header Bar (56px) -->
-<header class="h-14 shrink-0 studio-chrome border-b border-outline-variant px-6 flex items-center justify-between">
-  <div class="flex items-center gap-3">
-    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 flex items-center justify-center shadow-sm ring-1 ring-white/10">
-      <span class="material-symbols-outlined text-on-primary" style="font-size: 18px;">park</span>
+<!-- Zone 1: Top Window Header Bar (60px) -->
+<header class="h-15 py-2.5 shrink-0 studio-chrome border-b border-outline-variant px-6 flex items-center justify-between gap-4">
+  <div class="flex items-center gap-3 shrink-0">
+    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 flex items-center justify-center shadow-sm ring-1 ring-white/10">
+      <span class="material-symbols-outlined text-on-primary" style="font-size: 20px;">park</span>
     </div>
     <div class="flex items-baseline gap-2.5">
       <h1 class="font-title-lg text-title-lg font-semibold text-on-surface tracking-tight">带货发财树 AI</h1>
       <span class="font-body-sm text-body-sm text-on-surface-variant">抖音快手电商短视频工作台</span>
     </div>
   </div>
-  <div class="flex items-center gap-3">
-    <div class="px-2.5 py-1 rounded-md bg-secondary-fixed border border-primary/25 flex items-center gap-1.5">
-      <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
-      <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.0V · 千问3.8视觉 + 3.0真人网红女声 · RTX NVENC</span>
+  <div class="flex items-center gap-2.5 flex-wrap justify-end">
+    <div class="px-3 py-1.5 rounded-md bg-secondary-fixed border border-primary/25 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+      <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.0V · 千问3.8 + 网红女声 · RTX</span>
     </div>
     <div class="flex items-center gap-2">
-      <button onclick="openReportModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
-        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">assessment</span>
+      <button onclick="openReportModal()" class="px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">assessment</span>
         <span>完成报告</span>
       </button>
-      <button onclick="openModal('logModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
-        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">article</span>
+      <button onclick="openModal('logModal')" class="px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">article</span>
         <span>查看日志</span>
       </button>
-      <button onclick="openModal('settingsModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
-        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">tune</span>
+      <button onclick="openModal('settingsModal')" class="px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+        <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">tune</span>
         <span>软件设置</span>
       </button>
-      <button id="themeToggleBtn" onclick="toggleWorkbenchTheme()" title="切换深色工作台 / 浅色模式" class="p-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center active:scale-95" type="button">
-        <span id="themeToggleIcon" class="material-symbols-outlined" style="font-size: 17px;">light_mode</span>
+      <button id="themeToggleBtn" onclick="toggleWorkbenchTheme()" title="切换深色工作台 / 浅色模式" class="p-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center active:scale-95" type="button">
+        <span id="themeToggleIcon" class="material-symbols-outlined" style="font-size: 19px;">light_mode</span>
       </button>
     </div>
   </div>
@@ -361,8 +362,8 @@
   <!-- Zone 3: Main Split Workspace -->
   <div class="flex-1 flex gap-4 overflow-hidden">
 
-    <!-- Left Vertical Sidebar (208px / w-52) -->
-    <aside class="w-52 shrink-0 studio-chrome border border-outline-variant rounded-xl p-3 ambient-card flex flex-col justify-between">
+    <!-- Left Vertical Sidebar (236px / w-60) -->
+    <aside class="w-60 shrink-0 studio-chrome border border-outline-variant rounded-xl p-3.5 ambient-card flex flex-col justify-between">
       <div>
         <div class="px-2.5 py-1.5 mb-1">
           <span class="font-label-sm text-label-sm text-on-surface-variant">制作设置</span>
@@ -853,7 +854,7 @@
               <h3 class="font-title-md text-title-md text-on-surface">无水印采集实时日志</h3>
               <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">terminal</span>
             </div>
-            <pre id="dlLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-xs leading-relaxed overflow-y-auto whitespace-pre-wrap">等待粘贴下载任务（已自动复用本机抖音/快手/小红书三平台高清会话）...</pre>
+            <pre id="dlLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">等待粘贴下载任务（已自动复用本机抖音/快手/小红书三平台高清会话）...</pre>
           </div>
         </div>
       </div>
@@ -929,7 +930,7 @@
               <h3 class="font-title-md text-title-md text-on-surface">快手上传挂车实时日志</h3>
               <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
             </div>
-            <pre id="ksLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-xs leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请点击左侧【弹出浏览器扫码登录】，扫码成功后关闭该浏览器窗口即可永久免扫码上传。</pre>
+            <pre id="ksLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请点击左侧【弹出浏览器扫码登录】，扫码成功后关闭该浏览器窗口即可永久免扫码上传。</pre>
           </div>
         </div>
       </div>
@@ -938,8 +939,8 @@
   </div>
 </div>
 
-<!-- Zone 4: Bottom Full-Width Status Footer Bar (36px) -->
-<footer class="h-9 shrink-0 studio-chrome border-t border-outline-variant px-6 flex items-center justify-between">
+<!-- Zone 4: Bottom Full-Width Status Footer Bar (44px) -->
+<footer class="h-11 shrink-0 studio-chrome border-t border-outline-variant px-6 flex items-center justify-between">
   <div class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-2 tabular-nums">
     <span id="footerPulseDot" class="w-2 h-2 rounded-full bg-primary"></span>
     <span id="bottomSummaryText">成功 0 · 失败 0 · 停止 0 / 共 0</span>
@@ -1046,7 +1047,7 @@
       <button onclick="closeModal('logModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
     </div>
     <div class="p-5 flex-1 overflow-hidden flex flex-col">
-      <pre id="mainLogBox" class="select-text rounded-xl bg-inverse-surface text-inverse-on-surface p-4 font-mono text-xs leading-relaxed h-[420px] overflow-y-auto whitespace-pre-wrap">等待任务启动...</pre>
+      <pre id="mainLogBox" class="select-text rounded-xl bg-inverse-surface text-inverse-on-surface p-4 font-mono text-sm leading-relaxed h-[420px] overflow-y-auto whitespace-pre-wrap">等待任务启动...</pre>
     </div>
     <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-end">
       <button onclick="closeModal('logModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">关闭</button>
@@ -1164,7 +1165,7 @@
       root.removeAttribute("data-theme");
     }
     const metaTheme = document.getElementById("metaThemeColor");
-    if (metaTheme) metaTheme.setAttribute("content", isLight ? "#ffffff" : "#101217");
+    if (metaTheme) metaTheme.setAttribute("content", isLight ? "#ffffff" : "#111319");
     const icon = document.getElementById("themeToggleIcon");
     if (icon) icon.textContent = isLight ? "dark_mode" : "light_mode";
     try { localStorage.setItem("workbench_theme", isLight ? "light" : "dark"); } catch (e) {}

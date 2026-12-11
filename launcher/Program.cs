@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -12,9 +14,22 @@ namespace KsVideoFactoryLauncher
     {
         private static Process _backendProc = null;
         private static NotifyIcon _trayIcon = null;
-        private static readonly string Port = "7865";
         private static readonly string AppUrl = "http://127.0.0.1:7865";
         private static string _baseDir = "";
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         [STAThread]
         static void Main()
@@ -39,14 +54,13 @@ namespace KsVideoFactoryLauncher
                     {
                         MessageBox.Show(
                             "未找到 Python 3 运行环境，请确认已安装 Python 3.10+ 并加入系统 PATH。",
-                            "抖音快手 AI 带货视频工厂",
+                            "带货发财树 AI",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Error
                         );
                         return;
                     }
 
-                    // Wait up to 12 seconds for FastAPI server to accept connections
                     for (int i = 0; i < 40; i++)
                     {
                         if (IsServerAlive()) break;
@@ -150,6 +164,64 @@ namespace KsVideoFactoryLauncher
             try { File.AppendAllText(path, line + Environment.NewLine); } catch { }
         }
 
+        private static string EnsureDarkUiProfile()
+        {
+            string uiProfile = Path.Combine(_baseDir, @"workspace\ui_profile");
+            string defaultDir = Path.Combine(uiProfile, "Default");
+            Directory.CreateDirectory(defaultDir);
+
+            // Seed dark obsidian browser frame preferences (#111319) on first creation so Edge titlebar blends seamlessly!
+            string prefPath = Path.Combine(defaultDir, "Preferences");
+            if (!File.Exists(prefPath))
+            {
+                string darkPrefs =
+                    "{\"browser\":{\"theme\":{\"color_scheme2\":2,\"user_color2\":-15658215,\"is_grayscale2\":false}}," +
+                    "\"extensions\":{\"theme\":{\"use_system\":false}}," +
+                    "\"edge\":{\"dark_mode\":true}}";
+                try { File.WriteAllText(prefPath, darkPrefs, new UTF8Encoding(false)); } catch { }
+            }
+            return uiProfile;
+        }
+
+        private static void ApplyDarkTitleBarAsync()
+        {
+            Thread t = new Thread(() =>
+            {
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    Thread.Sleep(250);
+                    bool applied = false;
+                    EnumWindows((hWnd, lParam) =>
+                    {
+                        if (!IsWindowVisible(hWnd)) return true;
+                        StringBuilder sb = new StringBuilder(256);
+                        GetWindowText(hWnd, sb, 256);
+                        string title = sb.ToString();
+                        if (title.Contains("带货发财树") || title.Contains("127.0.0.1:7865"))
+                        {
+                            int darkMode = 1;
+                            int captionColor = 0x00191311; // COLORREF BGR for #111319 (matches studio-chrome header 1:1!)
+                            int borderColor = 0x003C2E28;  // COLORREF BGR for #282E3C hairline border
+                            int textColor = 0x00F9F5F1;    // COLORREF BGR for #F1F5F9 crisp off-white title text
+                            try
+                            {
+                                DwmSetWindowAttribute(hWnd, 20, ref darkMode, sizeof(int));      // DWMWA_USE_IMMERSIVE_DARK_MODE
+                                DwmSetWindowAttribute(hWnd, 34, ref borderColor, sizeof(int));   // DWMWA_BORDER_COLOR
+                                DwmSetWindowAttribute(hWnd, 35, ref captionColor, sizeof(int));  // DWMWA_CAPTION_COLOR
+                                DwmSetWindowAttribute(hWnd, 36, ref textColor, sizeof(int));     // DWMWA_TEXT_COLOR
+                                applied = true;
+                            }
+                            catch { }
+                        }
+                        return true;
+                    }, IntPtr.Zero);
+                    if (applied && attempt >= 4) break;
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
         private static void OpenDesktopWindow()
         {
             string[] edgePaths = new string[]
@@ -158,6 +230,8 @@ namespace KsVideoFactoryLauncher
                 @"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
             };
 
+            string uiProfile = EnsureDarkUiProfile();
+
             foreach (string edge in edgePaths)
             {
                 if (File.Exists(edge))
@@ -165,9 +239,13 @@ namespace KsVideoFactoryLauncher
                     Process.Start(new ProcessStartInfo
                     {
                         FileName = edge,
-                        Arguments = "--app=" + AppUrl + " --window-size=1440,920",
+                        Arguments = "--app=" + AppUrl +
+                            " --user-data-dir=\"" + uiProfile + "\"" +
+                            " --force-dark-mode --no-first-run --no-default-browser-check" +
+                            " --window-size=1440,920",
                         UseShellExecute = true
                     });
+                    ApplyDarkTitleBarAsync();
                     return;
                 }
             }
@@ -198,12 +276,12 @@ namespace KsVideoFactoryLauncher
             _trayIcon = new NotifyIcon
             {
                 Icon = ico,
-                Text = "抖音快手 AI 带货视频全自动工厂 (双击打开主界面)",
+                Text = "带货发财树 AI · 抖音快手电商短视频工作台 (双击打开主界面)",
                 ContextMenuStrip = menu,
                 Visible = true
             };
             _trayIcon.DoubleClick += (s, e) => OpenDesktopWindow();
-            _trayIcon.ShowBalloonTip(2500, "抖音快手 AI 带货视频工厂", "后台引擎已在右下角托盘运行，双击图标可随时唤出界面。", ToolTipIcon.Info);
+            _trayIcon.ShowBalloonTip(2500, "带货发财树 AI", "后台引擎已在右下角托盘运行，双击图标可随时唤出界面。", ToolTipIcon.Info);
         }
 
         private static void ExitApplication()
