@@ -450,20 +450,36 @@
     <!-- TAB 2: Link Downloader & Hot Folder -->
     <div class="tab-pane" id="tabPane2">
       <div class="card">
-        <h2><span>📥 粘贴视频分享链接批量无水印下载</span></h2>
+        <h2><span>🔑 平台无水印采集登录态（支持复用本机已有会话 · 扫码一次永久免密采集）</span></h2>
+        <div class="row-3">
+          <button onclick="openScraperLogin('douyin')" id="btnLoginDy">📱 扫码登录抖音采集 (<span id="stDy">未检测</span>)</button>
+          <button onclick="openScraperLogin('kuaishou')" id="btnLoginKsDl">📱 扫码登录快手采集 (<span id="stKs">未检测</span>)</button>
+          <button onclick="openScraperLogin('xiaohongshu')" id="btnLoginXhs">📱 扫码登录小红书采集 (<span id="stXhs">未检测</span>)</button>
+        </div>
+        <div class="hint">已整合 1080P 原生无水印采集内核：抖音自动选 1080P 最高码率流、快手原生 PageDown 采集、小红书优先提取 <code>originVideoKey</code> 无水印母片与 EF4/EF5 高清流！</div>
+      </div>
+
+      <div class="card">
+        <h2><span>📥 粘贴【单视频分享链接】或【同行达人主页链接】批量 1080P 无水印下载</span></h2>
         <div class="field">
-          <label>每行粘贴 1 条分享口令或视频链接（支持写成 <code>快手商品ID | 分享链接</code> 自动绑定挂车商品号！）</label>
-          <textarea id="links_textarea" placeholder="示例1：https://v.kuaishou.com/xxxxxx&#10;示例2（带商品ID方便自动挂小黄车）：987654321 | 0.53 复制打开快手看看 https://v.kuaishou.com/yyyyyy"></textarea>
+          <label>每行 1 条链接（支持抖音/快手/小红书单作品链接，也支持直接贴抖音 <code>/user/...</code> 或快手 <code>/profile/...</code> 达人主页整页扒片！支持前缀 <code>商品ID | 链接</code>）</label>
+          <textarea id="links_textarea" placeholder="示例1（单作品）：https://v.douyin.com/xxxxxx 或 https://v.kuaishou.com/xxxxxx 或 http://xhslink.com/xxxxxx&#10;示例2（带商品号自动挂车）：987654321 | https://v.kuaishou.com/yyyyyy&#10;示例3（同行达人主页批量扒同款素材池）：手机支架 | https://www.douyin.com/user/MS4wLjABAAAA..."></textarea>
         </div>
-        <div class="chk-row">
-          <label style="color:#4ade80;font-weight:700;">
-            <input type="checkbox" id="dl_auto_remix" checked />
-            ⚡ 下载完成后自动接力开始 AI 批量重制（若同时勾选了自动发快手，则从下载到发快手全自动一气呵成！）
-          </label>
+        <div class="row">
+          <div>
+            <label>若粘贴的是达人主页链接，每个主页最多采集前几条视频</label>
+            <input type="number" id="max_profile_videos" min="1" max="200" value="30" />
+          </div>
+          <div style="display:flex;align-items:center;padding-top:18px;">
+            <label style="color:#4ade80;font-weight:700;margin:0;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="dl_auto_remix" checked />
+              ⚡ 下载完自动接力 AI 批量重制（并按需自动发快手）
+            </label>
+          </div>
         </div>
-        <button class="btn-primary" id="btnDownload" onclick="startDownloadLinks()">📥 开始批量无水印下载</button>
+        <button class="btn-primary" id="btnDownload" onclick="startDownloadLinks()">📥 开始 1080P 无水印批量下载</button>
         <div class="hint" style="margin-top:10px;">
-          💡 <strong>与你现有大批量采集软件联动秘诀</strong>：把你现有采集软件的下载保存目录直接设为第 ① 页的 <code>输入原视频文件夹</code>，并勾上 <strong>【开启热目录全自动监听】</strong>，采集软件每下一条视频，本软件 1 秒内自动接手制作！
+          💡 <strong>与外部软件联动</strong>：若继续同时用 <code>00A下载视频</code> 采集，只需将它的保存路径设为第 ① 页的输入文件夹并勾选 <strong>【开启热目录全自动监听】</strong> 即可无缝接力！
         </div>
       </div>
       <div class="card">
@@ -786,9 +802,18 @@ async function startBatch() {
 
 async function stopBatch() { await fetch('/api/stop', { method: 'POST' }); }
 
+async function openScraperLogin(platform) {
+  const resp = await fetch('/api/scraper_login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ platform })
+  }).then(r => r.json());
+  if (!resp.ok) alert(resp.error || '打开登录窗口失败');
+}
+
 async function startDownloadLinks() {
   const txt = document.getElementById('links_textarea').value.trim();
-  if (!txt) { alert('请先粘贴至少一条视频链接'); return; }
+  if (!txt) { alert('请先粘贴至少一条视频或主页链接'); return; }
   await saveAllConfig();
   const resp = await fetch('/api/download_links', {
     method: 'POST',
@@ -796,7 +821,8 @@ async function startDownloadLinks() {
     body: JSON.stringify({
       links_text: txt,
       target_dir: document.getElementById('input_dir').value.trim(),
-      auto_start_remix: document.getElementById('dl_auto_remix').checked
+      auto_start_remix: document.getElementById('dl_auto_remix').checked,
+      max_profile_videos: parseInt(document.getElementById('max_profile_videos').value || '30', 10)
     })
   }).then(r => r.json());
   if (!resp.ok) alert(resp.error || '下载启动失败');
@@ -849,6 +875,11 @@ async function pollAllStatuses() {
       lb.scrollTop = lb.scrollHeight;
     }
 
+    if (dl.sessions) {
+      document.getElementById('stDy').innerText = dl.sessions.douyin ? '✅已登录' : '未登录';
+      document.getElementById('stKs').innerText = dl.sessions.kuaishou ? '✅已登录' : '未登录';
+      document.getElementById('stXhs').innerText = dl.sessions.xiaohongshu ? '✅已登录' : '未登录';
+    }
     if (dl.logs && dl.logs.length > 0) {
       const dlb = document.getElementById('dlLogBox');
       dlb.innerText = dl.logs.join('\n');

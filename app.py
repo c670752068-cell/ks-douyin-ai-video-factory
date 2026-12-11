@@ -41,6 +41,11 @@ class DownloadLinksReq(BaseModel):
     links_text: str
     target_dir: Optional[str] = None
     auto_start_remix: bool = True
+    max_profile_videos: int = 30
+
+
+class ScraperLoginReq(BaseModel):
+    platform: str
 
 
 class KsAccountReq(BaseModel):
@@ -187,8 +192,14 @@ def api_download_links(req: DownloadLinksReq) -> Dict[str, Any]:
         raw_text=req.links_text,
         target_dir=t_dir,
         auto_start_remix=req.auto_start_remix,
+        max_profile_videos=req.max_profile_videos,
         on_done_callback=lambda: job_manager.start_batch(str(t_dir)),
     )
+
+
+@app.post("/api/scraper_login")
+def api_scraper_login(req: ScraperLoginReq) -> Dict[str, Any]:
+    return download_manager.open_scraper_login(req.platform)
 
 
 @app.get("/api/download_status")
