@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta name="color-scheme" content="dark"/>
+<meta name="theme-color" id="metaThemeColor" content="#101217"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23059669'/%3E%3Cpath d='M32 13L19 31h26L32 13zm0 11L15 43h34L32 24zm-3 19h6v9h-6z' fill='%23ffffff'/%3E%3C/svg%3E"/>
 <title>带货发财树 AI - 抖音快手电商短视频工作台</title>
 <script src="/static/vendor/tailwindcss.js"></script>
 <script id="tailwind-config">
@@ -11,53 +14,38 @@
     theme: {
       extend: {
         "colors": {
-          "primary-container": "#0f766e",
-          "primary-fixed": "#9cf2e8",
-          "on-error-container": "#93000a",
-          "inverse-surface": "#283044",
-          "on-primary-fixed": "#00201d",
+          "primary-container": "rgb(var(--rgb-primary-container) / <alpha-value>)",
+          "primary-fixed": "rgb(var(--rgb-primary-fixed) / <alpha-value>)",
+          "on-error-container": "rgb(var(--rgb-on-error-container) / <alpha-value>)",
+          "inverse-surface": "rgb(var(--rgb-terminal-bg) / <alpha-value>)",
+          "on-primary-fixed": "rgb(var(--rgb-on-primary-fixed) / <alpha-value>)",
           "on-secondary": "#ffffff",
-          "surface-container-highest": "#dae2fd",
-          "primary": "#005c55",
-          "on-tertiary-container": "#ffe5db",
+          "surface-container-highest": "rgb(var(--rgb-surface-high) / <alpha-value>)",
+          "primary": "rgb(var(--rgb-primary) / <alpha-value>)",
           "on-primary": "#ffffff",
-          "secondary": "#53615e",
-          "on-secondary-container": "#596764",
-          "on-tertiary-fixed": "#370e00",
-          "on-background": "#131b2e",
-          "surface-bright": "#faf8ff",
-          "error": "#ba1a1a",
-          "on-primary-fixed-variant": "#00504a",
-          "error-container": "#ffdad6",
-          "tertiary-container": "#9c573a",
-          "surface": "#faf8ff",
-          "primary-fixed-dim": "#80d5cb",
-          "surface-dim": "#d2d9f4",
-          "surface-container-lowest": "#ffffff",
-          "tertiary-fixed": "#ffdbce",
-          "inverse-on-surface": "#eef0ff",
-          "outline-variant": "#bdc9c6",
-          "tertiary-fixed-dim": "#ffb598",
-          "on-surface": "#131b2e",
-          "surface-container": "#eaedff",
-          "on-surface-variant": "#3e4947",
-          "background": "#faf8ff",
-          "surface-variant": "#dae2fd",
-          "surface-tint": "#006a63",
-          "outline": "#6e7977",
-          "on-secondary-fixed-variant": "#3b4a46",
+          "secondary": "rgb(var(--rgb-muted) / <alpha-value>)",
+          "on-background": "rgb(var(--rgb-text) / <alpha-value>)",
+          "surface-bright": "rgb(var(--rgb-canvas) / <alpha-value>)",
+          "error": "#ef4444",
+          "error-container": "rgb(var(--rgb-error-bg) / <alpha-value>)",
+          "surface": "rgb(var(--rgb-canvas) / <alpha-value>)",
+          "surface-container-lowest": "rgb(var(--rgb-card) / <alpha-value>)",
+          "inverse-on-surface": "rgb(var(--rgb-terminal-text) / <alpha-value>)",
+          "outline-variant": "rgb(var(--rgb-border) / <alpha-value>)",
+          "on-surface": "rgb(var(--rgb-text) / <alpha-value>)",
+          "surface-container": "rgb(var(--rgb-surface-mid) / <alpha-value>)",
+          "on-surface-variant": "rgb(var(--rgb-muted) / <alpha-value>)",
+          "background": "rgb(var(--rgb-canvas) / <alpha-value>)",
+          "surface-tint": "#10b981",
+          "outline": "rgb(var(--rgb-border-strong) / <alpha-value>)",
+          "on-secondary-fixed-variant": "rgb(var(--rgb-badge-text) / <alpha-value>)",
           "on-error": "#ffffff",
-          "secondary-fixed-dim": "#bacac5",
-          "surface-container-high": "#e2e7ff",
-          "on-primary-container": "#a3faef",
-          "tertiary": "#7f4025",
-          "inverse-primary": "#80d5cb",
-          "secondary-fixed": "#d6e6e1",
-          "on-tertiary": "#ffffff",
-          "surface-container-low": "#f2f3ff",
-          "on-tertiary-fixed-variant": "#72361b",
-          "secondary-container": "#d6e6e1",
-          "on-secondary-fixed": "#101e1b"
+          "secondary-fixed-dim": "rgb(var(--rgb-soft-hover) / <alpha-value>)",
+          "surface-container-high": "rgb(var(--rgb-surface-high) / <alpha-value>)",
+          "secondary-fixed": "rgb(var(--rgb-soft) / <alpha-value>)",
+          "surface-container-low": "rgb(var(--rgb-canvas) / <alpha-value>)",
+          "secondary-container": "rgb(var(--rgb-soft) / <alpha-value>)",
+          "on-secondary-fixed": "rgb(var(--rgb-rule-text) / <alpha-value>)"
         },
         "borderRadius": {
           "DEFAULT": "0.25rem",
@@ -105,6 +93,66 @@
   }
 </script>
 <style>
+  /* Default: Obsidian Carbon Pro Dark Workbench (Antigravity / Linear Studio Palette) */
+  :root {
+    color-scheme: dark;
+    --rgb-canvas: 10 11 15;             /* #0A0B0F Deep Carbon Canvas */
+    --rgb-chrome: 17 19 25;             /* #111319 Matte Obsidian Header / Sidebar / Footer */
+    --rgb-card: 22 25 34;               /* #161922 Elevated Card Surface */
+    --rgb-input: 13 15 21;              /* #0D0F15 Recessed Control Input */
+    --rgb-surface-mid: 29 33 45;        /* #1D212D Hover Surface */
+    --rgb-surface-high: 38 43 58;       /* #262B3A Active Subtle Surface */
+    --rgb-border: 40 46 60;             /* #282E3C Hairline Border */
+    --rgb-border-strong: 59 68 88;      /* #3B4458 Strong Border / Scrollbar */
+    --rgb-text: 241 245 249;            /* #F1F5F9 Crisp Primary Text */
+    --rgb-muted: 148 163 184;           /* #94A3B8 Balanced Secondary Text */
+    --rgb-primary-container: 13 148 136;/* #0D9488 Deep Studio Emerald-Teal */
+    --rgb-primary: 52 211 153;          /* #34D399 Luminous Mint Emerald Accent */
+    --rgb-primary-fixed: 20 184 166;    /* #14B8A6 */
+    --rgb-on-primary-fixed: 2 44 34;    /* #022C22 */
+    --rgb-soft: 17 44 40;               /* #112C28 Rich Matte Dark-Emerald Pill */
+    --rgb-soft-hover: 23 61 55;         /* #173D37 Hover Dark-Emerald Pill */
+    --rgb-badge-text: 167 243 208;      /* #A7F3D0 Crisp Mint Badge Text */
+    --rgb-rule-text: 209 250 229;       /* #D1FAE5 Readable Rule Box Text */
+    --rgb-error-bg: 69 22 28;           /* #45161C Muted Dark Crimson */
+    --rgb-on-error-container: 252 165 165; /* #FCA5A5 */
+    --rgb-terminal-bg: 8 9 13;          /* #08090D Terminal Black */
+    --rgb-terminal-text: 203 213 225;   /* #CBD5E1 */
+    --c-switch-off: #2f3545;
+    --c-switch-dot-off: #cbd5e1;
+    --c-card-shadow: 0 1px 0 rgba(255, 255, 255, 0.045) inset, 0 8px 24px rgba(0, 0, 0, 0.42);
+  }
+
+  /* Optional Crisp Light Workbench Theme */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --rgb-canvas: 242 244 248;
+    --rgb-chrome: 255 255 255;
+    --rgb-card: 255 255 255;
+    --rgb-input: 255 255 255;
+    --rgb-surface-mid: 233 238 245;
+    --rgb-surface-high: 221 229 240;
+    --rgb-border: 214 222 232;
+    --rgb-border-strong: 185 197 212;
+    --rgb-text: 19 27 46;
+    --rgb-muted: 82 96 113;
+    --rgb-primary-container: 15 118 110;
+    --rgb-primary: 15 118 110;
+    --rgb-primary-fixed: 156 242 232;
+    --rgb-on-primary-fixed: 0 32 29;
+    --rgb-soft: 218 238 232;
+    --rgb-soft-hover: 196 227 218;
+    --rgb-badge-text: 17 94 89;
+    --rgb-rule-text: 16 42 37;
+    --rgb-error-bg: 254 226 226;
+    --rgb-on-error-container: 153 27 27;
+    --rgb-terminal-bg: 17 24 39;
+    --rgb-terminal-text: 226 232 240;
+    --c-switch-off: #cbd5e1;
+    --c-switch-dot-off: #ffffff;
+    --c-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+  }
+
   @font-face {
     font-family: 'Material Symbols Outlined';
     font-style: normal;
@@ -127,7 +175,36 @@
     user-select: none;
   }
   .ambient-card {
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    box-shadow: var(--c-card-shadow);
+  }
+  .studio-chrome {
+    background-color: rgb(var(--rgb-chrome));
+  }
+  .studio-input,
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  select,
+  textarea {
+    background-color: rgb(var(--rgb-input)) !important;
+  }
+  .studio-cta {
+    background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 4px 14px rgba(16, 185, 129, 0.25);
+  }
+  .studio-cta:hover:not(:disabled) {
+    background: linear-gradient(135deg, #059669 0%, #0f766e 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 18px rgba(16, 185, 129, 0.34);
+  }
+  select option {
+    background-color: rgb(var(--rgb-card));
+    color: rgb(var(--rgb-text));
+  }
+  .sw-off {
+    background-color: var(--c-switch-off) !important;
+  }
+  .sw-off > span {
+    background-color: var(--c-switch-dot-off) !important;
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
@@ -143,11 +220,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: rgb(var(--rgb-border-strong));
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+    background: #52607a;
   }
 </style>
 </head>
@@ -160,9 +237,9 @@
 </div>
 
 <!-- Zone 1: Top Window Header Bar (56px) -->
-<header class="h-14 shrink-0 bg-surface-container-lowest border-b border-outline-variant px-6 flex items-center justify-between">
+<header class="h-14 shrink-0 studio-chrome border-b border-outline-variant px-6 flex items-center justify-between">
   <div class="flex items-center gap-3">
-    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container via-surface-tint to-primary-fixed flex items-center justify-center shadow-sm">
+    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 flex items-center justify-center shadow-sm ring-1 ring-white/10">
       <span class="material-symbols-outlined text-on-primary" style="font-size: 18px;">park</span>
     </div>
     <div class="flex items-baseline gap-2.5">
@@ -171,22 +248,25 @@
     </div>
   </div>
   <div class="flex items-center gap-3">
-    <div class="px-2.5 py-1 rounded-md bg-secondary-fixed/60 border border-outline-variant/60 flex items-center gap-1.5">
-      <span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+    <div class="px-2.5 py-1 rounded-md bg-secondary-fixed border border-primary/25 flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
       <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.0V · 千问3.8视觉 + 3.0真人网红女声 · RTX NVENC</span>
     </div>
     <div class="flex items-center gap-2">
-      <button onclick="openReportModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+      <button onclick="openReportModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
         <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">assessment</span>
         <span>完成报告</span>
       </button>
-      <button onclick="openModal('logModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+      <button onclick="openModal('logModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
         <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">article</span>
         <span>查看日志</span>
       </button>
-      <button onclick="openModal('settingsModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
+      <button onclick="openModal('settingsModal')" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5 active:scale-95" type="button">
         <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">tune</span>
         <span>软件设置</span>
+      </button>
+      <button id="themeToggleBtn" onclick="toggleWorkbenchTheme()" title="切换深色工作台 / 浅色模式" class="p-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center active:scale-95" type="button">
+        <span id="themeToggleIcon" class="material-symbols-outlined" style="font-size: 17px;">light_mode</span>
       </button>
     </div>
   </div>
@@ -201,7 +281,7 @@
     <div class="flex items-center gap-3">
       <div class="flex-1 relative flex items-center">
         <span class="material-symbols-outlined text-on-surface-variant absolute left-3 pointer-events-none" style="font-size: 18px;">folder_open</span>
-        <input id="work_folder" onchange="onFolderInputChanged()" class="select-text w-full pl-9 pr-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant" type="text" placeholder="请选择或粘贴要处理的视频工作文件夹路径（支持任意盘符，如 H:\00带货好物类目）"/>
+        <input id="work_folder" onchange="onFolderInputChanged()" class="studio-input select-text w-full pl-9 pr-3 py-1.5 rounded-lg border border-outline-variant text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none transition-all disabled:opacity-60" type="text" placeholder="请选择或粘贴要处理的视频工作文件夹路径（支持任意盘符，如 H:\00带货好物类目）"/>
       </div>
       <div class="flex items-center gap-4 px-2">
         <div onclick="clickSwitchById('include_subfolders', true)" class="flex items-center gap-2 cursor-pointer select-none" title="开启后同时扫描工作文件夹及下一层子文件夹（只往下一层，自动跳过制作成功/制作失败）">
@@ -267,11 +347,11 @@
         <button onclick="openPreviewModal()" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors active:scale-95" type="button">
           预览效果
         </button>
-        <button id="startBtn" onclick="startBatch()" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors shadow-sm active:scale-95 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" type="button">
+        <button id="startBtn" onclick="startBatch()" class="studio-cta px-4 py-1.5 rounded-lg text-on-primary font-label-lg text-label-lg font-semibold transition-all active:scale-95 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" type="button">
           <span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
           <span>开始处理</span>
         </button>
-        <button id="stopBtn" onclick="stopBatch()" disabled class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed" type="button">
+        <button id="stopBtn" onclick="stopBatch()" disabled class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-label-md text-label-md transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed" type="button">
           停止
         </button>
       </div>
@@ -282,7 +362,7 @@
   <div class="flex-1 flex gap-4 overflow-hidden">
 
     <!-- Left Vertical Sidebar (208px / w-52) -->
-    <aside class="w-52 shrink-0 bg-surface-container-lowest border border-outline-variant rounded-xl p-3 ambient-card flex flex-col justify-between">
+    <aside class="w-52 shrink-0 studio-chrome border border-outline-variant rounded-xl p-3 ambient-card flex flex-col justify-between">
       <div>
         <div class="px-2.5 py-1.5 mb-1">
           <span class="font-label-sm text-label-sm text-on-surface-variant">制作设置</span>
@@ -313,10 +393,10 @@
 
       <!-- Bottom Pinned Summary Widget -->
       <div class="pt-3 border-t border-outline-variant/60 flex flex-col gap-2.5 px-1">
-        <div class="bg-surface-container-low/70 rounded-lg p-2.5 border border-outline-variant/50">
+        <div class="studio-input rounded-lg p-2.5 border border-outline-variant">
           <div class="font-label-sm text-label-sm text-on-surface-variant mb-0.5">当前队列</div>
           <div class="flex items-baseline gap-1">
-            <span id="sidebarVideoCount" class="tabular-nums font-headline-lg text-headline-lg font-bold text-primary-container leading-none">0</span>
+            <span id="sidebarVideoCount" class="tabular-nums font-headline-lg text-headline-lg font-bold text-primary leading-none">0</span>
             <span class="font-label-md text-label-md text-on-surface-variant">个视频</span>
           </div>
         </div>
@@ -859,14 +939,14 @@
 </div>
 
 <!-- Zone 4: Bottom Full-Width Status Footer Bar (36px) -->
-<footer class="h-9 shrink-0 bg-surface-container-lowest border-t border-outline-variant px-6 flex items-center justify-between">
+<footer class="h-9 shrink-0 studio-chrome border-t border-outline-variant px-6 flex items-center justify-between">
   <div class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-2 tabular-nums">
-    <span id="footerPulseDot" class="w-2 h-2 rounded-full bg-primary-container"></span>
+    <span id="footerPulseDot" class="w-2 h-2 rounded-full bg-primary"></span>
     <span id="bottomSummaryText">成功 0 · 失败 0 · 停止 0 / 共 0</span>
   </div>
   <div class="w-80 flex items-center gap-2.5">
-    <div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
-      <div id="bottomProgFill" class="h-full rounded-full bg-primary-container transition-all duration-300" style="width: 0%;"></div>
+    <div class="flex-1 h-1.5 rounded-full bg-surface-container overflow-hidden">
+      <div id="bottomProgFill" class="h-full rounded-full bg-primary transition-all duration-300" style="width: 0%;"></div>
     </div>
     <span id="bottomPctText" class="tabular-nums font-label-sm text-label-sm text-primary font-semibold w-9 text-right">0%</span>
   </div>
@@ -1074,13 +1154,38 @@
     toastTimer = setTimeout(() => box.classList.add("hidden"), ms);
   }
 
+  // --- Dark / Light Studio Theme Toggle (Default: Obsidian Carbon Pro Dark) ---
+  function applyWorkbenchTheme(theme) {
+    const root = document.documentElement;
+    const isLight = (theme === "light");
+    if (isLight) {
+      root.setAttribute("data-theme", "light");
+    } else {
+      root.removeAttribute("data-theme");
+    }
+    const metaTheme = document.getElementById("metaThemeColor");
+    if (metaTheme) metaTheme.setAttribute("content", isLight ? "#ffffff" : "#101217");
+    const icon = document.getElementById("themeToggleIcon");
+    if (icon) icon.textContent = isLight ? "dark_mode" : "light_mode";
+    try { localStorage.setItem("workbench_theme", isLight ? "light" : "dark"); } catch (e) {}
+  }
+
+  function toggleWorkbenchTheme() {
+    const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const next = cur === "dark" ? "light" : "dark";
+    applyWorkbenchTheme(next);
+    showToast(next === "dark" ? "已切换至深色曜石工作台" : "已切换至浅色明亮模式");
+  }
+
+  applyWorkbenchTheme((() => { try { return localStorage.getItem("workbench_theme") || "dark"; } catch (e) { return "dark"; } })());
+
   // --- Stitch Switch Visual State Controller ---
   function setStitchSwitch(btn, checked) {
     if (!btn) return;
     btn.setAttribute("aria-checked", checked ? "true" : "false");
     const dot = btn.querySelector("span");
     if (checked) {
-      btn.classList.remove("bg-outline-variant/60", "justify-start");
+      btn.classList.remove("bg-outline-variant/60", "sw-off", "justify-start");
       btn.classList.add("bg-primary-container", "justify-end");
       if (dot) {
         dot.classList.remove("bg-surface-container-lowest");
@@ -1088,7 +1193,7 @@
       }
     } else {
       btn.classList.remove("bg-primary-container", "justify-end");
-      btn.classList.add("bg-outline-variant/60", "justify-start");
+      btn.classList.add("sw-off", "justify-start");
       if (dot) {
         dot.classList.remove("bg-on-primary");
         dot.classList.add("bg-surface-container-lowest");
