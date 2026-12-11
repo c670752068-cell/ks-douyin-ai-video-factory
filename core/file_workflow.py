@@ -15,10 +15,12 @@ Rules:
    - Default (`move_failed_to_subfolder=False`): Original video and matching cover stay untouched in place.
    - Optional (`move_failed_to_subfolder=True`): Moves original video + matching cover into `<root>/制作失败/`.
 """
+import errno
 import os
 import re
 import shutil
 import threading
+import uuid
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -72,6 +74,40 @@ def split_name(path_or_name: Path | str) -> Tuple[str, str]:
 
 def _is_link_or_junction(path: Path) -> bool:
     return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
+def _atomic_move(src: Path, dst: Path) -> None:
+    """Atomically moves `src` to `dst`, seamlessly supporting cross-drive moves (e.g. C:\\ -> B:\\)."""
+    src = Path(src)
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(src, dst)
+        return
+    except OSError as exc:
+        # WinError 17 (ERROR_NOT_SAME_DEVICE) or POSIX EXDEV when staging on C:\ and outputting to B:\ / D:\ / H:\
+        if getattr(exc, "winerror", None) != 17 and exc.errno != errno.EXDEV:
+            raise
+
+    # Cross-drive safe atomic commit: copy onto target drive temp file first, verify, then os.replace on target drive!
+    tmp_on_dst = dst.parent / f".tmp_{uuid.uuid4().hex[:8]}_{dst.name}"
+    try:
+        shutil.copy2(src, tmp_on_dst)
+        if not tmp_on_dst.is_file() or tmp_on_dst.stat().st_size == 0:
+            raise RuntimeError(f"跨磁盘写入校验失败: {dst.name}")
+        os.replace(tmp_on_dst, dst)
+    except BaseException:
+        if tmp_on_dst.exists():
+            try:
+                tmp_on_dst.unlink()
+            except OSError:
+                pass
+        raise
+    else:
+        try:
+            src.unlink()
+        except OSError:
+            pass
 
 
 def list_videos(folder: Path | str, include_subfolders: bool = False) -> List[Path]:
@@ -218,11 +254,11 @@ class SingleFolderCommitter:
                 target_cov = dest_dir / f"{final_stem}{cov_ext}"
                 staged_covers.append((tmp_cov, target_cov, cov.resolve()))
 
-            # Replace/write MP4 and covers atomically
-            os.replace(staged, target_mp4)
+            # Replace/write MP4 and covers atomically (works across C:\ -> B:\ / D:\ / H:\ drives!)
+            _atomic_move(staged, target_mp4)
             saved_covers: List[str] = []
             for tmp_cov, target_cov, _ in staged_covers:
-                os.replace(tmp_cov, target_cov)
+                _atomic_move(tmp_cov, target_cov)
                 saved_covers.append(str(target_cov))
 
             # In overwrite mode, clean up old source video & old cover if filename changed

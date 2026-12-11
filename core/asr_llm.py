@@ -103,26 +103,87 @@ def transcribe_local_whisper(video_path: Path, work_dir: Path, model_size: str =
         return ""
 
 
-def _call_chat_with_fallback(client: Any, candidate_models: List[str], messages: List[Dict[str, Any]], max_tokens: int = 500, temperature: float = 0.7) -> Tuple[str, str]:
+def _parse_json_lenient(raw_txt: str) -> Optional[Dict[str, Any]]:
+    """Resilient JSON extractor that tolerates markdown fences, trailing commas, and unquoted #hashtags."""
+    if not raw_txt:
+        return None
+    txt = raw_txt.strip()
+    txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\s*```$", "", txt)
+    m = re.search(r"\{[\s\S]*\}", txt)
+    if not m:
+        return None
+    cand = m.group(0)
+
+    # Attempt 1: strict JSON
+    try:
+        obj = json.loads(cand)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+
+    # Attempt 2: repair common LLM JSON quirks (unquoted #hashtags, trailing commas, smart quotes, raw newlines)
+    repaired = cand
+    repaired = re.sub(r'([\[,]\s*)(#[^\s,\]"\'\uFF0C]+)', r'\1"\2"', repaired)
+    repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
+    repaired = repaired.replace("\r\n", "\\n").replace("\n", " ")
+    try:
+        obj = json.loads(repaired)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+
+    # Attempt 3: regex field extraction for title / hashtags / script_lines
+    title_m = re.search(r'"title"\s*:\s*"([^"]+)"', cand)
+    lines_m = re.search(r'"script_lines"\s*:\s*\[([\s\S]*?)\]', cand)
+    tags_m = re.search(r'"hashtags"\s*:\s*\[([\s\S]*?)\]', cand)
+    if title_m or lines_m:
+        lines: List[str] = []
+        if lines_m:
+            lines = [x.strip() for x in re.findall(r'"([^"]+)"', lines_m.group(1)) if x.strip()]
+        tags: List[str] = []
+        if tags_m:
+            tags = [x.strip().strip('"\'') for x in re.split(r"[,，]", tags_m.group(1)) if x.strip().strip('"\'')]
+        return {
+            "title": title_m.group(1).strip() if title_m else "",
+            "hashtags": tags,
+            "script_lines": lines,
+        }
+    return None
+
+
+def _call_chat_with_fallback(
+    client: Any,
+    candidate_models: List[str],
+    messages: List[Dict[str, Any]],
+    max_tokens: int = 500,
+    temperature: float = 0.7,
+    json_mode: bool = False,
+) -> Tuple[str, str]:
     last_err = None
     seen = []
     for m in candidate_models:
         if not m or m in seen:
             continue
         seen.append(m)
+        kwargs: Dict[str, Any] = {
+            "model": m,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "extra_body": {"enable_thinking": False},
+        }
+        if json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
         try:
-            resp = client.chat.completions.create(
-                model=m,
-                messages=messages,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                extra_body={"enable_thinking": False},
-            )
+            resp = client.chat.completions.create(**kwargs)
             txt = (resp.choices[0].message.content or "").strip()
             if txt:
                 return txt, m
-        except Exception as e:
-            # Retry without extra_body if non-Qwen provider rejects enable_thinking
+        except Exception:
+            # Retry without json_mode / extra_body if provider rejects optional params
             try:
                 resp = client.chat.completions.create(
                     model=m,
@@ -210,12 +271,12 @@ def analyze_video_with_qwen_vl(
         [{"role": "user", "content": content_blocks}],
         max_tokens=320,
         temperature=0.2,
+        json_mode=True,
     )
 
-    m_json = re.search(r"\{[\s\S]*\}", raw_txt)
-    if m_json:
+    data = _parse_json_lenient(raw_txt)
+    if data:
         try:
-            data = json.loads(m_json.group(0))
             y_pct = float(data.get("old_subtitle_y_pct", 0.78))
             y_pct = max(0.55, min(0.92, y_pct))
             return {
@@ -302,30 +363,31 @@ def generate_kuaishou_copy(
             f"【裂变批次种子】：V{variant_idx}-{r.randint(1000,9999)}"
         )
 
-        raw_txt, used_m = _call_chat_with_fallback(
-            client,
-            candidates,
-            [
-                {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            max_tokens=550,
-            temperature=0.85,
-        )
-        m_json = re.search(r"\{[\s\S]*\}", raw_txt)
-        if m_json:
-            parsed = json.loads(m_json.group(0))
-            lines = [str(x).strip() for x in parsed.get("script_lines", []) if str(x).strip()]
-            title = sanitize_filename(str(parsed.get("title", "")).strip(), max_len=26)
-            tags = [str(t).strip() for t in parsed.get("hashtags", []) if str(t).strip()]
-            tags = [t if t.startswith("#") else f"#{t}" for t in tags][:4]
-            if lines and title:
-                return {
-                    "title": title,
-                    "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#快手好物推荐", "#平价实用好物"],
-                    "script_lines": lines,
-                    "llm_used": used_m,
-                }
+        for attempt in range(2):
+            raw_txt, used_m = _call_chat_with_fallback(
+                client,
+                candidates,
+                [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                max_tokens=550,
+                temperature=0.80 if attempt == 0 else 0.45,
+                json_mode=True,
+            )
+            parsed = _parse_json_lenient(raw_txt)
+            if parsed:
+                lines = [str(x).strip() for x in parsed.get("script_lines", []) if str(x).strip()]
+                title = sanitize_filename(str(parsed.get("title", "")).strip(), max_len=26)
+                tags = [str(t).strip() for t in parsed.get("hashtags", []) if str(t).strip()]
+                tags = [t if t.startswith("#") else f"#{t}" for t in tags][:4]
+                if lines and title:
+                    return {
+                        "title": title,
+                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#快手好物推荐", "#平价实用好物"],
+                        "script_lines": lines,
+                        "llm_used": used_m,
+                    }
 
     # Offline fallback (adapts line count to short 10s vs long 40s videos!)
     pname = product_meta.get("product_name", "实用好物")
