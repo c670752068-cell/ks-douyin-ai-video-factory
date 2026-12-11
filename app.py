@@ -5,9 +5,10 @@ import threading
 import webbrowser
 from pathlib import Path
 from typing import Any, Dict, Optional
+from urllib.parse import quote
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -16,11 +17,12 @@ from core.asr_llm import test_api_connections
 from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, VOICES_DIR, ensure_dirs, load_config, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
+from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
 
 ensure_dirs()
-app = FastAPI(title="抖音快手 AI 带货视频全自动工厂")
+app = FastAPI(title="抖音快手 AI 带货视频工作台")
 
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -28,12 +30,22 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 class FolderReq(BaseModel):
     path: Optional[str] = None
-    target: Optional[str] = "input"
+    target: Optional[str] = "work"
+
+
+class QueueAddReq(BaseModel):
+    path: Optional[str] = None
+    use_clipboard_first: bool = True
+    config_updates: Optional[Dict[str, Any]] = None
+
+
+class QueueRemoveReq(BaseModel):
+    id: str
 
 
 class StartBatchReq(BaseModel):
-    input_dir: Optional[str] = None
-    output_dir: Optional[str] = None
+    work_folder: Optional[str] = None
+    input_dir: Optional[str] = None  # Legacy compat
     config_updates: Optional[Dict[str, Any]] = None
 
 
@@ -53,11 +65,69 @@ class KsAccountReq(BaseModel):
     config_updates: Optional[Dict[str, Any]] = None
 
 
+def _resolve_work_folder(cfg: Optional[Dict[str, Any]] = None) -> Path:
+    c = cfg or load_config()
+    wf = (c.get("work_folder") or "").strip()
+    if wf and Path(wf).expanduser().is_dir():
+        return Path(wf).expanduser().resolve()
+    return INPUT_DIR
+
+
+def _read_clipboard_folder(exclude_paths: list[str]) -> str:
+    """Checks Windows clipboard for a valid existing directory path (excluding already queued/running folders)."""
+    try:
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            raw = root.clipboard_get()
+        except Exception:
+            raw = ""
+        finally:
+            root.destroy()
+    except Exception:
+        return ""
+
+    txt = str(raw or "").strip().strip('"').strip("'").strip()
+    if not txt or "\n" in txt or "\r" in txt or len(txt) > 400:
+        return ""
+    try:
+        p = Path(txt).expanduser()
+        if not p.is_absolute() or not p.is_dir():
+            return ""
+        resolved = str(p.resolve())
+    except OSError:
+        return ""
+
+    skip = set()
+    for ex in exclude_paths:
+        if ex and str(ex).strip():
+            try:
+                skip.add(str(Path(ex).expanduser().resolve()).casefold())
+            except OSError:
+                pass
+    return "" if resolved.casefold() in skip else resolved
+
+
+def _native_pick_directory(initial_dir: Optional[str] = None, title: str = "选择工作文件夹") -> str:
+    import tkinter as tk
+    from tkinter import filedialog
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    init = initial_dir if (initial_dir and Path(initial_dir).is_dir()) else str(_resolve_work_folder())
+    chosen = filedialog.askdirectory(initialdir=init, title=title)
+    root.destroy()
+    return str(Path(chosen).resolve()) if chosen else ""
+
+
 @app.on_event("startup")
 def on_startup() -> None:
+    wf = _resolve_work_folder()
     download_manager.sync_watcher(
-        INPUT_DIR,
-        lambda: bool(job_manager.start_batch().get("ok")),
+        wf,
+        lambda: bool(job_manager.start_batch(str(wf)).get("ok")),
     )
 
 
@@ -70,31 +140,40 @@ def index() -> FileResponse:
 def api_env() -> Dict[str, Any]:
     caps = check_capabilities()
     cfg = load_config()
-    units = job_manager.scan_input_folder(
-        INPUT_DIR,
-        cfg.get("batch_mode", "auto"),
-        int(cfg.get("variants_per_item", 1)),
+    wf = _resolve_work_folder(cfg)
+    units, raw_vids = job_manager.scan_work_folder(
+        work_folder=wf,
+        include_subfolders=bool(cfg.get("include_subfolders", True)),
+        batch_mode=str(cfg.get("batch_mode", "single_fission")),
+        variants_per_item=int(cfg.get("variants_per_item", 1)),
+        process_qty=int(cfg.get("process_qty", 0)),
     )
     return {
         "capabilities": caps,
+        "work_folder": str(wf),
         "default_input_dir": str(INPUT_DIR),
-        "default_output_dir": str(OUTPUT_DIR),
+        "detected_videos": len(raw_vids),
         "detected_tasks": len(units),
+        "queue_count": len(job_manager.folder_queue),
         "ks_accounts": ks_publisher.list_accounts(),
     }
 
 
 @app.get("/api/config")
 def api_get_config() -> Dict[str, Any]:
-    return load_config()
+    cfg = load_config()
+    if not cfg.get("work_folder") or not Path(cfg["work_folder"]).is_dir():
+        cfg["work_folder"] = str(INPUT_DIR)
+    return cfg
 
 
 @app.post("/api/config")
 def api_save_config(payload: Dict[str, Any]) -> Dict[str, Any]:
     updated = save_config(payload)
+    wf = _resolve_work_folder(updated)
     download_manager.sync_watcher(
-        INPUT_DIR,
-        lambda: bool(job_manager.start_batch().get("ok")),
+        wf,
+        lambda: bool(job_manager.start_batch(str(wf)).get("ok")),
     )
     return {"ok": True, "config": updated}
 
@@ -108,36 +187,52 @@ def api_test_keys(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 @app.post("/api/scan")
 def api_scan(payload: Dict[str, Any]) -> Dict[str, Any]:
-    in_dir = Path(payload.get("input_dir") or str(INPUT_DIR))
-    mode = payload.get("batch_mode") or "auto"
-    variants = max(1, int(payload.get("variants_per_item") or 1))
-    if not in_dir.exists():
-        return {"ok": False, "error": f"目录不存在: {in_dir}", "tasks": 0}
-    units = job_manager.scan_input_folder(in_dir, mode, variants)
-    multi_cnt = sum(1 for u in units if u["mode"] == "multi_pool")
-    single_cnt = sum(1 for u in units if u["mode"] == "single_fission")
+    cfg = load_config()
+    folder_str = (payload.get("work_folder") or payload.get("input_dir") or cfg.get("work_folder") or str(INPUT_DIR)).strip()
+    wf = Path(folder_str).expanduser()
+    if not wf.is_dir():
+        return {"ok": False, "error": f"文件夹不存在: {wf}", "videos": 0, "tasks": 0, "sample_files": []}
+
+    inc_sub = payload.get("include_subfolders")
+    if inc_sub is None:
+        inc_sub = cfg.get("include_subfolders", True)
+    mode = payload.get("batch_mode") or cfg.get("batch_mode", "single_fission")
+    variants = max(1, int(payload.get("variants_per_item") or cfg.get("variants_per_item", 1)))
+    qty = max(0, int(payload.get("process_qty") if payload.get("process_qty") is not None else cfg.get("process_qty", 0)))
+
+    units, raw_vids = job_manager.scan_work_folder(
+        work_folder=wf,
+        include_subfolders=bool(inc_sub),
+        batch_mode=mode,
+        variants_per_item=variants,
+        process_qty=qty,
+    )
+    samples = [
+        {
+            "name": vp.name,
+            "folder": vp.parent.name,
+            "path": str(vp.resolve()),
+            "url": f"/api/media?path={quote(str(vp.resolve()))}",
+        }
+        for vp in raw_vids[:24]
+    ]
+    sub_folders = len({vp.parent for vp in raw_vids})
     return {
         "ok": True,
+        "work_folder": str(wf.resolve()),
+        "videos": len(raw_vids),
         "tasks": len(units),
-        "multi_pool_tasks": multi_cnt,
-        "single_fission_tasks": single_cnt,
+        "folder_spread": sub_folders,
+        "sample_files": samples,
     }
 
 
 @app.post("/api/pick_folder")
 def api_pick_folder(req: FolderReq) -> Dict[str, Any]:
     try:
-        import tkinter as tk
-        from tkinter import filedialog
-
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-        initial = req.path if (req.path and Path(req.path).exists()) else str(INPUT_DIR)
-        chosen = filedialog.askdirectory(initialdir=initial, title="选择视频文件夹")
-        root.destroy()
+        chosen = _native_pick_directory(initial_dir=req.path, title="选择视频工作文件夹")
         if chosen:
-            return {"ok": True, "path": str(Path(chosen))}
+            return {"ok": True, "path": chosen}
         return {"ok": False, "path": ""}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -145,31 +240,87 @@ def api_pick_folder(req: FolderReq) -> Dict[str, Any]:
 
 @app.post("/api/open_folder")
 def api_open_folder(req: FolderReq) -> Dict[str, Any]:
-    if req.path:
-        target_path = Path(req.path)
-    elif req.target == "output":
-        target_path = OUTPUT_DIR
+    cfg = load_config()
+    if req.path and Path(req.path).expanduser().exists():
+        target_path = Path(req.path).expanduser().resolve()
     elif req.target == "voices":
         target_path = VOICES_DIR
     elif req.target == "ks_accounts":
         target_path = KS_ACCOUNTS_DIR
     else:
-        target_path = INPUT_DIR
+        target_path = _resolve_work_folder(cfg)
     target_path.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         subprocess.Popen(["explorer.exe", str(target_path)])
     return {"ok": True, "opened": str(target_path)}
 
 
-@app.post("/api/start")
-def api_start(req: StartBatchReq) -> JSONResponse:
+# --- Multi-Folder Queue Endpoints (发财树 +排队文件夹 / 排队N) ---
+@app.get("/api/queue")
+def api_queue_list() -> Dict[str, Any]:
+    return job_manager.list_queue()
+
+
+@app.post("/api/queue/add")
+def api_queue_add(req: QueueAddReq) -> Dict[str, Any]:
     if req.config_updates:
         save_config(req.config_updates)
+    cfg = load_config()
+
+    folder_path = (req.path or "").strip()
+    from_clip = False
+    if not folder_path and req.use_clipboard_first:
+        st = job_manager.get_status()
+        excludes = [it["folder"] for it in st["queue_items"]]
+        if st["running"] and st["active_work_folder"]:
+            excludes.append(st["active_work_folder"])
+        elif cfg.get("work_folder"):
+            excludes.append(cfg["work_folder"])
+        clip_dir = _read_clipboard_folder(excludes)
+        if clip_dir:
+            folder_path = clip_dir
+            from_clip = True
+
+    if not folder_path:
+        try:
+            folder_path = _native_pick_directory(
+                initial_dir=cfg.get("work_folder"),
+                title="选择要加入排队的文件夹（可连续添加多个）",
+            )
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    if not folder_path:
+        return {"ok": False, "cancelled": True, "error": ""}
+
+    return job_manager.enqueue_folder(folder_path, cfg_override=req.config_updates, from_clipboard=from_clip)
+
+
+@app.post("/api/queue/remove")
+def api_queue_remove(req: QueueRemoveReq) -> Dict[str, Any]:
+    return job_manager.remove_queue_item(req.id)
+
+
+@app.post("/api/queue/clear")
+def api_queue_clear() -> Dict[str, Any]:
+    return job_manager.clear_queue()
+
+
+# --- Batch Execution & Completion Report ---
+@app.post("/api/start")
+def api_start(req: StartBatchReq) -> JSONResponse:
+    target_wf = req.work_folder or req.input_dir
+    updates = dict(req.config_updates or {})
+    if target_wf:
+        updates["work_folder"] = target_wf
+    if updates:
+        save_config(updates)
+        wf = _resolve_work_folder()
         download_manager.sync_watcher(
-            Path(req.input_dir) if req.input_dir else INPUT_DIR,
-            lambda: bool(job_manager.start_batch(req.input_dir, req.output_dir).get("ok")),
+            wf,
+            lambda: bool(job_manager.start_batch(str(wf)).get("ok")),
         )
-    res = job_manager.start_batch(req.input_dir, req.output_dir)
+    res = job_manager.start_batch(target_wf)
     return JSONResponse(res)
 
 
@@ -184,10 +335,27 @@ def api_status() -> Dict[str, Any]:
     return job_manager.get_status()
 
 
+@app.get("/api/report")
+def api_report() -> Dict[str, Any]:
+    return job_manager.get_last_report()
+
+
+@app.get("/api/media")
+def api_media(path: str = Query(..., description="Absolute local path to video or cover file")) -> FileResponse:
+    try:
+        p = Path(path).resolve()
+    except OSError:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+    if not p.is_file() or p.suffix.lower() not in (VIDEO_EXTS | IMAGE_EXTS):
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return FileResponse(str(p))
+
+
 # --- Link Downloader & Hot-Folder Endpoints ---
 @app.post("/api/download_links")
 def api_download_links(req: DownloadLinksReq) -> Dict[str, Any]:
-    t_dir = Path(req.target_dir) if req.target_dir else INPUT_DIR
+    t_dir = Path(req.target_dir).expanduser() if req.target_dir else _resolve_work_folder()
+    t_dir.mkdir(parents=True, exist_ok=True)
     return download_manager.start_url_download(
         raw_text=req.links_text,
         target_dir=t_dir,

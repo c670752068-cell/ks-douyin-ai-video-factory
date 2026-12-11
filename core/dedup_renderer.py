@@ -229,7 +229,10 @@ def render_dedup_video(
 
     crop_bottom_pct = float(cfg.get("crop_bottom_pct", 0.23))
     smart_layout = bool(cfg.get("enable_smart_layout", True)) and bool(layout_info)
-    protect_bottom_product = bool(smart_layout and layout_info.get("product_at_bottom", False))
+    protect_bottom_product = bool(
+        (smart_layout and layout_info.get("product_at_bottom", False))
+        or cfg.get("ecommerce_track") == "footwear"
+    )
     if protect_bottom_product:
         # Keep 95% of height so shoes/slippers/floor products at bottom of frame are never chopped off!
         crop_bottom_pct = min(crop_bottom_pct, 0.05)

@@ -1,13 +1,17 @@
 import csv
+import os
 import random
 import shutil
+import subprocess
 import threading
 import time
 import traceback
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 from .asr_llm import (
     analyze_video_with_qwen_vl,
@@ -16,25 +20,78 @@ from .asr_llm import (
     sanitize_filename,
     transcribe_local_whisper,
 )
-from .config import INPUT_DIR, OUTPUT_DIR, TEMP_DIR, load_config
+from .config import INPUT_DIR, TEMP_DIR, load_config, save_config
 from .dedup_renderer import render_dedup_video, select_and_order_clips
 from .ffmpeg_utils import detect_scenes, probe_media
+from .file_workflow import (
+    SUCCESS_DIR_NAME,
+    WORK_META_DIR,
+    SingleFolderCommitter,
+    list_videos,
+    safe_title,
+)
 from .tts_subtitles import synthesize_script_and_subtitles
 
-VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
+SNAPSHOT_KEYS = (
+    "include_subfolders",
+    "create_success_folder",
+    "process_qty",
+    "max_workers",
+    "copy_style",
+    "rename_only_mode",
+    "ecommerce_track",
+    "batch_mode",
+    "variants_per_item",
+    "open_after_complete",
+    "move_failed_to_subfolder",
+    "keep_product_id_prefix",
+    "export_sidecar_txt",
+    "export_excel_manifest",
+)
+
+STYLE_LABELS = {
+    "seed_grass": "种草安利风",
+    "promo_excited": "高能促销风",
+    "pain_point": "痛点实测风",
+    "calm_review": "品质好物风",
+}
+
+TRACK_LABELS = {
+    "general": "通用百货",
+    "footwear": "鞋靴穿搭(护底)",
+    "beauty": "美妆个护",
+    "digital": "数码小家电",
+    "kitchen": "厨房居家",
+    "clothing": "服装服饰",
+}
+
+
+def format_mode_label(cfg: Dict[str, Any]) -> str:
+    style_txt = STYLE_LABELS.get(str(cfg.get("copy_style", "seed_grass")), "种草安利风")
+    track_txt = TRACK_LABELS.get(str(cfg.get("ecommerce_track", "general")), "通用百货")
+    out_txt = "输出制作成功" if cfg.get("create_success_folder") else "覆盖原文件"
+    if cfg.get("rename_only_mode"):
+        return f"仅重命名·{track_txt}·{out_txt}"
+    if cfg.get("batch_mode") == "multi_pool":
+        return f"跨片混剪·{style_txt}·输出制作成功"
+    return f"完整重制·{style_txt}·{out_txt}"
 
 
 class BatchJobManager:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self.running = False
         self.stop_requested = False
+        self.active_work_folder: str = ""
+        self.active_mode_label: str = ""
         self.total_tasks = 0
         self.completed_tasks = 0
         self.failed_tasks = 0
-        self.current_batch_dir: Optional[Path] = None
+        self.stopped_tasks = 0
         self.logs: List[str] = []
         self.results: List[Dict[str, Any]] = []
+        self.folder_queue: List[Dict[str, Any]] = []
+        self.last_report: Optional[Dict[str, Any]] = None
         self.started_at: Optional[float] = None
         self.finished_at: Optional[float] = None
 
@@ -43,8 +100,8 @@ class BatchJobManager:
         line = f"[{ts}] {msg}"
         with self._lock:
             self.logs.append(line)
-            if len(self.logs) > 400:
-                self.logs = self.logs[-400:]
+            if len(self.logs) > 500:
+                self.logs = self.logs[-500:]
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
@@ -55,161 +112,350 @@ class BatchJobManager:
             return {
                 "running": self.running,
                 "stop_requested": self.stop_requested,
+                "active_work_folder": self.active_work_folder,
+                "mode_label": self.active_mode_label,
                 "total": self.total_tasks,
                 "completed": self.completed_tasks,
                 "failed": self.failed_tasks,
+                "stopped": self.stopped_tasks,
                 "elapsed_sec": elapsed,
-                "batch_dir": str(self.current_batch_dir) if self.current_batch_dir else "",
-                "logs": list(self.logs[-120:]),
-                "results": list(self.results[-100:]),
+                "queue_count": len(self.folder_queue),
+                "queue_items": list(self.folder_queue),
+                "has_report": self.last_report is not None,
+                "logs": list(self.logs[-160:]),
+                "results": list(self.results[-120:]),
             }
+
+    def get_last_report(self) -> Dict[str, Any]:
+        with self._lock:
+            if not self.last_report:
+                return {"ok": False, "error": "当前还没有可查看的完成报告，请先执行一次处理任务。"}
+            return {"ok": True, "report": self.last_report}
 
     def request_stop(self) -> None:
         with self._lock:
             if self.running:
                 self.stop_requested = True
-        self.log("⚠️ 已收到停止请求，正在等待当前渲染中的任务收尾...")
+                q_len = len(self.folder_queue)
+            else:
+                q_len = 0
+        msg = "⏹ 已请求停止：尚未保存的任务不会覆盖原文件"
+        if q_len:
+            msg += f"（排队中剩余 {q_len} 个文件夹已暂停，点「开始处理」可继续）"
+        self.log(msg)
 
-    def scan_input_folder(self, input_folder: Path, batch_mode: str, variants_per_item: int) -> List[Dict[str, Any]]:
-        """
-        Supports BOTH user scenarios seamlessly:
-        1. `single_fission`: Every video file in `input_folder` (and subfolders) is an independent task -> outputs N variants each.
-        2. `multi_pool`: Videos of the same product are pooled together -> cross-splices clips across videos to produce N outputs.
-        3. `auto`: Subfolders containing >=2 videos become `multi_pool` product groups; top-level individual videos run `single_fission`.
-        """
-        if not input_folder.exists():
-            return []
+    # ── Multi-Folder Queue Management (发财树 +排队文件夹 / 排队N) ─────────────
+    def snapshot_mode(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        return {k: cfg.get(k) for k in SNAPSHOT_KEYS if k in cfg}
 
-        top_videos = sorted([p for p in input_folder.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTS])
-        sub_dirs = sorted([d for d in input_folder.iterdir() if d.is_dir()])
+    def list_queue(self) -> Dict[str, Any]:
+        with self._lock:
+            return {"ok": True, "count": len(self.folder_queue), "items": list(self.folder_queue)}
 
-        work_units: List[Dict[str, Any]] = []
+    def enqueue_folder(self, folder_str: str, cfg_override: Optional[Dict[str, Any]] = None, from_clipboard: bool = False) -> Dict[str, Any]:
+        try:
+            folder = Path(folder_str).expanduser().resolve()
+        except OSError as e:
+            return {"ok": False, "error": f"路径无效: {e}"}
+        if not folder.is_dir():
+            return {"ok": False, "error": f"文件夹不存在: {folder}"}
 
-        if batch_mode == "single_fission":
-            all_vids = sorted([p for p in input_folder.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTS])
-            for vp in all_vids:
-                parent_grp = vp.parent.name if vp.parent != input_folder else None
-                for v_idx in range(1, variants_per_item + 1):
-                    work_units.append({
-                        "mode": "single_fission",
-                        "videos": [vp],
-                        "group_name": parent_grp,
-                        "variant_idx": v_idx,
-                    })
-        elif batch_mode == "multi_pool":
-            grouped = False
-            for sd in sub_dirs:
-                vids = sorted([p for p in sd.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTS])
-                if vids:
-                    grouped = True
-                    for v_idx in range(1, variants_per_item + 1):
-                        work_units.append({
-                            "mode": "multi_pool",
-                            "videos": vids,
-                            "group_name": sd.name,
-                            "variant_idx": v_idx,
-                        })
-            if top_videos:
-                # Top-level flat videos treated as one shared product pool
-                grp_name = input_folder.name if grouped else None
-                for v_idx in range(1, variants_per_item + 1):
-                    work_units.append({
+        cfg = load_config()
+        if cfg_override:
+            cfg.update(cfg_override)
+
+        folder_key = str(folder).casefold()
+        with self._lock:
+            if self.running and self.active_work_folder and Path(self.active_work_folder).resolve().as_posix().casefold() == folder.as_posix().casefold():
+                return {"ok": False, "error": f"该文件夹正在处理中: {folder}"}
+            if any(Path(it["folder"]).resolve().as_posix().casefold() == folder.as_posix().casefold() for it in self.folder_queue):
+                return {"ok": False, "error": f"该文件夹已在排队列表中: {folder}"}
+
+            snap = self.snapshot_mode(cfg)
+            vids = list_videos(folder, include_subfolders=bool(snap.get("include_subfolders", True)))
+            label = format_mode_label(cfg)
+            item = {
+                "id": uuid.uuid4().hex[:8],
+                "folder": str(folder),
+                "mode_snapshot": snap,
+                "mode_label": label,
+                "video_count": len(vids),
+                "added_at": datetime.now().strftime("%H:%M:%S"),
+            }
+            self.folder_queue.append(item)
+            q_len = len(self.folder_queue)
+
+        clip_tag = "（已从剪贴板自动识别粘贴）" if from_clipboard else ""
+        self.log(f"📋 已加入排队第 {q_len} 个{clip_tag}：【{label} · {len(vids)}个视频】{folder}")
+        return {"ok": True, "item": item, "count": q_len, "from_clipboard": from_clipboard}
+
+    def remove_queue_item(self, item_id: str) -> Dict[str, Any]:
+        with self._lock:
+            before = len(self.folder_queue)
+            self.folder_queue = [it for it in self.folder_queue if it["id"] != item_id]
+            return {"ok": True, "removed": before - len(self.folder_queue), "count": len(self.folder_queue), "items": list(self.folder_queue)}
+
+    def clear_queue(self) -> Dict[str, Any]:
+        with self._lock:
+            self.folder_queue.clear()
+        self.log("📋 已清空排队文件夹列表。")
+        return {"ok": True, "count": 0, "items": []}
+
+    # ── Folder Scanning ──────────────────────────────────────────────────────
+    def scan_work_folder(
+        self,
+        work_folder: Path,
+        include_subfolders: bool = True,
+        batch_mode: str = "single_fission",
+        variants_per_item: int = 1,
+        process_qty: int = 0,
+    ) -> Tuple[List[Dict[str, Any]], List[Path]]:
+        raw_videos = list_videos(work_folder, include_subfolders=include_subfolders)
+        if not raw_videos:
+            return [], []
+
+        variants = max(1, int(variants_per_item or 1))
+        units: List[Dict[str, Any]] = []
+
+        if batch_mode == "multi_pool":
+            by_dir: Dict[Path, List[Path]] = {}
+            for vp in raw_videos:
+                by_dir.setdefault(vp.parent, []).append(vp)
+            for parent_dir, vids in by_dir.items():
+                grp = parent_dir.name if parent_dir.resolve() != work_folder.resolve() else work_folder.name
+                for v_idx in range(1, variants + 1):
+                    units.append({
                         "mode": "multi_pool",
-                        "videos": top_videos,
-                        "group_name": grp_name,
+                        "videos": vids,
+                        "primary_video": vids[0],
+                        "group_name": grp,
                         "variant_idx": v_idx,
                     })
         else:
-            # `auto` mode
-            for vp in top_videos:
-                for v_idx in range(1, variants_per_item + 1):
-                    work_units.append({
+            for vp in raw_videos:
+                grp = vp.parent.name if vp.parent.resolve() != work_folder.resolve() else None
+                for v_idx in range(1, variants + 1):
+                    units.append({
                         "mode": "single_fission",
                         "videos": [vp],
-                        "group_name": None,
+                        "primary_video": vp,
+                        "group_name": grp,
                         "variant_idx": v_idx,
                     })
-            for sd in sub_dirs:
-                vids = sorted([p for p in sd.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTS])
-                if len(vids) >= 2:
-                    for v_idx in range(1, variants_per_item + 1):
-                        work_units.append({
-                            "mode": "multi_pool",
-                            "videos": vids,
-                            "group_name": sd.name,
-                            "variant_idx": v_idx,
-                        })
-                elif len(vids) == 1:
-                    for v_idx in range(1, variants_per_item + 1):
-                        work_units.append({
-                            "mode": "single_fission",
-                            "videos": vids,
-                            "group_name": sd.name,
-                            "variant_idx": v_idx,
-                        })
 
-        return work_units
+        qty = max(0, int(process_qty or 0))
+        if qty > 0:
+            units = units[:qty]
+        return units, raw_videos
 
-    def start_batch(self, input_dir_str: Optional[str] = None, output_dir_str: Optional[str] = None) -> Dict[str, Any]:
+    # ── Batch Execution & Auto-Queue Chaining ────────────────────────────────
+    def start_batch(self, work_folder_str: Optional[str] = None) -> Dict[str, Any]:
         with self._lock:
             if self.running:
-                return {"ok": False, "error": "当前已有批量任务正在运行中。"}
+                return {"ok": False, "error": "当前已有任务正在运行中。"}
+
+            cfg = load_config()
+            initial_folder = Path(work_folder_str or cfg.get("work_folder") or str(INPUT_DIR)).expanduser()
+            initial_snap: Optional[Dict[str, Any]] = None
+
+            # Follow 发财树 logic: if current folder has 0 videos and queue has folders, jump directly to queue!
+            cur_vids = list_videos(initial_folder, include_subfolders=bool(cfg.get("include_subfolders", True))) if initial_folder.is_dir() else []
+            if not cur_vids and self.folder_queue:
+                popped = self.folder_queue.pop(0)
+                initial_folder = Path(popped["folder"])
+                initial_snap = popped.get("mode_snapshot")
+                save_config({"work_folder": str(initial_folder), **(initial_snap or {})})
+            elif not initial_folder.is_dir():
+                return {"ok": False, "error": f"请选择有效的工作文件夹（不存在: {initial_folder}）"}
+
             self.running = True
             self.stop_requested = False
             self.completed_tasks = 0
             self.failed_tasks = 0
-            self.logs = []
+            self.stopped_tasks = 0
+            self.total_tasks = 0
             self.results = []
             self.started_at = time.time()
             self.finished_at = None
+            self.active_work_folder = str(initial_folder.resolve())
 
         t = threading.Thread(
-            target=self._run_batch_worker,
-            args=(input_dir_str, output_dir_str),
+            target=self._run_queue_worker,
+            args=(initial_folder.resolve(), initial_snap),
             daemon=True,
         )
         t.start()
-        return {"ok": True}
+        return {"ok": True, "work_folder": str(initial_folder.resolve())}
 
-    def _run_batch_worker(self, input_dir_str: Optional[str], output_dir_str: Optional[str]) -> None:
+    def _pop_next_valid_queued_folder(self) -> Tuple[Optional[Path], Optional[Dict[str, Any]]]:
+        with self._lock:
+            while self.folder_queue:
+                nxt = self.folder_queue.pop(0)
+                p = Path(nxt["folder"])
+                snap = nxt.get("mode_snapshot") or {}
+                if not p.is_dir():
+                    self.log(f"📋 排队的文件夹已不存在，自动跳过: {p}")
+                    continue
+                vids = list_videos(p, include_subfolders=bool(snap.get("include_subfolders", True)))
+                if not vids:
+                    self.log(f"📋 排队的文件夹内没有可处理视频，自动跳过: {p}")
+                    continue
+                return p.resolve(), snap
+        return None, None
+
+    def _run_queue_worker(self, first_folder: Path, first_snap: Optional[Dict[str, Any]]) -> None:
+        run_started_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        folder_reports: List[Dict[str, Any]] = []
+        all_finished_records: List[Dict[str, Any]] = []
+
+        cur_folder: Optional[Path] = first_folder
+        cur_snap: Optional[Dict[str, Any]] = first_snap
+
         try:
-            cfg = load_config()
-            in_dir = Path(input_dir_str) if input_dir_str else INPUT_DIR
-            out_root = Path(output_dir_str) if output_dir_str else OUTPUT_DIR
-            out_root.mkdir(parents=True, exist_ok=True)
+            while cur_folder is not None:
+                cfg = load_config()
+                if cur_snap:
+                    cfg.update(cur_snap)
+                    save_config({"work_folder": str(cur_folder), **cur_snap})
+                else:
+                    save_config({"work_folder": str(cur_folder)})
 
-            batch_stamp = datetime.now().strftime("batch_%Y%m%d_%H%M%S")
-            batch_out_dir = out_root / batch_stamp
-            batch_out_dir.mkdir(parents=True, exist_ok=True)
-            self.current_batch_dir = batch_out_dir
+                mode_lbl = format_mode_label(cfg)
+                with self._lock:
+                    self.active_work_folder = str(cur_folder)
+                    self.active_mode_label = mode_lbl
 
-            variants = max(1, int(cfg.get("variants_per_item", 1)))
-            mode = cfg.get("batch_mode", "auto")
-            units = self.scan_input_folder(in_dir, mode, variants)
+                f_rep, f_recs = self._process_single_folder(cur_folder, cfg, mode_lbl)
+                folder_reports.append(f_rep)
+                all_finished_records.extend(f_recs)
 
+                if self.stop_requested:
+                    with self._lock:
+                        rem = len(self.folder_queue)
+                    if rem > 0:
+                        self.log(f"📋 已按请求停止，排队里还有 {rem} 个文件夹未执行，点击「开始处理」可接着做。")
+                    break
+
+                nxt_folder, nxt_snap = self._pop_next_valid_queued_folder()
+                if nxt_folder is not None:
+                    with self._lock:
+                        rem = len(self.folder_queue)
+                    tail = f"（后面还有 {rem} 个排队文件夹）" if rem else "（这是队列最后一个文件夹）"
+                    self.log(f"📋 排队自动接力：开始处理下一个文件夹 {nxt_folder} {tail}")
+                cur_folder, cur_snap = nxt_folder, nxt_snap
+
+            elapsed = round(time.time() - (self.started_at or time.time()), 1)
+            report_obj = {
+                "started_at": run_started_str,
+                "finished_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "elapsed_sec": elapsed,
+                "folders_processed": len(folder_reports),
+                "total": self.total_tasks,
+                "completed": self.completed_tasks,
+                "failed": self.failed_tasks,
+                "stopped": self.stopped_tasks,
+                "qwen_model": load_config().get("qwen_vl_model", "qwen3.8-flash"),
+                "folder_reports": folder_reports,
+            }
             with self._lock:
-                self.total_tasks = len(units)
+                self.last_report = report_obj
 
-            if not units:
-                self.log(f"❌ 在输入目录 [{in_dir}] 中没有找到可处理的视频文件(.mp4/.mov/.mkv)。")
-                return
+            # Auto-publish chaining to Kuaishou if enabled
+            final_cfg = load_config()
+            if all_finished_records and final_cfg.get("auto_publish_after_remix", False) and not self.stop_requested:
+                from .ks_publisher import ks_publisher
+                self.log("🚀 已开启【完成后自动发布快手】，正在唤起快手上传挂车队列...")
+                ks_publisher.start_publish_batch(
+                    records=all_finished_records,
+                    account_name=final_cfg.get("ks_default_account"),
+                )
+        finally:
+            with self._lock:
+                self.running = False
+                self.finished_at = time.time()
 
-            self.log(f"🚀 开始批量生产：共排入 {len(units)} 条输出视频任务 | 模式={mode} | 输出目录={batch_out_dir}")
+    def _process_single_folder(
+        self,
+        work_folder: Path,
+        cfg: Dict[str, Any],
+        mode_lbl: str,
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+        folder_t0 = time.time()
+        inc_sub = bool(cfg.get("include_subfolders", True))
+        batch_mode = str(cfg.get("batch_mode", "single_fission"))
+        variants = max(1, int(cfg.get("variants_per_item", 1)))
+        qty = max(0, int(cfg.get("process_qty", 0)))
 
-            # Pre-cache scene detection & source analysis per unique product source set
-            scene_cache: Dict[Path, List[Tuple[float, float]]] = {}
-            analysis_cache: Dict[str, Tuple[Dict[str, str], Dict[str, Any], str, float]] = {}
-            cache_lock = threading.Lock()
+        # In multi_pool or multi-variant fission mode, force create_success_folder=True to protect shared pool
+        create_succ = bool(cfg.get("create_success_folder", False))
+        if batch_mode == "multi_pool" or variants > 1:
+            create_succ = True
 
-            def prepare_group_context(videos: List[Path], group_name: Optional[str], work_tmp: Path) -> Tuple[List[Tuple[Path, float, float]], Dict[str, str], Dict[str, Any], str, float]:
-                cache_key = "|".join(str(v) for v in videos[:15]) + f"::{group_name or ''}"
-                with cache_lock:
-                    cached_ctx = analysis_cache.get(cache_key)
+        units, raw_videos = self.scan_work_folder(
+            work_folder=work_folder,
+            include_subfolders=inc_sub,
+            batch_mode=batch_mode,
+            variants_per_item=variants,
+            process_qty=qty,
+        )
 
-                sampled_videos = videos if len(videos) <= 25 else random.sample(videos, 25)
-                clip_pool: List[Tuple[Path, float, float]] = []
+        if not units:
+            self.log(f"⚠️ 工作文件夹 [{work_folder}] 中未找到可处理的视频文件。")
+            return {
+                "folder": str(work_folder),
+                "mode_label": mode_lbl,
+                "total": 0,
+                "completed": 0,
+                "failed": 0,
+                "stopped": 0,
+                "items": [],
+            }, []
+
+        with self._lock:
+            self.total_tasks += len(units)
+
+        involved_folders = len({u["primary_video"].parent for u in units})
+        out_rule_desc = "保留原文件，输出到「制作成功」子文件夹" if create_succ else "成功后直接覆盖原视频并同步改同名封面（不留备份）"
+        self.log(
+            f"🚀 开始处理 {len(units)} 个视频任务"
+            + (f"（分布在 {involved_folders} 个文件夹）" if involved_folders > 1 else "")
+            + f" | {mode_lbl} | {out_rule_desc}"
+        )
+
+        committer = SingleFolderCommitter(
+            root=work_folder,
+            files=[u["primary_video"] for u in units],
+            create_success_folder=create_succ,
+        )
+
+        batch_stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        scene_cache: Dict[Path, List[Tuple[float, float]]] = {}
+        analysis_cache: Dict[str, Tuple[Dict[str, str], Dict[str, Any], str, float]] = {}
+        cache_lock = threading.Lock()
+
+        rename_only = bool(cfg.get("rename_only_mode", False))
+        keep_pid = bool(cfg.get("keep_product_id_prefix", True))
+        export_txt = bool(cfg.get("export_sidecar_txt", False))
+        move_failed = bool(cfg.get("move_failed_to_subfolder", False))
+
+        folder_done = 0
+        folder_failed = 0
+        folder_stopped = 0
+        item_reports: List[Dict[str, Any]] = []
+        ordered_records: List[Dict[str, Any]] = []
+        item_lock = threading.Lock()
+
+        def prepare_context(videos: List[Path], group_name: Optional[str], work_tmp: Path) -> Tuple[List[Tuple[Path, float, float]], Dict[str, str], Dict[str, Any], str, float]:
+            cache_key = "|".join(str(v) for v in videos[:15]) + f"::{group_name or ''}::ro={rename_only}"
+            with cache_lock:
+                cached = analysis_cache.get(cache_key)
+
+            clip_pool: List[Tuple[Path, float, float]] = []
+            avg_dur = 15.0
+            if not rename_only:
+                sampled = videos if len(videos) <= 25 else random.sample(videos, 25)
                 durations: List[float] = []
-                for vp in sampled_videos:
+                for vp in sampled:
                     with cache_lock:
                         segs = scene_cache.get(vp)
                     if segs is None:
@@ -219,80 +465,124 @@ class BatchJobManager:
                     for s, e in segs:
                         clip_pool.append((vp, s, e))
                     durations.append(probe_media(vp)["duration"])
-
                 avg_dur = sum(durations) / max(1, len(durations))
-                # Supports 8~10s short videos cleanly without over-stretching, up to 42s detailed reviews!
-                target_sec = max(6.8, min(42.0, avg_dur * 0.90))
+            else:
+                avg_dur = probe_media(videos[0])["duration"]
 
-                if cached_ctx is not None:
-                    p_meta, layout_info, orig_txt, cached_dur = cached_ctx
-                    return clip_pool, p_meta, layout_info, orig_txt, cached_dur
+            target_sec = max(6.8, min(42.0, avg_dur * 0.90))
+            if cached is not None:
+                p_meta, layout_info, orig_txt, c_dur = cached
+                return clip_pool, p_meta, layout_info, orig_txt, c_dur
 
-                rep_video = videos[0]
-                p_meta = parse_product_meta_from_filename(rep_video, group_name)
-                layout_info: Dict[str, Any] = {
-                    "summary": "",
-                    "has_old_subtitle": True,
-                    "old_subtitle_y_pct": 0.78,
-                    "product_at_bottom": False,
-                    "vl_model_used": "",
-                }
-                orig_txt = ""
+            rep_video = videos[0]
+            p_meta = parse_product_meta_from_filename(rep_video, group_name)
+            layout_info: Dict[str, Any] = {
+                "summary": "",
+                "has_old_subtitle": True,
+                "old_subtitle_y_pct": 0.78,
+                "product_at_bottom": cfg.get("ecommerce_track") == "footwear",
+                "vl_model_used": "",
+            }
+            orig_txt = ""
 
-                dashscope_key = (cfg.get("dashscope_api_key") or "").strip()
-                if cfg.get("enable_qwen_vl", True) and dashscope_key:
-                    try:
-                        self.log(f"👁️ 正在用阿里千问视觉看片分析卖点与字幕布局: {rep_video.name[:28]}...")
-                        layout_info = analyze_video_with_qwen_vl(
-                            rep_video,
-                            work_tmp / "vl_probe",
-                            dashscope_key,
-                            cfg,
-                        )
-                        mode_tip = "底部有商品(启用局部柔化护品模式)" if layout_info.get("product_at_bottom") else "桌面居中商品(启用23%底部裁字幕模式)"
-                        self.log(f"✨ 千问视觉识别完成 ({layout_info.get('vl_model_used')}): {mode_tip}")
-                    except Exception as e:
-                        self.log(f"⚠️ 千问视觉分析跳过 ({str(e)[:80]})，改用默认布局与文件名信息")
-
-                if cfg.get("enable_local_asr", False):
-                    try:
-                        self.log(f"🎙️ 正在本地识别原视频语音台词: {rep_video.name[:28]}...")
-                        orig_txt = transcribe_local_whisper(rep_video, work_tmp / "asr_probe", cfg.get("asr_model_size", "base"))
-                    except Exception:
-                        orig_txt = ""
-
-                with cache_lock:
-                    analysis_cache[cache_key] = (p_meta, layout_info, orig_txt, target_sec)
-                return clip_pool, p_meta, layout_info, orig_txt, target_sec
-
-            def process_one_unit(task_index: int, unit: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-                if self.stop_requested:
-                    return None
-
-                rng = random.Random(int(time.time() * 1000) ^ (task_index * 7919))
-                job_tmp = TEMP_DIR / f"{batch_stamp}_job_{task_index:04d}"
-                job_tmp.mkdir(parents=True, exist_ok=True)
-
+            dashscope_key = (cfg.get("dashscope_api_key") or "").strip()
+            if cfg.get("enable_qwen_vl", True) and dashscope_key:
                 try:
-                    videos: List[Path] = unit["videos"]
-                    group_name: Optional[str] = unit["group_name"]
-                    v_idx: int = unit["variant_idx"]
-
-                    clip_pool, p_meta, layout_info, orig_txt, target_sec = prepare_group_context(videos, group_name, job_tmp)
-
-                    copy_data = generate_kuaishou_copy(
-                        product_meta=p_meta,
-                        visual_summary=layout_info.get("summary", ""),
-                        orig_transcript=orig_txt,
-                        target_sec=target_sec,
-                        cfg=cfg,
-                        variant_idx=task_index,
-                        rng=rng,
+                    layout_info = analyze_video_with_qwen_vl(
+                        rep_video,
+                        work_tmp / "vl_probe",
+                        dashscope_key,
+                        cfg,
                     )
+                except Exception as e:
+                    self.log(f"⚠️ 千问视觉分析跳过 ({rep_video.name[:20]}: {str(e)[:60]})")
 
-                    # Align new subtitle right over the frosted band if protecting bottom product!
+            if not rename_only and cfg.get("enable_local_asr", False):
+                try:
+                    orig_txt = transcribe_local_whisper(rep_video, work_tmp / "asr_probe", cfg.get("asr_model_size", "base"))
+                except Exception:
+                    orig_txt = ""
+
+            with cache_lock:
+                analysis_cache[cache_key] = (p_meta, layout_info, orig_txt, target_sec)
+            return clip_pool, p_meta, layout_info, orig_txt, target_sec
+
+        def process_unit(task_index: int, unit: Dict[str, Any]) -> None:
+            nonlocal folder_done, folder_failed, folder_stopped
+            src_video: Path = unit["primary_video"]
+
+            if self.stop_requested:
+                with self._lock:
+                    self.stopped_tasks += 1
+                with item_lock:
+                    folder_stopped += 1
+                    item_reports.append({
+                        "source": src_video.name,
+                        "status": "stopped",
+                        "target": "",
+                        "reason": "用户手动停止，原文件未改动",
+                    })
+                return
+
+            rng = random.Random(int(time.time() * 1000) ^ (task_index * 7919))
+            job_tmp = TEMP_DIR / f"jb_{batch_stamp}_{task_index:04d}_{uuid.uuid4().hex[:6]}"
+            job_tmp.mkdir(parents=True, exist_ok=True)
+
+            try:
+                videos: List[Path] = unit["videos"]
+                group_name: Optional[str] = unit["group_name"]
+                clip_pool, p_meta, layout_info, orig_txt, target_sec = prepare_context(videos, group_name, job_tmp)
+
+                if self.stop_requested:
+                    raise InterruptedError("用户请求停止")
+
+                copy_data = generate_kuaishou_copy(
+                    product_meta=p_meta,
+                    visual_summary=layout_info.get("summary", ""),
+                    orig_transcript=orig_txt,
+                    target_sec=target_sec,
+                    cfg=cfg,
+                    variant_idx=task_index,
+                    rng=rng,
+                )
+
+                if self.stop_requested:
+                    raise InterruptedError("用户请求停止")
+
+                # Build clean output title (preserving numeric product_id prefix if present & enabled)
+                tmpl = (cfg.get("filename_template") or "{title}").strip()
+                if tmpl == "{title}":
+                    if keep_pid and p_meta.get("product_id"):
+                        desired_title = f"{p_meta['product_id']}_{copy_data['title']}"
+                    else:
+                        desired_title = copy_data["title"]
+                else:
+                    desired_title = tmpl.format(
+                        index=f"{task_index:04d}",
+                        product=p_meta["product_prefix"],
+                        title=copy_data["title"],
+                        orig_name=sanitize_filename(src_video.stem, 24),
+                    )
+                desired_title = safe_title(desired_title, max_len=74)
+                tags_str = " ".join(copy_data["hashtags"])
+                full_caption = f"{copy_data['title']} {tags_str}".strip()
+
+                if rename_only:
+                    commit_info = committer.commit_rename_only(
+                        source_video=src_video,
+                        desired_title=desired_title,
+                        sidecar_caption=full_caption,
+                        export_txt=export_txt,
+                    )
+                    render_stats = {
+                        "duration": round(probe_media(Path(commit_info["output_path"]))["duration"], 2),
+                        "angle_deg": 0.0,
+                        "encoder": "copy(仅改名)",
+                        "clips_used": 1,
+                    }
+                else:
                     margin_v_override = None
-                    if cfg.get("enable_smart_layout", True) and layout_info.get("product_at_bottom"):
+                    if cfg.get("enable_smart_layout", True) and (layout_info.get("product_at_bottom") or cfg.get("ecommerce_track") == "footwear"):
                         out_h = int(cfg.get("target_height", 1920))
                         old_y = float(layout_info.get("old_subtitle_y_pct", 0.78))
                         mapped_y = int(out_h * min(0.90, old_y / 0.95))
@@ -304,8 +594,11 @@ class BatchJobManager:
                         cfg=cfg,
                         rng=rng,
                         margin_v_override=margin_v_override,
-                        source_video_for_clone=videos[0],
+                        source_video_for_clone=src_video,
                     )
+
+                    if self.stop_requested:
+                        raise InterruptedError("用户请求停止")
 
                     chosen_clips = select_and_order_clips(
                         clip_pool=clip_pool,
@@ -315,129 +608,182 @@ class BatchJobManager:
                         rng=rng,
                     )
 
-                    # Format output filename cleanly for Kuaishou publisher software
-                    tmpl = cfg.get("filename_template", "{product}_{title}") or "{product}_{title}"
-                    rendered_name = tmpl.format(
-                        index=f"{task_index:04d}",
-                        product=p_meta["product_prefix"],
-                        title=copy_data["title"],
-                        orig_name= sanitize_filename(videos[0].stem, 24),
-                    )
-                    safe_stem = sanitize_filename(rendered_name, max_len=68)
-                    out_mp4 = batch_out_dir / f"{safe_stem}.mp4"
-                    if out_mp4.exists():
-                        out_mp4 = batch_out_dir / f"{safe_stem}_{task_index:04d}.mp4"
-
+                    staged_mp4 = job_tmp / "staged_output.mp4"
                     render_stats = render_dedup_video(
                         selected_clips=chosen_clips,
                         voice_audio_path=voice_wav,
                         voice_duration=voice_dur,
                         ass_subtitle_path=ass_path,
-                        output_mp4_path=out_mp4,
+                        output_mp4_path=staged_mp4,
                         work_dir=job_tmp,
                         cfg=cfg,
                         rng=rng,
                         layout_info=layout_info,
                     )
 
-                    tags_str = " ".join(copy_data["hashtags"])
-                    full_caption = f"{copy_data['title']} {tags_str}".strip()
+                    if self.stop_requested:
+                        raise InterruptedError("用户请求停止")
 
-                    if cfg.get("export_sidecar_txt", True):
-                        txt_path = out_mp4.with_suffix(".txt")
-                        txt_path.write_text(full_caption, encoding="utf-8")
-
-                    rec = {
-                        "index": task_index,
-                        "product": p_meta["product_prefix"],
-                        "mode": unit["mode"],
-                        "filename": out_mp4.name,
-                        "output_path": str(out_mp4),
-                        "rel_url": f"/outputs/{batch_stamp}/{out_mp4.name}",
-                        "title": copy_data["title"],
-                        "hashtags": tags_str,
-                        "full_caption": full_caption,
-                        "script": " | ".join(copy_data["script_lines"]),
-                        "duration": render_stats["duration"],
-                        "angle_deg": render_stats["angle_deg"],
-                        "encoder": render_stats["encoder"],
-                        "clips_used": render_stats["clips_used"],
-                        "llm_used": copy_data["llm_used"],
-                    }
-
-                    with self._lock:
-                        self.completed_tasks += 1
-                        self.results.append(rec)
-
-                    self.log(
-                        f"✅ [{self.completed_tasks}/{self.total_tasks}] 导出成功: {out_mp4.name} "
-                        f"({render_stats['duration']}s | 旋转{render_stats['angle_deg']}° | {render_stats['clips_used']}分镜 | {render_stats['encoder']})"
+                    commit_info = committer.commit_rendered_video(
+                        source_video=src_video,
+                        staged_mp4=staged_mp4,
+                        desired_title=desired_title,
+                        sidecar_caption=full_caption,
+                        export_txt=export_txt,
                     )
-                    return rec
-                except Exception as exc:
+
+                out_path_str = commit_info["output_path"]
+                cov_note = f" + 同步封面×{commit_info['cover_count']}" if int(commit_info.get("cover_count", "0")) > 0 else ""
+
+                rec = {
+                    "index": task_index,
+                    "source_name": src_video.name,
+                    "product": p_meta["product_prefix"],
+                    "product_kw": p_meta.get("product_id") or p_meta.get("product_name", ""),
+                    "mode": "rename_only" if rename_only else unit["mode"],
+                    "filename": commit_info["filename"],
+                    "output_path": out_path_str,
+                    "rel_url": f"/api/media?path={quote(out_path_str)}",
+                    "title": copy_data["title"],
+                    "hashtags": tags_str,
+                    "full_caption": full_caption,
+                    "script": " | ".join(copy_data["script_lines"]),
+                    "duration": render_stats["duration"],
+                    "angle_deg": render_stats["angle_deg"],
+                    "encoder": render_stats["encoder"],
+                    "clips_used": render_stats["clips_used"],
+                    "llm_used": copy_data["llm_used"],
+                }
+
+                with self._lock:
+                    self.completed_tasks += 1
+                    self.results.append(rec)
+                    cur_done = self.completed_tasks
+                    cur_tot = self.total_tasks
+
+                with item_lock:
+                    folder_done += 1
+                    ordered_records.append(rec)
+                    item_reports.append({
+                        "source": src_video.name,
+                        "status": "ok",
+                        "target": commit_info["filename"],
+                        "reason": f"{render_stats['duration']}s · {render_stats['encoder']}{cov_note}",
+                    })
+
+                self.log(f"✅ [{cur_done}/{cur_tot}] {src_video.name[:22]} → {commit_info['filename']}{cov_note}")
+
+            except InterruptedError:
+                with self._lock:
+                    self.stopped_tasks += 1
+                with item_lock:
+                    folder_stopped += 1
+                    item_reports.append({
+                        "source": src_video.name,
+                        "status": "stopped",
+                        "target": "",
+                        "reason": "用户手动停止，原文件未改动",
+                    })
+                self.log(f"⏹ 已停止：{src_video.name}（原文件未改动）")
+            except Exception as exc:
+                if self.stop_requested:
+                    with self._lock:
+                        self.stopped_tasks += 1
+                    with item_lock:
+                        folder_stopped += 1
+                        item_reports.append({
+                            "source": src_video.name,
+                            "status": "stopped",
+                            "target": "",
+                            "reason": "用户手动停止，原文件未改动",
+                        })
+                    self.log(f"⏹ 已停止：{src_video.name}（原文件未改动）")
+                else:
                     with self._lock:
                         self.failed_tasks += 1
-                    self.log(f"❌ 第 {task_index} 条任务失败: {str(exc)[:180]}")
+                    moved_path = None
+                    try:
+                        moved_path = committer.handle_failed(src_video, move_to_failed_dir=move_failed)
+                    except Exception:
+                        pass
+                    move_tip = f"（已移入 制作失败/{moved_path.name}）" if moved_path else "（原视频和同名封面保持原位不动）"
+                    with item_lock:
+                        folder_failed += 1
+                        item_reports.append({
+                            "source": src_video.name,
+                            "status": "failed",
+                            "target": str(moved_path) if moved_path else "",
+                            "reason": str(exc)[:180],
+                        })
+                    self.log(f"❌ 失败 {src_video.name}: {str(exc)[:140]} {move_tip}")
                     traceback.print_exc()
-                    return None
-                finally:
-                    shutil.rmtree(job_tmp, ignore_errors=True)
+            finally:
+                shutil.rmtree(job_tmp, ignore_errors=True)
 
-            workers = max(1, min(4, int(cfg.get("max_workers", 2))))
-            ordered_records: List[Dict[str, Any]] = []
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = {pool.submit(process_one_unit, idx + 1, u): idx + 1 for idx, u in enumerate(units)}
-                for fut in as_completed(futures):
-                    res_item = fut.result()
-                    if res_item:
-                        ordered_records.append(res_item)
+        workers = max(1, min(12, int(cfg.get("max_workers", 2))))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(process_unit, idx + 1, u) for idx, u in enumerate(units)]
+            for fut in as_completed(futures):
+                try:
+                    fut.result()
+                except Exception:
+                    pass
 
-            ordered_records.sort(key=lambda x: x["index"])
-            if ordered_records:
-                self._write_manifests(batch_out_dir, ordered_records, bool(cfg.get("export_excel_manifest", True)))
-                self.log(f"📄 已生成快手一键发布匹配清单: {batch_out_dir / 'publish_manifest.csv'}")
+        ordered_records.sort(key=lambda x: x["index"])
+        if ordered_records and cfg.get("export_excel_manifest", False):
+            manifest_dir = committer.primary_output_dir if create_succ else (work_folder / WORK_META_DIR)
+            manifest_dir.mkdir(parents=True, exist_ok=True)
+            self._write_manifests(manifest_dir, ordered_records)
+            self.log(f"📄 已导出发布清单: {manifest_dir / 'publish_manifest.xlsx'}")
 
-            self.log(
-                f"🎉 批量任务全部结束！成功 {self.completed_tasks} 条，失败 {self.failed_tasks} 条。成片目录: {batch_out_dir}"
-            )
+        self.log(
+            f"🎉 本文件夹结束 [{work_folder.name}]：成功 {folder_done} · 失败 {folder_failed} · 停止 {folder_stopped} / 共 {len(units)}"
+        )
 
-            # Seamless chaining: if auto-publish to Kuaishou is enabled, hand finished records directly to ks_publisher!
-            if ordered_records and cfg.get("auto_publish_after_remix", False) and not self.stop_requested:
-                from .ks_publisher import ks_publisher
-                self.log("🚀 已开启【制作完自动发布快手】，正在自动唤起快手上传挂车队列...")
-                ks_publisher.start_publish_batch(records=ordered_records, account_name=cfg.get("ks_default_account"))
-        finally:
-            with self._lock:
-                self.running = False
-                self.finished_at = time.time()
+        if folder_done > 0 and cfg.get("open_after_complete", False) and not self.stop_requested:
+            try:
+                if os.name == "nt":
+                    subprocess.Popen(["explorer.exe", str(committer.primary_output_dir)])
+            except Exception:
+                pass
 
-    def _write_manifests(self, batch_dir: Path, records: List[Dict[str, Any]], write_xlsx: bool) -> None:
-        headers = ["序号", "商品标识", "模式", "视频文件名", "视频完整路径", "快手标题", "话题标签", "完整发布标题(含话题)", "时长(秒)", "口播文案"]
-        csv_path = batch_dir / "publish_manifest.csv"
+        return {
+            "folder": str(work_folder),
+            "mode_label": mode_lbl,
+            "elapsed_sec": round(time.time() - folder_t0, 1),
+            "total": len(units),
+            "completed": folder_done,
+            "failed": folder_failed,
+            "stopped": folder_stopped,
+            "output_dir": str(committer.primary_output_dir),
+            "items": item_reports,
+        }, ordered_records
+
+    def _write_manifests(self, target_dir: Path, records: List[Dict[str, Any]]) -> None:
+        headers = ["序号", "原文件名", "商品标识", "模式", "新视频文件名", "视频完整路径", "快手标题", "话题标签", "完整发布标题", "时长(秒)", "口播文案"]
+        csv_path = target_dir / "publish_manifest.csv"
         with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(headers)
             for r in records:
                 writer.writerow([
-                    r["index"], r["product"], r["mode"], r["filename"], r["output_path"],
+                    r["index"], r.get("source_name", ""), r["product"], r["mode"], r["filename"], r["output_path"],
                     r["title"], r["hashtags"], r["full_caption"], r["duration"], r["script"],
                 ])
-
-        if write_xlsx:
-            try:
-                from openpyxl import Workbook
-                wb = Workbook()
-                ws = wb.active
-                ws.title = "快手一键发布清单"
-                ws.append(headers)
-                for r in records:
-                    ws.append([
-                        r["index"], r["product"], r["mode"], r["filename"], r["output_path"],
-                        r["title"], r["hashtags"], r["full_caption"], r["duration"], r["script"],
-                    ])
-                wb.save(str(batch_dir / "publish_manifest.xlsx"))
-            except Exception:
-                pass
+        try:
+            from openpyxl import Workbook
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "快手抖音发布清单"
+            ws.append(headers)
+            for r in records:
+                ws.append([
+                    r["index"], r.get("source_name", ""), r["product"], r["mode"], r["filename"], r["output_path"],
+                    r["title"], r["hashtags"], r["full_caption"], r["duration"], r["script"],
+                ])
+            wb.save(str(target_dir / "publish_manifest.xlsx"))
+        except Exception:
+            pass
 
 
 job_manager = BatchJobManager()

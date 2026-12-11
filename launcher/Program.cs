@@ -185,12 +185,12 @@ namespace KsVideoFactoryLauncher
             catch { }
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("🎬 打开软件主界面", null, (s, e) => OpenDesktopWindow());
-            menu.Items.Add("📂 打开成品视频输出目录", null, (s, e) =>
+            menu.Items.Add("🎬 打开带货 AI 工作台界面", null, (s, e) => OpenDesktopWindow());
+            menu.Items.Add("📂 打开默认素材工作文件夹", null, (s, e) =>
             {
-                string outDir = Path.Combine(_baseDir, @"workspace\output");
-                Directory.CreateDirectory(outDir);
-                Process.Start("explorer.exe", "\"" + outDir + "\"");
+                string workDir = Path.Combine(_baseDir, @"workspace\input");
+                Directory.CreateDirectory(workDir);
+                Process.Start("explorer.exe", "\"" + workDir + "\"");
             });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("❌ 退出软件并关闭后台引擎", null, (s, e) => ExitApplication());

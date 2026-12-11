@@ -5,9 +5,9 @@ python -c "
 from PIL import Image, ImageDraw
 img = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
-d.rounded_rectangle([(12, 12), (244, 244)], radius=56, fill=(15, 23, 42, 255), outline=(249, 115, 22, 255), width=12)
-d.rounded_rectangle([(36, 36), (220, 220)], radius=40, fill=(249, 115, 22, 255))
-d.polygon([(98, 76), (98, 180), (182, 128)], fill=(255, 255, 255, 255))
+d.rounded_rectangle([(12, 12), (244, 244)], radius=58, fill=(255, 255, 255, 255), outline=(17, 110, 85, 255), width=12)
+d.rounded_rectangle([(34, 34), (222, 222)], radius=44, fill=(17, 110, 85, 255))
+d.polygon([(98, 76), (98, 180), (184, 128)], fill=(255, 255, 255, 255))
 img.save('launcher/app.ico', format='ICO', sizes=[(256,256), (64,64), (48,48), (32,32), (16,16)])
 print('ICO_GENERATED')
 "

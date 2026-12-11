@@ -14,6 +14,22 @@ from .ffmpeg_utils import extract_audio_wav, extract_keyframes
 _WHISPER_MODEL = None
 _WHISPER_SIZE_LOADED = None
 
+STYLE_PERSONA_MAP = {
+    "seed_grass": "【闺蜜种草安利风】语气像闺蜜淘到便宜实用好货忍不住分享，亲切自然有生活感",
+    "promo_excited": "【高能爆款促销风】开头前2秒直接亮性价比反差亮点，节奏紧凑有感染力，让人想马上入手",
+    "pain_point": "【实在老铁实测风】不整虚的，从日常使用痛点切入，直接展示它到底多实用好使，接地气有信任感",
+    "calm_review": "【质感品质好物风】温和沉稳有质感，细致讲清做工材质与贴心细节，客观不浮夸",
+}
+
+TRACK_HINT_MAP = {
+    "general": "日常百货实用好物，突出一物多用、省心顺手、性价比高",
+    "footwear": "鞋靴/棉拖/穿搭类，突出上脚轻盈舒服、软乎回弹、百搭耐穿（注意画面底部商品完整性）",
+    "beauty": "美妆个护类，突出温和肤感、颜值质感、日常打理方便（避免医疗功效词）",
+    "digital": "数码小家电/桌面配件，突出功能设计巧思、稳固耐用、提升桌面幸福感",
+    "kitchen": "厨房居家美食工具，突出顺手省力、干净好收纳、居家刚需",
+    "clothing": "服装穿搭服饰，突出版型显瘦百搭、面料舒服亲肤、日常好搭",
+}
+
 KUAISHOU_PERSONA_HOOKS = [
     "【省钱平替反问风】开头用性价比反差提问留人，语气像闺蜜淘到便宜好货忍不住分享",
     "【实在老铁实测风】不整虚的，直接上来展示它到底多实用、解决啥痛点，接地气有信任感",
@@ -231,7 +247,13 @@ def generate_kuaishou_copy(
     up to 45s detailed review videos (8~10 lines), powered by Alibaba Qwen or DeepSeek.
     """
     r = rng or random.Random()
-    persona = KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
+    style_key = str(cfg.get("copy_style") or "").strip()
+    if style_key in STYLE_PERSONA_MAP:
+        persona = STYLE_PERSONA_MAP[style_key]
+    else:
+        persona = KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
+    track_key = str(cfg.get("ecommerce_track") or "general").strip()
+    track_hint = TRACK_HINT_MAP.get(track_key, TRACK_HINT_MAP["general"])
 
     # Support 7s~42s adaptive duration (e.g. 10s source video -> ~9s punchy 3-line script!)
     target_clamped = max(6.8, min(42.0, target_sec))
@@ -273,6 +295,7 @@ def generate_kuaishou_copy(
         )
         user_prompt = (
             f"【风格角度】：{persona}\n"
+            f"【类目赛道侧重】：{track_hint}\n"
             f"【商品名称与原标题提示】：{product_meta.get('raw_hint') or product_meta.get('product_name')}\n"
             f"【AI视觉看片提取的真实卖点】：{visual_summary or '实物细节展示'}\n"
             f"【原音频参考(严禁照抄原句)】：{orig_transcript or '请依据画面卖点与商品提示创作'}\n"

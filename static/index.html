@@ -3,918 +3,1659 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>抖音快手 AI 带货视频全自动工厂</title>
+<title>带货发财树 AI 2.0V · 抖音快手带货视频工作台</title>
 <style>
   :root {
-    --bg: #0b1120;
-    --panel: #172033;
-    --panel2: #1f2b44;
-    --border: #2e3d59;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --accent: #f97316;
-    --accent-hover: #ea580c;
-    --green: #22c55e;
-    --danger: #ef4444;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #e3e8ef;
+    --border-strong: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+    --emerald: #116e55;
+    --emerald-hover: #0d5945;
+    --emerald-mid: #10b981;
+    --emerald-soft: #e3f5ef;
+    --emerald-soft-hover: #d0eee4;
+    --emerald-text: #0f6850;
+    --info-bg: #eef2f6;
+    --danger: #dc2626;
+    --danger-soft: #fee2e2;
   }
   * { box-sizing: border-box; }
-  body {
+  html, body {
     margin: 0;
-    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    padding: 0;
+    height: 100%;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
     background: var(--bg);
     color: var(--text);
-    line-height: 1.5;
+    font-size: 13.5px;
+    overflow: hidden;
     user-select: none;
   }
-  input, textarea, .log-box { user-select: text; }
-  header {
-    background: linear-gradient(90deg, #172033 0%, #0b1120 100%);
+  input, textarea, .selectable { user-select: text; }
+
+  /* Layout Shell */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* 1. Top Title Header */
+  .top-header {
+    background: var(--card);
     border-bottom: 1px solid var(--border);
-    padding: 13px 24px;
+    padding: 8px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
+    flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; }
-  .badge {
-    font-size: 12px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: rgba(34,197,94,0.14);
-    color: #4ade80;
-    border: 1px solid rgba(34,197,94,0.35);
-    font-weight: 600;
-  }
-  .tabs {
-    max-width: 1420px;
-    margin: 14px auto 0;
-    padding: 0 22px;
+  .brand-box { display: flex; align-items: center; gap: 11px; }
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: conic-gradient(from 140deg, #10b981, #fbbf24, #f97316, #ec4899, #6366f1, #10b981);
     display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 17px;
+    box-shadow: 0 2px 6px rgba(16,185,129,0.25);
+  }
+  .brand-title { font-size: 17px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .version-tag { font-size: 12px; color: var(--muted); margin-right: 6px; }
+
+  /* 2. Global Single-Folder & Queue Action Bar (发财树 Top Bar) */
+  .folder-bar-wrap {
+    padding: 10px 16px 0;
+    flex-shrink: 0;
+  }
+  .folder-bar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  }
+  .fb-row1 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .fb-path-input {
+    flex: 1;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #f9fbfd;
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .fb-path-input:focus { border-color: var(--emerald); background: #fff; }
+  .fb-path-input:disabled { background: #eef2f6; color: #64748b; }
+
+  .fb-row2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
   }
-  .tab-btn {
-    padding: 10px 20px;
-    border-radius: 10px;
-    background: var(--panel);
+  .fb-controls-left, .fb-controls-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .inline-label { font-size: 12.5px; color: #475569; }
+  .hint-muted { font-size: 12px; color: #94a3b8; }
+
+  /* Buttons & Inputs */
+  select, input[type="text"], input[type="password"], input[type="number"], textarea {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: #f9fbfd;
     border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 700;
+    border-radius: 8px;
+    padding: 6px 10px;
+    outline: none;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--emerald); background: #fff; }
+  .compact-select { height: 32px; padding: 0 26px 0 10px; }
+  .compact-num { width: 62px; height: 32px; text-align: center; }
+
+  .btn {
+    height: 33px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all 0.14s ease;
   }
-  .tab-btn.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
+  .btn:hover:not(:disabled) { background: #eef2f6; border-color: var(--border-strong); }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .btn-soft {
+    background: var(--emerald-soft);
+    color: var(--emerald-text);
+    border-color: #c6e9dc;
   }
-  .container {
-    max-width: 1420px;
-    margin: 0 auto;
-    padding: 16px 22px 42px;
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 18px;
+  .btn-soft:hover:not(:disabled) { background: var(--emerald-soft-hover); border-color: #a7decb; }
+  .btn-primary {
+    background: var(--emerald);
+    color: #ffffff;
+    border-color: var(--emerald);
+    padding: 0 20px;
   }
-  @media (max-width: 1050px) { .container { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--panel);
+  .btn-primary:hover:not(:disabled) { background: var(--emerald-hover); border-color: var(--emerald-hover); }
+  .btn-danger-soft {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: #fecaca;
+  }
+
+  /* Emerald Pill Switch */
+  .sw-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .sw-label input { display: none; }
+  .sw-track {
+    width: 36px;
+    height: 20px;
+    background: #cbd5e1;
+    border-radius: 999px;
+    position: relative;
+    transition: background 0.18s;
+    flex-shrink: 0;
+  }
+  .sw-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    transition: transform 0.18s;
+  }
+  .sw-label input:checked + .sw-track { background: var(--emerald); }
+  .sw-label input:checked + .sw-track::after { transform: translateX(16px); }
+  .sw-label input:disabled + .sw-track { opacity: 0.5; cursor: not-allowed; }
+
+  /* 3. Workspace Split Body */
+  .workspace-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    padding: 12px 16px 10px;
+    gap: 16px;
+  }
+
+  /* Left Navigation Sidebar */
+  .sidebar {
+    width: 196px;
+    background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 16px 18px;
-    margin-bottom: 16px;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex-shrink: 0;
   }
-  .card h2 {
-    margin: 0 0 12px;
-    font-size: 15.5px;
+  .nav-group-title {
+    font-size: 11.5px;
+    color: #94a3b8;
+    padding: 2px 10px 8px;
+    font-weight: 600;
+  }
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: #334155;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-bottom: 3px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 9px;
+    transition: background 0.12s;
   }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 11px; }
-  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 11px; }
-  .field { margin-bottom: 11px; }
-  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-  input[type="text"], input[type="password"], input[type="number"], select, textarea {
-    width: 100%;
-    padding: 8.5px 11px;
-    border-radius: 8px;
+  .nav-item:hover { background: #f1f5f9; }
+  .nav-item.active {
+    background: var(--emerald-soft);
+    color: var(--emerald-text);
+    font-weight: 700;
+  }
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding: 12px 8px 2px;
+  }
+  .queue-stat-label { font-size: 12px; color: var(--muted); }
+  .queue-stat-num {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--emerald);
+    line-height: 1.25;
+    margin: 2px 0 8px;
+  }
+  .queue-stat-num span { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .ver-foot { margin-top: 10px; font-size: 11.5px; color: #94a3b8; line-height: 1.5; }
+  .ver-foot b { color: var(--emerald); font-size: 12.5px; }
+
+  /* Main Stage */
+  .main-stage {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .page-header { margin-bottom: 12px; }
+  .page-header h2 { margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; }
+  .page-header p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) { .cards-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
     border: 1px solid var(--border);
-    background: #0b1120;
-    color: var(--text);
-    font-size: 13.5px;
-    font-family: inherit;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
   }
-  textarea { resize: vertical; min-height: 150px; }
-  input[type="range"] { width: 100%; accent-color: var(--accent); }
-  .input-group { display: flex; gap: 8px; }
-  .input-group input, .input-group select { flex: 1; }
-  button {
-    cursor: pointer;
-    border-radius: 8px;
-    padding: 8.5px 14px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #fff;
-    background: var(--panel2);
-    border: 1px solid var(--border);
-    transition: all 0.15s;
-    white-space: nowrap;
+  .card h3 {
+    margin: 0 0 12px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
-  button:hover { background: #2c3c5e; }
-  .btn-primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    font-size: 15.5px;
-    padding: 12px 22px;
-    width: 100%;
-  }
-  .btn-primary:hover { background: var(--accent-hover); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-green { background: #16a34a; border-color: #16a34a; }
-  .btn-green:hover { background: #15803d; }
-  .btn-danger { background: var(--danger); border-color: var(--danger); }
-  .btn-preset { font-size: 12px; padding: 5px 11px; }
-  .btn-preset.active { background: var(--accent); border-color: var(--accent); }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .scan-banner {
-    background: rgba(56,189,248,0.1);
-    border: 1px solid rgba(56,189,248,0.3);
-    color: #7dd3fc;
-    padding: 9px 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    margin-top: 8px;
-  }
-  .progress-wrap {
-    background: #0b1120;
-    border-radius: 999px;
-    height: 16px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    margin: 10px 0 7px;
-  }
-  .progress-bar {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #f97316, #22c55e);
-    transition: width 0.3s;
-  }
-  .log-box {
-    background: #070b14;
-    border: 1px solid var(--border);
+
+  .notice-gray {
+    background: #f1f5f9;
+    color: #475569;
     border-radius: 8px;
     padding: 10px 12px;
-    height: 235px;
-    overflow-y: auto;
-    font-family: Consolas, monospace;
     font-size: 12.5px;
-    color: #cbd5e1;
+    line-height: 1.65;
+    margin-bottom: 10px;
+  }
+  .notice-emerald {
+    background: #e9f7f2;
+    color: #0f6850;
+    border: 1px solid #ccebe0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+
+  .switch-stack { display: flex; flex-direction: column; gap: 12px; }
+  .track-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    margin-top: 12px;
+  }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+  .field input[type="text"], .field input[type="password"], .field input[type="number"], .field select, .field textarea {
+    width: 100%;
+  }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .log-panel {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    border-radius: 8px;
+    padding: 10px 12px;
+    height: 280px;
+    overflow-y: auto;
     white-space: pre-wrap;
   }
-  .video-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 11px;
-    max-height: 520px;
-    overflow-y: auto;
+
+  /* 4. Bottom Status & Progress Footer */
+  .status-footer {
+    height: 36px;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
   }
-  .v-item {
-    background: #0b1120;
+  .prog-track {
+    flex: 1;
+    max-width: 560px;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--emerald);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--card);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 760px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+  }
+  .modal-card.wide { max-width: 960px; }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-head h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .modal-foot {
+    padding: 11px 18px;
+    border-top: 1px solid var(--border);
+    background: #f8fafc;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Queue & Report Tables */
+  .clean-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .clean-table th, .clean-table td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .clean-table th { background: #f8fafc; color: #475569; font-weight: 600; }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .pill-ok { background: #dcfce7; color: #166534; }
+  .pill-err { background: #fee2e2; color: #991b1b; }
+  .pill-stop { background: #f1f5f9; color: #475569; }
+
+  .preview-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 16px;
+    min-height: 440px;
+  }
+  .preview-list {
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 8px;
-    font-size: 12px;
+    overflow-y: auto;
+    max-height: 460px;
   }
-  .v-item video {
-    width: 100%;
-    aspect-ratio: 9 / 16;
-    background: #000;
+  .preview-item {
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .preview-item:hover { background: #f8fafc; }
+  .preview-item.active { background: var(--emerald-soft); color: var(--emerald-text); font-weight: 600; }
+  .preview-player-box {
+    background: #0f172a;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .preview-player-box video {
+    max-height: 390px;
+    max-width: 100%;
     border-radius: 6px;
-    display: block;
-    margin-bottom: 5px;
   }
-  .v-title { font-weight: 600; color: #f8fafc; word-break: break-all; margin-bottom: 2px; }
-  .v-meta { color: var(--muted); font-size: 11px; }
-  .chk-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 9px 0; font-size: 12.8px; }
-  .chk-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; margin: 0; }
-  .tab-pane { display: none; }
-  .tab-pane.active { display: block; }
 </style>
 </head>
 <body>
+<div class="app-shell">
 
-<header>
-  <div class="brand">
-    <span style="font-size:26px;">🎬</span>
-    <div>
-      <h1>抖音快手 AI 带货视频全自动工厂 (桌面版)</h1>
-      <div style="font-size:12px;color:var(--muted);">链接自动下载 / 热目录监听 ➔ 阿里千问视觉看片 + 3.0默认网红女声 ➔ 快手多号扫码自动上传挂小黄车</div>
+  <!-- 1. Top Header Bar -->
+  <header class="top-header">
+    <div class="brand-box">
+      <div class="brand-logo">AI</div>
+      <div>
+        <div class="brand-title">带货发财树 AI</div>
+        <div class="brand-sub">抖音快手电商短视频工作台</div>
+      </div>
     </div>
-  </div>
-  <div style="display:flex;gap:10px;align-items:center;">
-    <span id="gpuBadge" class="badge">正在检测硬件加速...</span>
-  </div>
-</header>
+    <div class="header-right">
+      <span class="version-tag" id="topEngineBadge">2.0V · 无锁版 · 阿里千问3.8 + 3.0网红女声</span>
+      <button class="btn" onclick="openReportModal()">完成报告</button>
+      <button class="btn" onclick="openModal('logModal')">查看日志</button>
+      <button class="btn" onclick="openModal('settingsModal')">软件设置</button>
+    </div>
+  </header>
 
-<div class="tabs">
-  <button class="tab-btn active" id="tabBtn1" onclick="switchTab(1)">🎬 ① AI 批量视频重制主控台</button>
-  <button class="tab-btn" id="tabBtn2" onclick="switchTab(2)">📥 ② 贴链接下载 & 下载器热联动</button>
-  <button class="tab-btn" id="tabBtn3" onclick="switchTab(3)">🚀 ③ 快手扫码登录 & 自动上传挂车发布</button>
-</div>
-
-<div class="container">
-  <!-- Left Column: Tabbed Controls -->
-  <div>
-    <!-- TAB 1: AI Remix Studio -->
-    <div class="tab-pane active" id="tabPane1">
-      <div class="card">
-        <h2><span>素材目录与裂变模式（支持 1000+ 条队列）</span></h2>
-        <div class="field">
-          <label>输入原视频文件夹（可放1000个单品视频，也可按商品建子文件夹放几十条同款视频）</label>
-          <div class="input-group">
-            <input type="text" id="input_dir" />
-            <button onclick="pickFolder('input_dir')">📁 选择目录</button>
-            <button onclick="openExplorer('input_dir')">打开</button>
-          </div>
-        </div>
-        <div class="field">
-          <label>导出成品文件夹（自动输出 MP4 + 同名TXT + Excel清单）</label>
-          <div class="input-group">
-            <input type="text" id="output_dir" />
-            <button onclick="pickFolder('output_dir')">📁 选择目录</button>
-            <button onclick="openExplorer('output_dir')">打开</button>
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>批量组合模式（两种模式全兼容）</label>
-            <select id="batch_mode" onchange="scanTasks()">
-              <option value="auto">智能自动识别（单文件一拖N，子文件夹同品跨片混剪）</option>
-              <option value="single_fission">模式A：单视频一拖N裂变（1000个不同商品各自切分镜重排）</option>
-              <option value="multi_pool">模式B：同商品多视频跨片混剪（跨不同博主视频抽镜头）</option>
-            </select>
-          </div>
-          <div>
-            <label>每个商品 / 每条视频裂变生成条数</label>
-            <input type="number" id="variants_per_item" min="1" max="500" value="1" onchange="scanTasks()" />
-          </div>
-        </div>
-        <div class="chk-row">
-          <label style="color:#38bdf8;font-weight:700;">
-            <input type="checkbox" id="watch_folder_enabled" onchange="saveAllConfig()" />
-            🔄 开启【热目录全自动监听】（外部下载软件一旦往输入目录落盘新视频，自动开始 AI 制作！）
-          </label>
-          <label style="color:#4ade80;font-weight:700;">
-            <input type="checkbox" id="auto_publish_after_remix" onchange="saveAllConfig()" />
-            🚀 AI 制作完成后【自动接力上传发布到快手】
-          </label>
-        </div>
-        <div id="scanBanner" class="scan-banner">正在扫描输入目录...</div>
+  <!-- 2. Global Persistent Single-Folder & Queue Control Bar -->
+  <div class="folder-bar-wrap">
+    <div class="folder-bar">
+      <div class="fb-row1">
+        <input type="text" id="work_folder" class="fb-path-input" placeholder="请选择或粘贴要处理的视频工作文件夹路径（支持任意盘符，如 D:\带货素材）" onchange="onFolderInputChanged()" />
+        <label class="sw-label" title="开启后同时扫描工作文件夹及下一层子文件夹（只往下一层，自动跳过制作成功/制作失败）">
+          <input type="checkbox" id="include_subfolders" checked onchange="saveAndScan()" />
+          <span class="sw-track"></span>
+          <span>包含子文件夹（一层）</span>
+        </label>
+        <label class="sw-label" title="关闭=成功后直接覆盖原视频并同步改同名封面；开启=输出到「制作成功」子文件夹，原文件不动">
+          <input type="checkbox" id="create_success_folder" onchange="saveQuickPrefs()" />
+          <span class="sw-track"></span>
+          <span>新建制作成功文件夹</span>
+        </label>
+        <button class="btn" id="browseFolderBtn" onclick="pickWorkFolder()">浏览</button>
       </div>
 
-      <div class="card">
-        <h2>
-          <span>AI 大模型与网红语音配置（已锁定确认好的阿里 3.0 网红女声）</span>
-          <button onclick="testKeys()" id="btnTestKeys">🔌 测试 API 连通性</button>
-        </h2>
-        <div class="row">
-          <div>
-            <label>阿里通义千问 API Key（自动兼容 sk-sp 套餐 / sk-ws 按量 / 百炼 Key）</label>
-            <input type="password" id="dashscope_api_key" placeholder="sk-sp-... 或 sk-..." />
-          </div>
-          <div>
-            <label>DeepSeek API Key（选填，留空即全套用阿里）</label>
-            <input type="password" id="deepseek_api_key" placeholder="留空即全套使用阿里千问" />
-          </div>
-        </div>
-        <div id="keyTestResult" class="hint" style="color:#4ade80;margin-bottom:8px;"></div>
+      <div class="fb-row2">
+        <div class="fb-controls-left">
+          <span class="inline-label">带货风格</span>
+          <select id="copy_style" class="compact-select" onchange="saveQuickPrefs()">
+            <option value="seed_grass">种草安利风</option>
+            <option value="promo_excited">高能促销风</option>
+            <option value="pain_point">痛点实测风</option>
+            <option value="calm_review">品质好物风</option>
+          </select>
 
-        <div class="row-3">
-          <div>
-            <label>文案改写与视觉大模型</label>
-            <select id="llm_provider">
-              <option value="qwen">阿里通义千问 Qwen3.8（套餐0额外扣费）</option>
-              <option value="deepseek">DeepSeek-V3</option>
-              <option value="offline">离线免Key测试模板</option>
-            </select>
-          </div>
-          <div>
-            <label>AI 种草配音引擎</label>
-            <select id="tts_provider" onchange="toggleTtsBoxes()">
-              <option value="qwen3_tts">✨ 阿里 3.0 旗舰真人网红女声（默认锁定）</option>
-              <option value="clone_cosy2">🧬 1:1 克隆原视频/样本库网红原声</option>
-              <option value="doubao">🔥 抖音豆包大模型（爽快思思/灿灿）</option>
-              <option value="cosyvoice">🎙️ 阿里百炼按量 CosyVoice v2</option>
-              <option value="edge">⚡ 免费基础连读配音</option>
-            </select>
-          </div>
-          <div>
-            <label>真人感语速微调</label>
-            <select id="tts_rate">
-              <option value="+0%">原速自然聊天</option>
-              <option value="+8%" selected>+8% 轻快日常（默认）</option>
-              <option value="+13%">+13% 短视频快节奏种草</option>
-              <option value="+18%">+18% 极速干脆带货</option>
-            </select>
-          </div>
-        </div>
+          <span class="inline-label" style="margin-left:6px;">制作数量</span>
+          <input type="number" id="process_qty" class="compact-num" min="0" max="99999" value="0" onchange="saveAndScan()" />
+          <span class="hint-muted">0 = 全部</span>
 
-        <div id="boxQwen3" class="field">
-          <label>默认网红说话人设（已锁定你确认好的【抖音兴奋种草女网红】）</label>
-          <select id="qwen3_persona">
-            <option value="girl_excited" selected>💖 抖音兴奋种草女网红（默认锁定 · 闺蜜安利呼吸感）</option>
-            <option value="auto_match">🎲 自动轮换 4 种女网红语气</option>
-            <option value="crisp_tech">⚡ 爽快利落测评女博主（类爽快思思）</option>
-            <option value="dongbei_sister">🔥 北方热情实在老铁女声</option>
-            <option value="cozy_vlog">🌸 温柔松弛卧室开箱女博主</option>
-            <option value="sunny_guy">☀️ 阳光实在测评男博主</option>
+          <span class="inline-label" style="margin-left:6px;">并行</span>
+          <select id="max_workers" class="compact-select" onchange="saveQuickPrefs()">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+            <option value="12">12</option>
           </select>
         </div>
 
-        <div id="boxClone" style="display:none;margin-bottom:10px;">
-          <div class="row">
-            <div>
-              <label>1:1 声音克隆来源</label>
-              <select id="clone_source">
-                <option value="voice_bank">交叉克隆【网红声音样本库】真声</option>
-                <option value="current_video">直接 1:1 克隆当前原视频博主真声</option>
-              </select>
+        <div class="fb-controls-right">
+          <button class="btn btn-soft" onclick="addQueueFolderSmart()" title="若剪贴板已复制文件夹路径将自动识别加入排队，否则弹出文件夹选择框">+ 排队文件夹</button>
+          <button class="btn" id="queueCountBtn" onclick="openQueueModal()">排队 0</button>
+          <button class="btn" onclick="openCurrentWorkFolder()">打开文件夹</button>
+          <button class="btn btn-soft" onclick="openPreviewModal()">预览效果</button>
+          <button class="btn btn-primary" id="startBtn" onclick="startBatch()">开始处理</button>
+          <button class="btn" id="stopBtn" onclick="stopBatch()" disabled>停止</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Split Body: Left Sidebar + Main Content -->
+  <div class="workspace-body">
+    <aside class="sidebar">
+      <div>
+        <div class="nav-group-title">制作设置</div>
+        <button class="nav-item active" id="nav-output" onclick="switchPage('output')">输出与模式</button>
+        <button class="nav-item" id="nav-voice" onclick="switchPage('voice')">配音与字幕</button>
+        <button class="nav-item" id="nav-visual" onclick="switchPage('visual')">画面与消重</button>
+        <button class="nav-item" id="nav-download" onclick="switchPage('download')">无水印采集</button>
+        <button class="nav-item" id="nav-publish" onclick="switchPage('publish')">快手自动发布</button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="queue-stat-label">当前队列</div>
+        <div class="queue-stat-num"><strong id="sidebarVideoCount">0</strong><span>个视频</span></div>
+        <select id="quick_qwen_model" style="width:100%; margin-bottom:4px;" onchange="onQuickModelSwitch()">
+          <option value="qwen3.8-flash">3.8 Flash (快)</option>
+          <option value="qwen3.7-plus">3.7 Plus (精)</option>
+        </select>
+        <div style="font-size:11px; color:#94a3b8;">千问视觉模型（可切换）</div>
+        <div class="ver-foot">
+          <b>版本 2.0V</b><br />
+          <span id="gpuCapLabel">正在检测显卡加速...</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <!-- PAGE 1: 输出与模式 (Default active, matching 发财树 AI 4.6V) -->
+      <section id="page-output">
+        <div class="page-header">
+          <h2>输出与模式</h2>
+          <p>确认单文件夹输出覆盖规则、带货类目赛道与批量模式</p>
+        </div>
+        <div class="cards-grid">
+          <div class="card">
+            <h3>输出设置</h3>
+            <div class="notice-gray">
+              并行数在顶部调整。<br />
+              较高并行数会增加电脑与显卡负载（推荐 2～6 并行）。
             </div>
-            <div>
-              <label>硅基流动 API Key（CosyVoice2 零样本克隆）</label>
-              <div class="input-group">
-                <input type="password" id="siliconflow_api_key" placeholder="sk-..." />
-                <button onclick="openSpecialDir('voices')">📂 音色库</button>
+            <div class="notice-emerald">
+              默认：成功后覆盖原文件并同步改同名封面（不留备份，不能回退）。<br />
+              开启新建文件夹：输出到「制作成功」，原文件与原封面不动。<br />
+              失败 / 停止：原视频和同名封面均保持原位不动（也可下方开启移入制作失败）。
+            </div>
+            <div class="switch-stack">
+              <label class="sw-label">
+                <input type="checkbox" id="open_after_complete" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>📂 完成后自动打开输出文件夹</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="move_failed_to_subfolder" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>📁 失败视频连同同名封面移入「制作失败」文件夹</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="keep_product_id_prefix" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🏷️ 原文件名带数字商品ID前缀时自动保留（方便自动挂车）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="export_sidecar_txt" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>📝 额外生成同名 TXT 标题话题文案文件</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="export_excel_manifest" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>📊 额外生成 Excel 一键发布匹配表</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="auto_publish_after_remix" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🚀 全部制作完成后自动接力上传发布到快手</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>模式与带货赛道设置</h3>
+            <div class="switch-stack" style="padding-bottom:12px; border-bottom:1px solid var(--border);">
+              <label class="sw-label">
+                <input type="checkbox" id="rename_only_mode" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span><b>仅重命名模式（保留原声原画，千问看画面起爆款标题+改同名封面）</b></span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="multi_pool_toggle" onchange="onMultiPoolToggle()" />
+                <span class="sw-track"></span>
+                <span>同款多视频跨片混剪模式（子文件夹多条素材打散互拼，自动输出到制作成功）</span>
+              </label>
+            </div>
+
+            <div style="margin-top:12px; font-size:12.5px; color:var(--muted); font-weight:600;">
+              带货类目赛道（自动匹配口播卖点侧重与底部防切保护）：
+            </div>
+            <div class="track-grid">
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="general" checked onchange="selectTrack('general')" />
+                <span class="sw-track"></span>
+                <span>📦 通用百货好物赛道</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="footwear" onchange="selectTrack('footwear')" />
+                <span class="sw-track"></span>
+                <span>👟 鞋靴棉拖赛道（底部护品防切）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="digital" onchange="selectTrack('digital')" />
+                <span class="sw-track"></span>
+                <span>🔌 数码小家电桌面配件</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="kitchen" onchange="selectTrack('kitchen')" />
+                <span class="sw-track"></span>
+                <span>🍳 厨房居家美食好物</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="beauty" onchange="selectTrack('beauty')" />
+                <span class="sw-track"></span>
+                <span>💄 美妆个护赛道（规避违禁词）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" class="track-chk" data-track="clothing" onchange="selectTrack('clothing')" />
+                <span class="sw-track"></span>
+                <span>👗 服装穿搭服饰赛道</span>
+              </label>
+            </div>
+
+            <div class="row-2" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
+              <div class="field" style="margin:0;">
+                <label>目标平台参数预设</label>
+                <select id="platform_preset" onchange="saveQuickPrefs()">
+                  <option value="kuaishou">快手带货优选（防查重高宽容度）</option>
+                  <option value="douyin">抖音带货严选（帧率微抖动加强消重）</option>
+                </select>
+              </div>
+              <div class="field" style="margin:0;">
+                <label>跨片混剪时每组生成条数</label>
+                <input type="number" id="variants_per_item" min="1" max="50" value="1" onchange="saveAndScan()" />
               </div>
             </div>
           </div>
         </div>
+      </section>
 
-        <div id="boxEdge" class="field" style="display:none;">
-          <label>免费音色</label>
-          <select id="edge_voice">
-            <option value="zh-CN-XiaoyiNeural">晓伊（活泼女声）</option>
-            <option value="zh-CN-liaoning-XiaobeiNeural">晓北（东北老铁女声）</option>
-            <option value="zh-CN-XiaoxiaoNeural">晓晓（温柔女声）</option>
-          </select>
+      <!-- PAGE 2: 配音与字幕 -->
+      <section id="page-voice" style="display:none;">
+        <div class="page-header">
+          <h2>配音与字幕</h2>
+          <p>默认已锁定您确认通过的阿里千问 3.0 旗舰网红女声（套餐内零额外费用），配单行防重叠动态字幕</p>
         </div>
-
-        <div id="boxCosy" class="row" style="display:none;">
-          <div>
-            <label>百炼 CosyVoice v2 音色</label>
-            <select id="cosyvoice_voice">
-              <option value="longanhuan">龙安欢（欢脱元气种草女声）</option>
-              <option value="longyingxiao">龙应笑（清甜带货女声）</option>
-              <option value="longxiaochun">龙小春（温柔女声）</option>
-            </select>
-          </div>
-          <div>
-            <label>百炼按量 Key</label>
-            <input type="password" id="bailian_tts_api_key" placeholder="sk-..." />
-          </div>
-        </div>
-
-        <div id="boxDoubao" style="display:none;margin-bottom:10px;">
-          <div class="row-3">
-            <div>
-              <label>豆包热门音色</label>
-              <select id="doubao_voice">
-                <option value="zh_female_shuangkuaisisi_emo_v2_mars_bigtts">爽快思思·多情感</option>
-                <option value="zh_female_cancan_mars_bigtts">灿灿</option>
-                <option value="zh_female_linjianvhai_moon_bigtts">邻家女孩</option>
+        <div class="cards-grid">
+          <div class="card">
+            <h3>AI 网红配音设置</h3>
+            <div class="notice-emerald">
+              当前默认使用 <b>阿里 Qwen-Audio-3.0-TTS-Plus 旗舰高能种草网红女声</b>，整段自然连贯呼吸气口合成，无机器人停顿感，且直接使用您的阿里密钥，0 额外克隆费！
+            </div>
+            <div class="field">
+              <label>配音语音引擎</label>
+              <select id="tts_provider" onchange="saveQuickPrefs()">
+                <option value="qwen3_tts">🌟 阿里千问 3.0 旗舰真人网红大模型语音（默认锁定·0额外费用）</option>
+                <option value="clone_cosy2">🧬 1:1 零样本声音克隆（克隆原视频博主或网红音色库 WAV/MP3）</option>
+                <option value="doubao">🔥 火山引擎豆包大模型语音（爽快思思 / 灿灿）</option>
+                <option value="cosyvoice">🎙️ 阿里百炼 CosyVoice v2 语音</option>
+                <option value="edge">⚡ 微软 Edge-TTS 免费神经网络语音</option>
               </select>
             </div>
-            <div><label>AppID</label><input type="text" id="doubao_appid" /></div>
-            <div><label>Access Token</label><input type="password" id="doubao_access_token" /></div>
+            <div class="row-2">
+              <div class="field">
+                <label>阿里 3.0 网红人设音色</label>
+                <select id="qwen3_persona" onchange="saveQuickPrefs()">
+                  <option value="girl_excited">高能种草女声（默认确认款）</option>
+                  <option value="girl_warm">亲切闺蜜分享女声</option>
+                  <option value="girl_sweet">活力甜美少女音</option>
+                  <option value="boy_steady">沉稳好物测评男声</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>口播语速微调</label>
+                <select id="tts_rate" onchange="saveQuickPrefs()">
+                  <option value="+6%">自然舒缓 (+6%)</option>
+                  <option value="+13%" selected>真人带货黄金语速 (+13%)</option>
+                  <option value="+20%">快节奏高能种草 (+20%)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>1:1 克隆模式音源（仅选克隆引擎时生效）</label>
+                <select id="clone_source" onchange="saveQuickPrefs()">
+                  <option value="voice_bank">使用本地网红音色库样本（放入 voices 目录永久复用）</option>
+                  <option value="current_video">直接提取每条原视频自己的博主声音 1:1 克隆</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>本地网红音色库目录</label>
+                <button class="btn" style="width:100%;" onclick="openSpecialFolder('voices')">📂 打开网红音色库 (workspace/voices)</button>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="chk-row">
-          <label><input type="checkbox" id="enable_qwen_vl" checked /> 千问视觉自动看片提取卖点</label>
-          <label><input type="checkbox" id="enable_smart_layout" checked /> 智能防切底部商品（鞋靴类保留全画幅并局部柔化旧字幕）</label>
-          <label><input type="checkbox" id="enable_local_asr" /> 本地 Whisper 原音听写（可选）</label>
+          <div class="card">
+            <h3>单行不重叠字幕与命名规则</h3>
+            <div class="switch-stack" style="margin-bottom:14px;">
+              <label class="sw-label">
+                <input type="checkbox" id="burn_subtitles" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>烧录单行高清动态带货字幕（RMS 气口精准对齐，彻底杜绝双行黑框重叠）</span>
+              </label>
+            </div>
+            <div class="field">
+              <label>字幕视觉样式预设</label>
+              <select id="subtitle_style" onchange="saveQuickPrefs()">
+                <option value="random_clean">✨ 智能随机清爽高清描边（每条自动换配色防查重）</option>
+                <option value="yellow_pop">🔥 爆款明黄黑描边大字</option>
+                <option value="clean_white">🤍 极简纯白立体深描边</option>
+                <option value="warm_orange">🍊 活力暖橙种草带货字</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>输出视频与封面命名模板</label>
+              <select id="filename_template" onchange="saveQuickPrefs()">
+                <option value="{title}">纯 AI 爆款短标题（例：十几块钱真正一物多用的手机支架.mp4）</option>
+                <option value="{product}_{title}">商品前缀 + AI 标题（例：手机支架_十几块钱真正一物多用.mp4）</option>
+              </select>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2>
-          <span>消重参数 & 导出命名规则</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn-preset active" id="presetKs" onclick="applyPreset('kuaishou')">⚡ 快手极速高产档</button>
-            <button class="btn-preset" id="presetDy" onclick="applyPreset('douyin')">🛡️ 抖音深度去重档</button>
-          </div>
-        </h2>
-        <div class="row-3">
-          <div><label>旋转最小角度 (°)</label><input type="number" id="rotate_min_deg" step="0.1" value="1.4" /></div>
-          <div><label>旋转最大角度 (°) [0黑边]</label><input type="number" id="rotate_max_deg" step="0.1" value="2.3" /></div>
-          <div><label>并发线程数 (RTX 3080推荐2~3)</label><input type="number" id="max_workers" min="1" max="4" value="2" /></div>
+      <!-- PAGE 3: 画面与消重 -->
+      <section id="page-visual" style="display:none;">
+        <div class="page-header">
+          <h2>画面与消重</h2>
+          <p>内接矩形旋转零黑角、千问视觉底部护品去旧字幕、0.15秒切点防闪帧重构</p>
         </div>
-        <div class="row">
-          <div>
-            <label>桌面类视频底部旧字幕裁切：<span id="lblCrop">23%</span></label>
-            <input type="range" id="crop_bottom_pct" min="0.05" max="0.28" step="0.01" value="0.23"
-                   oninput="document.getElementById('lblCrop').innerText=Math.round(this.value*100)+'%'" />
+        <div class="cards-grid">
+          <div class="card">
+            <h3>几何防黑边与智能去旧字幕</h3>
+            <div class="switch-stack" style="margin-bottom:14px;">
+              <label class="sw-label">
+                <input type="checkbox" id="enable_qwen_vl" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>👁️ 开启千问多模态 2×2 拼图极速看片（~1.5秒识别真实卖点与旧字幕高度）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="enable_smart_layout" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🛡️ 智能底部护品防切（识别到鞋子/拖鞋在画面底部时改用局部毛玻璃遮旧字幕）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="enable_bottom_blur_shield" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🌫️ 桌面商品底部 9.5% 柔焦防露字幕护盾</span>
+              </label>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>微旋转最小角度 (°)</label>
+                <input type="number" id="rotate_min_deg" step="0.1" min="0" max="6" value="1.4" onchange="saveQuickPrefs()" />
+              </div>
+              <div class="field">
+                <label>微旋转最大角度 (°)</label>
+                <input type="number" id="rotate_max_deg" step="0.1" min="0" max="6" value="2.3" onchange="saveQuickPrefs()" />
+              </div>
+            </div>
+            <div class="field">
+              <label>桌面商品底部裁切旧字幕比例（默认 0.23 = 裁去底部 23%）</label>
+              <input type="number" id="crop_bottom_pct" step="0.01" min="0.05" max="0.28" value="0.23" onchange="saveQuickPrefs()" />
+            </div>
           </div>
-          <div>
-            <label>色彩色温与噪点指纹扰动：<span id="lblColor">50%</span></label>
-            <input type="range" id="color_jitter_strength" min="0.1" max="1.0" step="0.1" value="0.5"
-                   oninput="document.getElementById('lblColor').innerText=Math.round(this.value*100)+'%'" />
-          </div>
-        </div>
-        <div class="chk-row">
-          <label><input type="checkbox" id="shuffle_scenes" checked /> 零闪帧切分镜并打乱重排</label>
-          <label><input type="checkbox" id="enable_bottom_blur_shield" checked /> 底部边缘景深柔化遮罩</label>
-          <label><input type="checkbox" id="enable_dynamic_zoom" checked /> 稳态构图防跳帧</label>
-          <label><input type="checkbox" id="burn_subtitles" checked /> 压制单行无重叠新字幕</label>
-          <label><input type="checkbox" id="enable_bgm" checked /> 混入低音量BGM洗声纹</label>
-        </div>
-        <div class="row">
-          <div>
-            <label>导出文件名模板（自动对接快手商品ID）</label>
-            <input type="text" id="filename_template" value="{product}_{title}" />
-          </div>
-          <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding-top:14px;">
-            <label style="color:var(--text);margin:0;"><input type="checkbox" id="export_sidecar_txt" checked /> 导出同名 <code>.txt</code> 标题+话题</label>
-            <label style="color:var(--text);margin:0;"><input type="checkbox" id="export_excel_manifest" checked /> 导出 <code>Excel+CSV</code> 挂车发布总表</label>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- TAB 2: Link Downloader & Hot Folder -->
-    <div class="tab-pane" id="tabPane2">
-      <div class="card">
-        <h2><span>🔑 平台无水印采集登录态（支持复用本机已有会话 · 扫码一次永久免密采集）</span></h2>
-        <div class="row-3">
-          <button onclick="openScraperLogin('douyin')" id="btnLoginDy">📱 扫码登录抖音采集 (<span id="stDy">未检测</span>)</button>
-          <button onclick="openScraperLogin('kuaishou')" id="btnLoginKsDl">📱 扫码登录快手采集 (<span id="stKs">未检测</span>)</button>
-          <button onclick="openScraperLogin('xiaohongshu')" id="btnLoginXhs">📱 扫码登录小红书采集 (<span id="stXhs">未检测</span>)</button>
-        </div>
-        <div class="hint">已整合 1080P 原生无水印采集内核：抖音自动选 1080P 最高码率流、快手原生 PageDown 采集、小红书优先提取 <code>originVideoKey</code> 无水印母片与 EF4/EF5 高清流！</div>
-      </div>
-
-      <div class="card">
-        <h2><span>📥 粘贴【单视频分享链接】或【同行达人主页链接】批量 1080P 无水印下载</span></h2>
-        <div class="field">
-          <label>每行 1 条链接（支持抖音/快手/小红书单作品链接，也支持直接贴抖音 <code>/user/...</code> 或快手 <code>/profile/...</code> 达人主页整页扒片！支持前缀 <code>商品ID | 链接</code>）</label>
-          <textarea id="links_textarea" placeholder="示例1（单作品）：https://v.douyin.com/xxxxxx 或 https://v.kuaishou.com/xxxxxx 或 http://xhslink.com/xxxxxx&#10;示例2（带商品号自动挂车）：987654321 | https://v.kuaishou.com/yyyyyy&#10;示例3（同行达人主页批量扒同款素材池）：手机支架 | https://www.douyin.com/user/MS4wLjABAAAA..."></textarea>
-        </div>
-        <div class="row">
-          <div>
-            <label>若粘贴的是达人主页链接，每个主页最多采集前几条视频</label>
-            <input type="number" id="max_profile_videos" min="1" max="200" value="30" />
+          <div class="card">
+            <h3>零闪帧分镜重排与深层指纹消重</h3>
+            <div class="switch-stack" style="margin-bottom:14px;">
+              <label class="sw-label">
+                <input type="checkbox" id="shuffle_scenes" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🎬 智能高光黄金前 3 秒钩子提权 + 分镜顺序重构（含切点前后 0.15s 防闪帧精修）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="allow_horizontal_flip" onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>↔️ 允许随机水平镜像翻转（商品包装上有明显文字时请保持关闭）</span>
+              </label>
+              <label class="sw-label">
+                <input type="checkbox" id="enable_bgm" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>🎵 混入轻柔背景音乐声床 + 彻底剥离原视频 MD5/EXIF 元数据</span>
+              </label>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>色彩色温微偏移强度 (0~1)</label>
+                <input type="number" id="color_jitter_strength" step="0.1" min="0" max="1" value="0.5" onchange="saveQuickPrefs()" />
+              </div>
+              <div class="field">
+                <label>时域微胶片噪点强度 (0~8)</label>
+                <input type="number" id="noise_strength" step="1" min="0" max="8" value="3" onchange="saveQuickPrefs()" />
+              </div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;padding-top:18px;">
-            <label style="color:#4ade80;font-weight:700;margin:0;display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="dl_auto_remix" checked />
-              ⚡ 下载完自动接力 AI 批量重制（并按需自动发快手）
+        </div>
+      </section>
+
+      <!-- PAGE 4: 无水印采集 -->
+      <section id="page-download" style="display:none;">
+        <div class="page-header">
+          <h2>无水印采集</h2>
+          <p>支持抖音、快手、小红书单视频口令与达人主页批量 1080P 无水印下载，直落当前工作文件夹</p>
+        </div>
+        <div class="cards-grid">
+          <div class="card">
+            <h3>批量粘贴视频或达人主页链接</h3>
+            <div class="field">
+              <label>每行一条链接或直接粘贴App分享口令（默认下载到顶部选中的工作文件夹）</label>
+              <textarea id="downloadLinksInput" rows="7" placeholder="示例：&#10;7.46 复制打开抖音，看看【好物分享】https://v.douyin.com/xxxxxx/&#10;https://www.kuaishou.com/short-video/3x8abc...&#10;https://www.xiaohongshu.com/explore/66a..."></textarea>
+            </div>
+            <div class="row-2" style="align-items:center; margin-bottom:12px;">
+              <div class="field" style="margin:0;">
+                <label>达人主页最多采集条数</label>
+                <input type="number" id="maxProfileVideos" min="5" max="200" value="30" />
+              </div>
+              <div style="padding-top:18px;">
+                <label class="sw-label">
+                  <input type="checkbox" id="autoStartAfterDl" checked />
+                  <span class="sw-track"></span>
+                  <span>下载完成后立即自动开始 AI 制作</span>
+                </label>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <button class="btn btn-primary" onclick="startLinkDownload()">⬇️ 开始 1080P 无水印下载</button>
+              <button class="btn" onclick="scraperLogin('douyin')">🔑 抖音扫码续期</button>
+              <button class="btn" onclick="scraperLogin('kuaishou')">🔑 快手扫码续期</button>
+              <button class="btn" onclick="scraperLogin('xiaohongshu')">🔑 小红书扫码续期</button>
+            </div>
+            <label class="sw-label">
+              <input type="checkbox" id="watch_folder_enabled" onchange="saveQuickPrefs()" />
+              <span class="sw-track"></span>
+              <span>🔄 开启外部下载软件【热目录监听】（外部软件一旦往当前工作文件夹落盘新视频，自动触发 AI 制作）</span>
             </label>
           </div>
-        </div>
-        <button class="btn-primary" id="btnDownload" onclick="startDownloadLinks()">📥 开始 1080P 无水印批量下载</button>
-        <div class="hint" style="margin-top:10px;">
-          💡 <strong>与外部软件联动</strong>：若继续同时用 <code>00A下载视频</code> 采集，只需将它的保存路径设为第 ① 页的输入文件夹并勾选 <strong>【开启热目录全自动监听】</strong> 即可无缝接力！
-        </div>
-      </div>
-      <div class="card">
-        <h2><span>下载与监听实时日志</span></h2>
-        <div class="log-box" id="dlLogBox">等待粘贴链接下载或开启热目录监听...</div>
-      </div>
-    </div>
 
-    <!-- TAB 3: Kuaishou Multi-Account Login & Auto Publisher -->
-    <div class="tab-pane" id="tabPane3">
-      <div class="card">
-        <h2>
-          <span>📱 第一步：快手账号扫码登录管理（独立登录态永久保存，支持多账号）</span>
-          <button onclick="openSpecialDir('ks_accounts')" style="font-size:12px;">📂 账号目录</button>
-        </h2>
-        <div class="row">
-          <div>
-            <label>选择已有快手账号</label>
-            <select id="ks_account_select" onchange="document.getElementById('ks_default_account').value=this.value"></select>
-          </div>
-          <div>
-            <label>当前操作 / 新增快手账号备注名</label>
-            <input type="text" id="ks_default_account" value="默认快手号1" placeholder="如：快手母婴1号" />
+          <div class="card">
+            <h3>无水印下载实时日志</h3>
+            <div class="log-panel selectable" id="dlLogBox">等待粘贴下载任务（已自动复用本机三平台高清登录态）...</div>
           </div>
         </div>
-        <button class="btn-green" style="width:100%;padding:11px;font-size:14.5px;" onclick="openKsLogin()">
-          📱 弹出快手创作者后台扫码登录（扫码成功后关闭弹窗即自动保存该号）
-        </button>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2><span>🛒 第二步：自动上传、填标题话题 & 自动匹配小黄车商品发布</span></h2>
-        <div class="row">
-          <div>
-            <label>默认挂载小黄车商品 ID 或商品关键词（留空则自动读取视频文件名前缀ID）</label>
-            <input type="text" id="ks_default_product_kw" placeholder="如：快手选品车里的商品ID 或 手机支架" />
+      <!-- PAGE 5: 快手自动发布 -->
+      <section id="page-publish" style="display:none;">
+        <div class="page-header">
+          <h2>快手自动发布</h2>
+          <p>多账号独立浏览器持久化保存扫码登录态，自动填写 AI 标题话题并搜索挂载小黄车商品</p>
+        </div>
+        <div class="cards-grid">
+          <div class="card">
+            <h3>快手带货账号与小黄车挂车配置</h3>
+            <div class="row-2">
+              <div class="field">
+                <label>选择已保存快手号</label>
+                <select id="ksAccountSelect" onchange="document.getElementById('ks_default_account').value=this.value"></select>
+              </div>
+              <div class="field">
+                <label>账号名称（输入新名字可新增多号）</label>
+                <input type="text" id="ks_default_account" value="默认快手号1" onchange="saveQuickPrefs()" />
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:14px;">
+              <button class="btn btn-soft" onclick="openKsLogin()">📱 弹出浏览器扫码登录该快手号</button>
+              <button class="btn" onclick="openSpecialFolder('ks_accounts')">📂 打开账号缓存目录</button>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>默认挂载小黄车商品 ID 或关键词（可留空按文件名前缀匹配）</label>
+                <input type="text" id="ks_default_product_kw" placeholder="如：102938475 或 手机支架" onchange="saveQuickPrefs()" />
+              </div>
+              <div class="field">
+                <label>每条视频发布防刷屏间隔（秒）</label>
+                <input type="number" id="ks_publish_interval_sec" min="5" max="600" value="25" onchange="saveQuickPrefs()" />
+              </div>
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="sw-label">
+                <input type="checkbox" id="ks_auto_click_publish" checked onchange="saveQuickPrefs()" />
+                <span class="sw-track"></span>
+                <span>上传并填好标题/小黄车后全自动点击【发布】（关闭则为半自动人工核对）</span>
+              </label>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-primary" onclick="startKsPublish()">🚀 一键上传当前批次成品到快手</button>
+              <button class="btn btn-danger-soft" onclick="stopKsPublish()">停止上传</button>
+            </div>
           </div>
-          <div>
-            <label>连续发布防刷屏间隔秒数（推荐 20~60 秒）</label>
-            <input type="number" id="ks_publish_interval_sec" min="5" max="600" value="25" />
-          </div>
-        </div>
-        <div class="chk-row">
-          <label>
-            <input type="checkbox" id="ks_auto_click_publish" checked />
-            全自动点击【发布】按钮（若取消勾选则为半自动模式：软件自动传好视频、填好标题和商品，留给你最后扫一眼点发布）
-          </label>
-        </div>
-        <div style="display:flex;gap:10px;margin-top:10px;">
-          <button class="btn-primary" id="btnKsPublish" onclick="startKsPublish()">🚀 一键把最新批次成片自动上传发布到快手</button>
-          <button class="btn-danger" id="btnKsStop" onclick="stopKsPublish()" style="display:none;">⏹ 停止发布</button>
-        </div>
-      </div>
 
-      <div class="card">
-        <h2><span>快手自动上传挂车日志</span></h2>
-        <div class="log-box" id="ksLogBox">首次使用请先点击上方【弹出快手创作者后台扫码登录】绑定你的快手号。</div>
-      </div>
-    </div>
+          <div class="card">
+            <h3>快手上传挂车实时日志</h3>
+            <div class="log-panel selectable" id="ksLogBox">首次使用请先点击左侧【弹出浏览器扫码登录】，扫码成功后关闭该浏览器即可永久免扫码上传。</div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <!-- Right Column: Persistent Execution & Live Video Preview -->
-  <div>
-    <div class="card">
-      <h2><span>⚡ AI 生产总控与实时进度</span></h2>
-      <div style="display:flex;gap:10px;">
-        <button class="btn-primary" id="btnStart" onclick="startBatch()">🚀 保存配置并开始批量生产</button>
-        <button class="btn-danger" id="btnStop" onclick="stopBatch()" style="display:none;padding:12px 18px;">⏹ 停止</button>
-      </div>
-      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:9px;">
-        <span id="statusText">就绪，等待启动任务</span>
-        <span id="elapsedText">耗时: 0s</span>
-      </div>
-      <div class="log-box" id="logBox">系统已就绪！默认已锁定你确认好的【阿里千问 3.0 兴奋种草女网红音】。</div>
-    </div>
+  <!-- 4. Bottom Full-Width Status & Progress Bar -->
+  <footer class="status-footer">
+    <div id="bottomSummaryText">成功 0 · 失败 0 · 停止 0 / 共 0</div>
+    <div class="prog-track"><div class="prog-fill" id="bottomProgFill"></div></div>
+    <div id="bottomClockText">系统时间 --</div>
+  </footer>
+</div>
 
-    <div class="card">
-      <h2>
-        <span>🎬 刚导出的成片实时预览墙</span>
-        <button onclick="openCurrentBatchDir()" style="font-size:12px;padding:5px 10px;">📂 打开成片目录</button>
-      </h2>
-      <div id="videoGrid" class="video-grid">
-        <div style="color:var(--muted);font-size:13px;grid-column:1/-1;padding:20px 0;text-align:center;">
-          生产完成后，高清成片将在此处实时展示，可直接点击播放试听网红配音与字幕。
+<!-- MODAL 1: 排队文件夹管理 (排队 N) -->
+<div class="modal-backdrop" id="queueModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>📋 排队文件夹列表（当前文件夹做完自动按顺序接力下一个）</h3>
+      <button class="btn" onclick="closeModal('queueModal')">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="notice-gray" style="margin-bottom:12px;">
+        提示：每个文件夹加入排队时会自动锁定当时的「带货风格、是否新建制作成功文件夹、类目赛道」设置。若您复制了文件夹路径，点「+ 添加文件夹」会自动从剪贴板识别粘贴！
+      </div>
+      <table class="clean-table">
+        <thead>
+          <tr><th>序号</th><th>锁定模式配置</th><th>视频数</th><th>文件夹路径</th><th>操作</th></tr>
+        </thead>
+        <tbody id="queueTableBody">
+          <tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:24px;">当前暂无排队的文件夹</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-soft" onclick="addQueueFolderPickerOnly()">＋ 浏览添加文件夹</button>
+      <button class="btn btn-danger-soft" onclick="clearQueueFolders()">清空排队</button>
+      <button class="btn btn-primary" onclick="closeModal('queueModal')">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: 预览效果 -->
+<div class="modal-backdrop" id="previewModal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h3>🎬 视频效果预览（本批已完成成品 / 当前工作文件夹视频）</h3>
+      <button class="btn" onclick="closePreviewModal()">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="preview-layout">
+        <div class="preview-list" id="previewListBox"></div>
+        <div>
+          <div class="preview-player-box">
+            <video id="previewVideoPlayer" controls playsinline></video>
+          </div>
+          <div id="previewMetaBox" class="selectable" style="margin-top:10px; font-size:12.5px; color:#334155; line-height:1.6;"></div>
         </div>
       </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="openCurrentWorkFolder()">📂 打开所在文件夹</button>
+      <button class="btn btn-primary" onclick="closePreviewModal()">关闭预览</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: 完成报告 -->
+<div class="modal-backdrop" id="reportModal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h3>📊 批次完成报告</h3>
+      <button class="btn" onclick="closeModal('reportModal')">关闭</button>
+    </div>
+    <div class="modal-body selectable" id="reportModalBody">
+      <div style="text-align:center; color:#94a3b8; padding:30px;">暂无完成报告</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" onclick="closeModal('reportModal')">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 4: 查看日志 -->
+<div class="modal-backdrop" id="logModal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h3>📜 实时运行日志</h3>
+      <button class="btn" onclick="closeModal('logModal')">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="log-panel selectable" id="mainLogBox" style="height:420px;">等待任务启动...</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" onclick="closeModal('logModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 5: 软件设置 (API 密钥与连接测试) -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>⚙️ 软件与大模型 API 密钥设置（保存在本机，自动识别接口节点）</h3>
+      <button class="btn" onclick="closeModal('settingsModal')">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="row-2">
+        <div class="field">
+          <label>主力文案大模型引擎</label>
+          <select id="llm_provider">
+            <option value="qwen">阿里千问全套（视觉 + 文案 + 3.0网红语音）</option>
+            <option value="deepseek">DeepSeek 写文案 + 阿里千问视觉/语音</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>阿里千问文本/视觉模型名称</label>
+          <input type="text" id="qwen_model" value="qwen3.8-flash" />
+        </div>
+      </div>
+      <div class="field">
+        <label>阿里千问 API Key（支持 sk-sp- 套餐Key / sk-ws- 按量Key / 百炼Key，自动匹配接口地址）</label>
+        <input type="password" id="dashscope_api_key" placeholder="sk-sp-..." />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>可选：DeepSeek API Key</label>
+          <input type="password" id="deepseek_api_key" placeholder="留空则全套使用阿里千问" />
+        </div>
+        <div class="field">
+          <label>可选：硅基流动 API Key（仅 1:1 声音克隆用）</label>
+          <input type="password" id="siliconflow_api_key" placeholder="sk-..." />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>可选：火山豆包 AppID</label>
+          <input type="text" id="doubao_appid" placeholder="默认阿里网红音色无需填写" />
+        </div>
+        <div class="field">
+          <label>可选：火山豆包 Access Token</label>
+          <input type="password" id="doubao_access_token" placeholder="默认阿里网红音色无需填写" />
+        </div>
+      </div>
+      <div id="apiTestResultBox" class="notice-gray selectable" style="display:none;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-soft" onclick="testApiKeys()">🔌 测试 API 连通性</button>
+      <button class="btn btn-primary" onclick="saveSettingsModal()">💾 保存设置</button>
     </div>
   </div>
 </div>
 
 <script>
-let lastRenderedCount = -1;
-let currentBatchDir = "";
+  let currentTrack = "general";
+  let lastScanSamples = [];
+  let latestResults = [];
+  let isBatchRunning = false;
 
-function switchTab(n) {
-  [1, 2, 3].forEach(i => {
-    document.getElementById('tabBtn' + i).classList.toggle('active', i === n);
-    document.getElementById('tabPane' + i).classList.toggle('active', i === n);
-  });
-}
-
-async function initPage() {
-  const [envResp, cfgResp] = await Promise.all([
-    fetch('/api/env').then(r => r.json()),
-    fetch('/api/config').then(r => r.json())
+  const BOOL_IDS = [
+    "include_subfolders", "create_success_folder", "open_after_complete",
+    "move_failed_to_subfolder", "keep_product_id_prefix", "export_sidecar_txt",
+    "export_excel_manifest", "auto_publish_after_remix", "rename_only_mode",
+    "burn_subtitles", "enable_qwen_vl", "enable_smart_layout",
+    "enable_bottom_blur_shield", "shuffle_scenes", "allow_horizontal_flip",
+    "enable_bgm", "watch_folder_enabled", "ks_auto_click_publish"
+  ];
+  const VAL_IDS = [
+    "work_folder", "copy_style", "process_qty", "max_workers", "platform_preset",
+    "variants_per_item", "tts_provider", "qwen3_persona", "tts_rate", "clone_source",
+    "subtitle_style", "filename_template", "rotate_min_deg", "rotate_max_deg",
+    "crop_bottom_pct", "color_jitter_strength", "noise_strength",
+    "ks_default_account", "ks_default_product_kw", "ks_publish_interval_sec",
+    "llm_provider", "qwen_model", "dashscope_api_key", "deepseek_api_key",
+    "siliconflow_api_key", "doubao_appid", "doubao_access_token"
+  ];
+  const NUM_IDS = new Set([
+    "process_qty", "max_workers", "variants_per_item", "rotate_min_deg",
+    "rotate_max_deg", "crop_bottom_pct", "color_jitter_strength",
+    "noise_strength", "ks_publish_interval_sec"
   ]);
 
-  const caps = envResp.capabilities || {};
-  document.getElementById('gpuBadge').innerText = caps.nvenc
-    ? '🟢 NVIDIA RTX 硬件加速 (h264_nvenc) 已启用'
-    : '🟡 CPU 编码模式已就绪';
-
-  document.getElementById('input_dir').value = envResp.default_input_dir || '';
-  document.getElementById('output_dir').value = envResp.default_output_dir || '';
-  refreshAccountSelect(envResp.ks_accounts || [], cfgResp.ks_default_account);
-
-  const fields = [
-    'batch_mode', 'variants_per_item', 'deepseek_api_key', 'dashscope_api_key',
-    'llm_provider', 'tts_provider', 'tts_rate', 'qwen3_persona',
-    'clone_source', 'siliconflow_api_key', 'edge_voice',
-    'cosyvoice_voice', 'bailian_tts_api_key', 'doubao_voice', 'doubao_appid', 'doubao_access_token',
-    'rotate_min_deg', 'rotate_max_deg', 'max_workers', 'crop_bottom_pct',
-    'color_jitter_strength', 'filename_template',
-    'ks_default_account', 'ks_default_product_kw', 'ks_publish_interval_sec'
-  ];
-  fields.forEach(k => {
-    const el = document.getElementById(k);
-    if (el && cfgResp[k] !== undefined) el.value = cfgResp[k];
-  });
-  toggleTtsBoxes();
-
-  const checks = [
-    'enable_qwen_vl', 'enable_local_asr', 'shuffle_scenes', 'enable_smart_layout',
-    'enable_bottom_blur_shield', 'enable_dynamic_zoom', 'burn_subtitles', 'enable_bgm',
-    'export_sidecar_txt', 'export_excel_manifest',
-    'watch_folder_enabled', 'auto_publish_after_remix', 'ks_auto_click_publish'
-  ];
-  checks.forEach(k => {
-    const el = document.getElementById(k);
-    if (el && cfgResp[k] !== undefined) el.checked = !!cfgResp[k];
-  });
-
-  document.getElementById('lblCrop').innerText = Math.round((cfgResp.crop_bottom_pct || 0.23) * 100) + '%';
-  document.getElementById('lblColor').innerText = Math.round((cfgResp.color_jitter_strength || 0.5) * 100) + '%';
-
-  await scanTasks();
-  setInterval(pollAllStatuses, 1500);
-}
-
-function refreshAccountSelect(accs, selectedAcc) {
-  const sel = document.getElementById('ks_account_select');
-  sel.innerHTML = accs.map(a => `<option value="${a}" ${a === selectedAcc ? 'selected' : ''}>${a}</option>`).join('');
-}
-
-function toggleTtsBoxes() {
-  const p = document.getElementById('tts_provider').value;
-  document.getElementById('boxQwen3').style.display = (p === 'qwen3_tts') ? 'block' : 'none';
-  document.getElementById('boxClone').style.display = (p === 'clone_cosy2') ? 'block' : 'none';
-  document.getElementById('boxEdge').style.display = (p === 'edge') ? 'block' : 'none';
-  document.getElementById('boxCosy').style.display = (p === 'cosyvoice') ? 'grid' : 'none';
-  document.getElementById('boxDoubao').style.display = (p === 'doubao') ? 'block' : 'none';
-}
-
-function collectConfig() {
-  return {
-    batch_mode: document.getElementById('batch_mode').value,
-    variants_per_item: parseInt(document.getElementById('variants_per_item').value || '1', 10),
-    deepseek_api_key: document.getElementById('deepseek_api_key').value.trim(),
-    dashscope_api_key: document.getElementById('dashscope_api_key').value.trim(),
-    llm_provider: document.getElementById('llm_provider').value,
-    tts_provider: document.getElementById('tts_provider').value,
-    tts_rate: document.getElementById('tts_rate').value,
-    qwen3_persona: document.getElementById('qwen3_persona').value,
-    clone_source: document.getElementById('clone_source').value,
-    siliconflow_api_key: document.getElementById('siliconflow_api_key').value.trim(),
-    edge_voice: document.getElementById('edge_voice').value,
-    cosyvoice_voice: document.getElementById('cosyvoice_voice').value,
-    bailian_tts_api_key: document.getElementById('bailian_tts_api_key').value.trim(),
-    doubao_voice: document.getElementById('doubao_voice').value,
-    doubao_appid: document.getElementById('doubao_appid').value.trim(),
-    doubao_access_token: document.getElementById('doubao_access_token').value.trim(),
-    rotate_min_deg: parseFloat(document.getElementById('rotate_min_deg').value || '1.4'),
-    rotate_max_deg: parseFloat(document.getElementById('rotate_max_deg').value || '2.3'),
-    max_workers: parseInt(document.getElementById('max_workers').value || '2', 10),
-    crop_bottom_pct: parseFloat(document.getElementById('crop_bottom_pct').value || '0.23'),
-    color_jitter_strength: parseFloat(document.getElementById('color_jitter_strength').value || '0.5'),
-    filename_template: document.getElementById('filename_template').value.trim() || '{product}_{title}',
-    enable_qwen_vl: document.getElementById('enable_qwen_vl').checked,
-    enable_local_asr: document.getElementById('enable_local_asr').checked,
-    shuffle_scenes: document.getElementById('shuffle_scenes').checked,
-    enable_smart_layout: document.getElementById('enable_smart_layout').checked,
-    enable_bottom_blur_shield: document.getElementById('enable_bottom_blur_shield').checked,
-    enable_dynamic_zoom: document.getElementById('enable_dynamic_zoom').checked,
-    burn_subtitles: document.getElementById('burn_subtitles').checked,
-    enable_bgm: document.getElementById('enable_bgm').checked,
-    export_sidecar_txt: document.getElementById('export_sidecar_txt').checked,
-    export_excel_manifest: document.getElementById('export_excel_manifest').checked,
-    watch_folder_enabled: document.getElementById('watch_folder_enabled').checked,
-    auto_publish_after_remix: document.getElementById('auto_publish_after_remix').checked,
-    ks_default_account: document.getElementById('ks_default_account').value.trim() || '默认快手号1',
-    ks_default_product_kw: document.getElementById('ks_default_product_kw').value.trim(),
-    ks_publish_interval_sec: parseInt(document.getElementById('ks_publish_interval_sec').value || '25', 10),
-    ks_auto_click_publish: document.getElementById('ks_auto_click_publish').checked,
-  };
-}
-
-async function saveAllConfig() {
-  await fetch('/api/config', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(collectConfig())
-  });
-}
-
-function applyPreset(p) {
-  document.getElementById('presetKs').classList.toggle('active', p === 'kuaishou');
-  document.getElementById('presetDy').classList.toggle('active', p === 'douyin');
-  if (p === 'kuaishou') {
-    document.getElementById('rotate_min_deg').value = 1.3;
-    document.getElementById('rotate_max_deg').value = 2.2;
-    document.getElementById('crop_bottom_pct').value = 0.23;
-    document.getElementById('color_jitter_strength').value = 0.45;
-  } else {
-    document.getElementById('rotate_min_deg').value = 1.8;
-    document.getElementById('rotate_max_deg').value = 2.8;
-    document.getElementById('crop_bottom_pct').value = 0.23;
-    document.getElementById('color_jitter_strength').value = 0.75;
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const s = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    document.getElementById("bottomClockText").textContent = "系统时间 " + s;
   }
-  document.getElementById('lblCrop').innerText = Math.round(document.getElementById('crop_bottom_pct').value * 100) + '%';
-  document.getElementById('lblColor').innerText = Math.round(document.getElementById('color_jitter_strength').value * 100) + '%';
-}
+  setInterval(updateClock, 1000);
+  updateClock();
 
-async function scanTasks() {
-  const resp = await fetch('/api/scan', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      input_dir: document.getElementById('input_dir').value.trim(),
-      batch_mode: document.getElementById('batch_mode').value,
-      variants_per_item: parseInt(document.getElementById('variants_per_item').value || '1', 10),
-    })
-  }).then(r => r.json());
-  document.getElementById('scanBanner').innerText = resp.ok
-    ? `📊 已识别待生产成片队列：${resp.tasks} 条（单视频分镜重构 ${resp.single_fission_tasks} 条，同品跨片混剪 ${resp.multi_pool_tasks} 条）`
-    : '⚠️ ' + (resp.error || '目录不可读');
-}
-
-async function pickFolder(inputId) {
-  const cur = document.getElementById(inputId).value;
-  const resp = await fetch('/api/pick_folder', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ path: cur })
-  }).then(r => r.json());
-  if (resp.ok && resp.path) {
-    document.getElementById(inputId).value = resp.path;
-    if (inputId === 'input_dir') await scanTasks();
+  function switchPage(name) {
+    for (const p of ["output", "voice", "visual", "download", "publish"]) {
+      document.getElementById("page-" + p).style.display = (p === name) ? "block" : "none";
+      document.getElementById("nav-" + p).classList.toggle("active", p === name);
+    }
   }
-}
 
-async function openExplorer(inputId) {
-  await fetch('/api/open_folder', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ path: document.getElementById(inputId).value })
-  });
-}
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 
-async function openSpecialDir(target) {
-  await fetch('/api/open_folder', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ target })
-  });
-}
-
-async function openCurrentBatchDir() {
-  const p = currentBatchDir || document.getElementById('output_dir').value;
-  await fetch('/api/open_folder', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ path: p, target: 'output' })
-  });
-}
-
-async function testKeys() {
-  const btn = document.getElementById('btnTestKeys');
-  const box = document.getElementById('keyTestResult');
-  btn.disabled = true;
-  box.innerText = '正在测试连接...';
-  try {
-    const resp = await fetch('/api/test_keys', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(collectConfig())
-    }).then(r => r.json());
-    const r = resp.results || {};
-    box.innerText = `${r.dashscope || ''}   ${r.deepseek || ''}`;
-  } catch (e) {
-    box.innerText = '测试出错: ' + e;
-  } finally {
-    btn.disabled = false;
+  function selectTrack(track) {
+    currentTrack = track;
+    document.querySelectorAll(".track-chk").forEach(el => {
+      el.checked = (el.dataset.track === track);
+    });
+    saveQuickPrefs();
   }
-}
 
-async function startBatch() {
-  lastRenderedCount = -1;
-  const resp = await fetch('/api/start', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      input_dir: document.getElementById('input_dir').value.trim(),
-      output_dir: document.getElementById('output_dir').value.trim(),
-      config_updates: collectConfig()
-    })
-  }).then(r => r.json());
-  if (!resp.ok) alert(resp.error || '启动失败');
-}
+  function onMultiPoolToggle() {
+    const on = document.getElementById("multi_pool_toggle").checked;
+    if (on) {
+      document.getElementById("create_success_folder").checked = true;
+    }
+    saveAndScan();
+  }
 
-async function stopBatch() { await fetch('/api/stop', { method: 'POST' }); }
+  function collectConfigPayload() {
+    const data = {
+      ecommerce_track: currentTrack,
+      batch_mode: document.getElementById("multi_pool_toggle").checked ? "multi_pool" : "single_fission",
+    };
+    for (const id of BOOL_IDS) {
+      const el = document.getElementById(id);
+      if (el) data[id] = Boolean(el.checked);
+    }
+    for (const id of VAL_IDS) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      data[id] = NUM_IDS.has(id) ? Number(el.value || 0) : el.value;
+    }
+    data.qwen_vl_model = data.qwen_model || "qwen3.8-flash";
+    return data;
+  }
 
-async function openScraperLogin(platform) {
-  const resp = await fetch('/api/scraper_login', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ platform })
-  }).then(r => r.json());
-  if (!resp.ok) alert(resp.error || '打开登录窗口失败');
-}
+  function applyConfigToUI(cfg) {
+    for (const id of BOOL_IDS) {
+      const el = document.getElementById(id);
+      if (el && cfg[id] !== undefined) el.checked = Boolean(cfg[id]);
+    }
+    for (const id of VAL_IDS) {
+      const el = document.getElementById(id);
+      if (el && cfg[id] !== undefined && cfg[id] !== null) el.value = cfg[id];
+    }
+    currentTrack = cfg.ecommerce_track || "general";
+    document.querySelectorAll(".track-chk").forEach(el => {
+      el.checked = (el.dataset.track === currentTrack);
+    });
+    document.getElementById("multi_pool_toggle").checked = (cfg.batch_mode === "multi_pool");
+    const qm = cfg.qwen_vl_model || cfg.qwen_model || "qwen3.8-flash";
+    const qs = document.getElementById("quick_qwen_model");
+    if ([...qs.options].some(o => o.value === qm)) qs.value = qm;
+  }
 
-async function startDownloadLinks() {
-  const txt = document.getElementById('links_textarea').value.trim();
-  if (!txt) { alert('请先粘贴至少一条视频或主页链接'); return; }
-  await saveAllConfig();
-  const resp = await fetch('/api/download_links', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      links_text: txt,
-      target_dir: document.getElementById('input_dir').value.trim(),
-      auto_start_remix: document.getElementById('dl_auto_remix').checked,
-      max_profile_videos: parseInt(document.getElementById('max_profile_videos').value || '30', 10)
-    })
-  }).then(r => r.json());
-  if (!resp.ok) alert(resp.error || '下载启动失败');
-}
-
-async function openKsLogin() {
-  const acc = document.getElementById('ks_default_account').value.trim() || '默认快手号1';
-  const resp = await fetch('/api/ks/login', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ account_name: acc, config_updates: collectConfig() })
-  }).then(r => r.json());
-  if (!resp.ok) alert(resp.error);
-}
-
-async function startKsPublish() {
-  const acc = document.getElementById('ks_default_account').value.trim() || '默认快手号1';
-  const resp = await fetch('/api/ks/publish', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ account_name: acc, config_updates: collectConfig() })
-  }).then(r => r.json());
-  if (!resp.ok) alert(resp.error);
-}
-
-async function stopKsPublish() { await fetch('/api/ks/stop', { method: 'POST' }); }
-
-async function pollAllStatuses() {
-  try {
-    const [st, dl, ks] = await Promise.all([
-      fetch('/api/status').then(r => r.json()),
-      fetch('/api/download_status').then(r => r.json()),
-      fetch('/api/ks/status').then(r => r.json()),
+  async function initApp() {
+    const [envRes, cfgRes] = await Promise.all([
+      fetch("/api/env").then(r => r.json()),
+      fetch("/api/config").then(r => r.json())
     ]);
+    applyConfigToUI(cfgRes);
 
-    currentBatchDir = st.batch_dir || '';
-    document.getElementById('btnStart').disabled = st.running;
-    document.getElementById('btnStop').style.display = st.running ? 'inline-block' : 'none';
+    const caps = envRes.capabilities || {};
+    document.getElementById("gpuCapLabel").textContent = caps.nvenc
+      ? "⚡ RTX NVENC 硬件加速就绪"
+      : "CPU 编码就绪";
+    document.getElementById("queueCountBtn").textContent = `排队 ${envRes.queue_count || 0}`;
 
-    const pct = st.total > 0 ? Math.round(((st.completed + st.failed) / st.total) * 100) : 0;
-    document.getElementById('progressBar').style.width = pct + '%';
-    document.getElementById('statusText').innerText = st.running
-      ? `正在生产中: ${st.completed} / ${st.total} 条 (失败 ${st.failed})`
-      : (st.total > 0 ? `生产完毕: 成功 ${st.completed} / ${st.total} 条` : '就绪，等待启动任务');
-    document.getElementById('elapsedText').innerText = `耗时: ${st.elapsed_sec || 0}s`;
+    const accSel = document.getElementById("ksAccountSelect");
+    accSel.innerHTML = "";
+    (envRes.ks_accounts || ["默认快手号1"]).forEach(a => {
+      const opt = document.createElement("option");
+      opt.value = a;
+      opt.textContent = a;
+      accSel.appendChild(opt);
+    });
 
-    if (st.logs && st.logs.length > 0) {
-      const lb = document.getElementById('logBox');
-      lb.innerText = st.logs.join('\n');
-      lb.scrollTop = lb.scrollHeight;
+    await scanFolder();
+    pollAllStatuses();
+    setInterval(pollAllStatuses, 1400);
+  }
+
+  async function saveQuickPrefs() {
+    const payload = collectConfigPayload();
+    await fetch("/api/config", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async function onQuickModelSwitch() {
+    const m = document.getElementById("quick_qwen_model").value;
+    document.getElementById("qwen_model").value = m;
+    await saveQuickPrefs();
+  }
+
+  async function onFolderInputChanged() {
+    await saveAndScan();
+  }
+
+  async function saveAndScan() {
+    await saveQuickPrefs();
+    await scanFolder();
+  }
+
+  async function scanFolder() {
+    const payload = collectConfigPayload();
+    const res = await fetch("/api/scan", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById("sidebarVideoCount").textContent = res.tasks;
+      lastScanSamples = res.sample_files || [];
+    } else {
+      document.getElementById("sidebarVideoCount").textContent = "0";
+      lastScanSamples = [];
     }
+  }
 
-    if (dl.sessions) {
-      document.getElementById('stDy').innerText = dl.sessions.douyin ? '✅已登录' : '未登录';
-      document.getElementById('stKs').innerText = dl.sessions.kuaishou ? '✅已登录' : '未登录';
-      document.getElementById('stXhs').innerText = dl.sessions.xiaohongshu ? '✅已登录' : '未登录';
+  async function pickWorkFolder() {
+    const cur = document.getElementById("work_folder").value;
+    const res = await fetch("/api/pick_folder", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({path: cur, target: "work"})
+    }).then(r => r.json());
+    if (res.ok && res.path) {
+      document.getElementById("work_folder").value = res.path;
+      await saveAndScan();
     }
-    if (dl.logs && dl.logs.length > 0) {
-      const dlb = document.getElementById('dlLogBox');
-      dlb.innerText = dl.logs.join('\n');
-      dlb.scrollTop = dlb.scrollHeight;
-    }
-    document.getElementById('btnDownload').disabled = dl.downloading;
+  }
 
-    if (ks.logs && ks.logs.length > 0) {
-      const klb = document.getElementById('ksLogBox');
-      klb.innerText = ks.logs.join('\n');
-      klb.scrollTop = klb.scrollHeight;
-    }
-    if (ks.accounts) {
-      refreshAccountSelect(ks.accounts, document.getElementById('ks_default_account').value);
-    }
-    document.getElementById('btnKsPublish').disabled = ks.publishing;
-    document.getElementById('btnKsStop').style.display = ks.publishing ? 'inline-block' : 'none';
+  async function openCurrentWorkFolder() {
+    const cur = document.getElementById("work_folder").value;
+    await fetch("/api/open_folder", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({path: cur, target: "work"})
+    });
+  }
 
-    if (st.results && st.results.length !== lastRenderedCount) {
-      lastRenderedCount = st.results.length;
-      const grid = document.getElementById('videoGrid');
-      if (st.results.length > 0) {
-        grid.innerHTML = st.results.slice().reverse().slice(0, 12).map(item => `
-          <div class="v-item">
-            <video controls preload="metadata" src="${item.rel_url}"></video>
-            <div class="v-title">${item.filename}</div>
-            <div class="v-meta">${item.duration}s · 旋转${item.angle_deg}° · ${item.clips_used}镜 · ${item.encoder}</div>
-          </div>
-        `).join('');
+  async function openSpecialFolder(target) {
+    await fetch("/api/open_folder", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({target})
+    });
+  }
+
+  // --- Multi-Folder Queue (+ 排队文件夹 / 排队 N) ---
+  async function addQueueFolderSmart() {
+    const res = await fetch("/api/queue/add", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({use_clipboard_first: true, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById("queueCountBtn").textContent = `排队 ${res.count}`;
+      if (res.from_clipboard) {
+        alert(`📋 已自动从剪贴板识别并加入排队（第 ${res.count} 个）：\n${res.item.folder}\n模式：${res.item.mode_label}（${res.item.video_count} 个视频）`);
       }
+      refreshQueueTable();
+    } else if (!res.cancelled && res.error) {
+      alert(res.error);
     }
-  } catch (e) {}
-}
+  }
 
-initPage();
+  async function addQueueFolderPickerOnly() {
+    const res = await fetch("/api/queue/add", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({use_clipboard_first: false, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById("queueCountBtn").textContent = `排队 ${res.count}`;
+      refreshQueueTable();
+    } else if (!res.cancelled && res.error) {
+      alert(res.error);
+    }
+  }
+
+  async function openQueueModal() {
+    await refreshQueueTable();
+    openModal("queueModal");
+  }
+
+  async function refreshQueueTable() {
+    const res = await fetch("/api/queue").then(r => r.json());
+    document.getElementById("queueCountBtn").textContent = `排队 ${res.count || 0}`;
+    const tbody = document.getElementById("queueTableBody");
+    const items = res.items || [];
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:24px;">当前暂无排队的文件夹（点击「+ 排队文件夹」可连续添加多个目录顺序自动执行）</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = items.map((it, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><span class="pill pill-ok">${escapeHtml(it.mode_label)}</span></td>
+        <td>${it.video_count} 个</td>
+        <td style="word-break:break-all;">${escapeHtml(it.folder)}</td>
+        <td><button class="btn btn-danger-soft" style="height:26px; padding:0 10px; font-size:12px;" onclick="removeQueueItem('${it.id}')">移除</button></td>
+      </tr>
+    `).join("");
+  }
+
+  async function removeQueueItem(id) {
+    await fetch("/api/queue/remove", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id})
+    });
+    await refreshQueueTable();
+  }
+
+  async function clearQueueFolders() {
+    await fetch("/api/queue/clear", {method: "POST"});
+    await refreshQueueTable();
+  }
+
+  // --- Start / Stop Batch ---
+  async function startBatch() {
+    const payload = collectConfigPayload();
+    const res = await fetch("/api/start", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({work_folder: payload.work_folder, config_updates: payload})
+    }).then(r => r.json());
+    if (!res.ok) {
+      alert(res.error || "启动失败");
+      return;
+    }
+    if (res.work_folder) {
+      document.getElementById("work_folder").value = res.work_folder;
+    }
+    pollAllStatuses();
+  }
+
+  async function stopBatch() {
+    await fetch("/api/stop", {method: "POST"});
+  }
+
+  function setControlsLocked(locked) {
+    for (const id of ["work_folder", "include_subfolders", "create_success_folder", "browseFolderBtn"]) {
+      const el = document.getElementById(id);
+      if (el) el.disabled = locked;
+    }
+    document.getElementById("startBtn").disabled = locked;
+    document.getElementById("stopBtn").disabled = !locked;
+  }
+
+  async function pollAllStatuses() {
+    try {
+      const st = await fetch("/api/status").then(r => r.json());
+      const wasRunning = isBatchRunning;
+      isBatchRunning = Boolean(st.running);
+      setControlsLocked(isBatchRunning);
+
+      if (st.running && st.active_work_folder) {
+        const wfInput = document.getElementById("work_folder");
+        if (wfInput.value !== st.active_work_folder) {
+          wfInput.value = st.active_work_folder;
+        }
+      }
+      if (wasRunning && !isBatchRunning) {
+        scanFolder();
+      }
+
+      document.getElementById("queueCountBtn").textContent = `排队 ${st.queue_count || 0}`;
+
+      const done = st.completed || 0;
+      const fail = st.failed || 0;
+      const stop = st.stopped || 0;
+      const tot = st.total || 0;
+      const handled = done + fail + stop;
+      const pct = tot > 0 ? Math.min(100, Math.round((handled / tot) * 100)) : 0;
+
+      document.getElementById("bottomSummaryText").textContent =
+        `成功 ${done} · 失败 ${fail} · 停止 ${stop} / 共 ${tot}` + (st.running ? ` （正在处理 · 已用时 ${st.elapsed_sec}s）` : "");
+      document.getElementById("bottomProgFill").style.width = pct + "%";
+
+      if (st.logs && st.logs.length) {
+        const logBox = document.getElementById("mainLogBox");
+        logBox.textContent = st.logs.join("\n");
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+      latestResults = st.results || [];
+    } catch (e) {}
+
+    // Poll downloader & Kuaishou publisher when those pages are visible
+    if (document.getElementById("page-download").style.display !== "none") {
+      try {
+        const dl = await fetch("/api/download_status").then(r => r.json());
+        if (dl.logs && dl.logs.length) {
+          document.getElementById("dlLogBox").textContent = dl.logs.join("\n");
+        }
+      } catch (e) {}
+    }
+    if (document.getElementById("page-publish").style.display !== "none") {
+      try {
+        const ks = await fetch("/api/ks/status").then(r => r.json());
+        if (ks.logs && ks.logs.length) {
+          document.getElementById("ksLogBox").textContent = ks.logs.join("\n");
+        }
+      } catch (e) {}
+    }
+  }
+
+  // --- Preview Modal ---
+  async function openPreviewModal() {
+    await scanFolder();
+    const listBox = document.getElementById("previewListBox");
+    const items = [];
+    for (const r of [...latestResults].reverse()) {
+      items.push({
+        badge: "成品",
+        title: r.filename,
+        url: r.rel_url,
+        meta: `<b>新标题：</b>${escapeHtml(r.title)}<br/><b>话题：</b>${escapeHtml(r.hashtags || "")}<br/><b>参数：</b>${r.duration}s · 旋转 ${r.angle_deg}° · ${r.encoder}<br/><b>口播文案：</b>${escapeHtml(r.script || "保留原声")}`
+      });
+    }
+    for (const s of lastScanSamples) {
+      items.push({
+        badge: "文件夹视频",
+        title: s.name,
+        url: s.url,
+        meta: `<b>文件名：</b>${escapeHtml(s.name)}<br/><b>完整路径：</b>${escapeHtml(s.path)}`
+      });
+    }
+
+    if (!items.length) {
+      alert("当前工作文件夹中还没有可预览的视频文件。");
+      return;
+    }
+
+    listBox.innerHTML = items.map((it, i) => `
+      <div class="preview-item ${i === 0 ? 'active' : ''}" onclick="selectPreviewItem(${i})" id="prev-it-${i}">
+        <span class="pill ${it.badge === '成品' ? 'pill-ok' : 'pill-stop'}">${it.badge}</span>
+        <div style="margin-top:4px; word-break:break-all;">${escapeHtml(it.title)}</div>
+      </div>
+    `).join("");
+
+    window._previewItems = items;
+    selectPreviewItem(0);
+    openModal("previewModal");
+  }
+
+  function selectPreviewItem(idx) {
+    const items = window._previewItems || [];
+    const it = items[idx];
+    if (!it) return;
+    document.querySelectorAll(".preview-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+    const player = document.getElementById("previewVideoPlayer");
+    player.src = it.url;
+    player.play().catch(() => {});
+    document.getElementById("previewMetaBox").innerHTML = it.meta;
+  }
+
+  function closePreviewModal() {
+    const player = document.getElementById("previewVideoPlayer");
+    player.pause();
+    player.removeAttribute("src");
+    closeModal("previewModal");
+  }
+
+  // --- Completion Report Modal ---
+  async function openReportModal() {
+    const res = await fetch("/api/report").then(r => r.json());
+    const box = document.getElementById("reportModalBody");
+    if (!res.ok) {
+      box.innerHTML = `<div style="text-align:center; color:#64748b; padding:32px;">${escapeHtml(res.error)}</div>`;
+      openModal("reportModal");
+      return;
+    }
+    const rep = res.report;
+    let html = `
+      <div class="notice-emerald">
+        <b>执行时间：</b>${rep.started_at} ～ ${rep.finished_at}（耗时 ${rep.elapsed_sec} 秒） |
+        <b>处理文件夹：</b>${rep.folders_processed} 个 |
+        <b>汇总：</b>成功 <b>${rep.completed}</b> · 失败 <b>${rep.failed}</b> · 停止 <b>${rep.stopped}</b> / 共 <b>${rep.total}</b>
+      </div>
+    `;
+    for (const fr of (rep.folder_reports || [])) {
+      html += `
+        <div style="margin:14px 0 6px; font-weight:700; color:#0f172a;">
+          📂 ${escapeHtml(fr.folder)} <span class="pill pill-ok" style="margin-left:6px;">${escapeHtml(fr.mode_label)}</span>
+        </div>
+        <table class="clean-table" style="margin-bottom:14px;">
+          <thead><tr><th>原视频名</th><th>状态</th><th>输出新文件名</th><th>详情说明</th></tr></thead>
+          <tbody>
+            ${(fr.items || []).map(it => {
+              const cls = it.status === "ok" ? "pill-ok" : (it.status === "failed" ? "pill-err" : "pill-stop");
+              const lbl = it.status === "ok" ? "成功" : (it.status === "failed" ? "失败" : "已停止");
+              return `<tr>
+                <td style="word-break:break-all;">${escapeHtml(it.source)}</td>
+                <td><span class="pill ${cls}">${lbl}</span></td>
+                <td style="word-break:break-all;">${escapeHtml(it.target || "-")}</td>
+                <td>${escapeHtml(it.reason || "")}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+    box.innerHTML = html;
+    openModal("reportModal");
+  }
+
+  // --- Settings & API Test ---
+  async function testApiKeys() {
+    const box = document.getElementById("apiTestResultBox");
+    box.style.display = "block";
+    box.textContent = "正在测试 API 连通性，请稍候...";
+    const res = await fetch("/api/test_keys", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(collectConfigPayload())
+    }).then(r => r.json());
+    if (res.ok && res.results) {
+      box.innerHTML = `<b>阿里千问：</b>${escapeHtml(res.results.dashscope || "")}<br/><b>DeepSeek：</b>${escapeHtml(res.results.deepseek || "")}`;
+    } else {
+      box.textContent = "测试请求异常";
+    }
+  }
+
+  async function saveSettingsModal() {
+    await saveQuickPrefs();
+    const m = document.getElementById("qwen_model").value;
+    const qs = document.getElementById("quick_qwen_model");
+    if ([...qs.options].some(o => o.value === m)) qs.value = m;
+    closeModal("settingsModal");
+  }
+
+  // --- Downloader & Kuaishou Publisher Actions ---
+  async function startLinkDownload() {
+    const txt = document.getElementById("downloadLinksInput").value.trim();
+    if (!txt) { alert("请先粘贴至少一条视频或主页链接！"); return; }
+    const wf = document.getElementById("work_folder").value.trim();
+    const res = await fetch("/api/download_links", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        links_text: txt,
+        target_dir: wf || null,
+        auto_start_remix: document.getElementById("autoStartAfterDl").checked,
+        max_profile_videos: Number(document.getElementById("maxProfileVideos").value || 30)
+      })
+    }).then(r => r.json());
+    if (!res.ok) alert(res.error || "启动下载失败");
+  }
+
+  async function scraperLogin(platform) {
+    const res = await fetch("/api/scraper_login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({platform})
+    }).then(r => r.json());
+    if (!res.ok) alert(res.error || "唤起扫码窗口失败");
+  }
+
+  async function openKsLogin() {
+    const acc = document.getElementById("ks_default_account").value.trim() || "默认快手号1";
+    const res = await fetch("/api/ks/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (!res.ok) alert(res.error);
+  }
+
+  async function startKsPublish() {
+    const acc = document.getElementById("ks_default_account").value.trim() || "默认快手号1";
+    const res = await fetch("/api/ks/publish", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (!res.ok) alert(res.error);
+  }
+
+  async function stopKsPublish() {
+    await fetch("/api/ks/stop", {method: "POST"});
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  initApp();
 </script>
 </body>
 </html>

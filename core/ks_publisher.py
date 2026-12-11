@@ -103,27 +103,42 @@ class KuaishouPublisherManager:
         return {"ok": True, "account": clean_acc}
 
     def collect_latest_batch_records(self, batch_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
-        """Reads video records from a batch folder (via publish_manifest.csv or .mp4 + .txt files)."""
+        """Reads video records from latest completed batch, working folder (`制作成功/` or root), or legacy output dir."""
+        from .file_workflow import list_videos
+        from .pipeline import job_manager
+
+        # 1. Prefer exact finished records from the most recent batch run in memory
+        st = job_manager.get_status()
+        if st.get("results"):
+            valid_recs = [r for r in st["results"] if r.get("output_path") and Path(r["output_path"]).is_file()]
+            if valid_recs:
+                return valid_recs
+
+        # 2. Otherwise inspect explicit batch_dir or configured work_folder
+        cfg = load_config()
         target_dir = batch_dir
         if target_dir is None or not target_dir.exists():
-            batches = sorted(
-                [d for d in OUTPUT_DIR.iterdir() if d.is_dir() and d.name.startswith("batch_")],
-                key=lambda x: x.stat().st_mtime,
-                reverse=True,
-            )
-            if not batches:
-                return []
-            target_dir = batches[0]
+            wf = Path(cfg.get("work_folder") or "")
+            if wf.is_dir():
+                succ = wf / "制作成功"
+                target_dir = succ if (cfg.get("create_success_folder") and succ.is_dir()) else wf
+            else:
+                batches = sorted(
+                    [d for d in OUTPUT_DIR.iterdir() if d.is_dir() and d.name.startswith("batch_")],
+                    key=lambda x: x.stat().st_mtime,
+                    reverse=True,
+                )
+                if not batches:
+                    return []
+                target_dir = batches[0]
 
+        vids = list_videos(target_dir, include_subfolders=bool(cfg.get("include_subfolders", True)))
         records: List[Dict[str, Any]] = []
-        for mp4 in sorted(target_dir.glob("*.mp4")):
+        for mp4 in vids:
             txt_p = mp4.with_suffix(".txt")
             caption = txt_p.read_text(encoding="utf-8").strip() if txt_p.exists() else mp4.stem
-            # Extract leading product ID or product name before first underscore
             parts = mp4.stem.split("_")
-            prod_kw = parts[0] if parts else ""
-            if len(parts) >= 2 and parts[0].isdigit():
-                prod_kw = parts[0]  # Exact numeric product ID takes highest priority for cart search!
+            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit()) else ""
             records.append({
                 "output_path": str(mp4),
                 "filename": mp4.name,

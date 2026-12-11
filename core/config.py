@@ -45,9 +45,19 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "doubao_cluster": "volcano_tts",
     "doubao_voice": "zh_female_shuangkuaisisi_emo_v2_mars_bigtts",
 
-    # Platform & Batch Mode Settings
+    # Platform & Single-Folder Workflow Settings (Modeled on 发财树 AI 4.6V)
     "platform_preset": "kuaishou",  # "kuaishou" | "douyin"
-    "batch_mode": "auto",  # "auto" | "single_fission" | "multi_pool"
+    "work_folder": str(INPUT_DIR),
+    "include_subfolders": True,  # 包含子文件夹（一层）
+    "create_success_folder": False,  # False=成功后直接覆盖原视频+同步改封面(不留备份) | True=输出到 制作成功/ 原文件不动
+    "process_qty": 0,  # 0 = 全部
+    "copy_style": "seed_grass",  # "seed_grass"(种草安利风) | "promo_excited"(激动促销风) | "pain_point"(痛点实测风) | "calm_review"(品质好物风)
+    "rename_only_mode": False,  # True=仅AI看画面起爆款标题重命名(保留原画面原声) | False=完整AI换声+单行字幕+无黑边消重重制
+    "ecommerce_track": "general",  # "general" | "footwear" | "beauty" | "digital" | "kitchen" | "clothing"
+    "open_after_complete": False,  # 完成后自动打开输出文件夹
+    "move_failed_to_subfolder": False,  # False=失败时原视频和同名封面均不移动 | True=移入 制作失败/
+    "keep_product_id_prefix": True,  # 原文件名带数字商品ID前缀(如 102938_xxx)时自动保留以便挂车
+    "batch_mode": "single_fission",  # "single_fission" (1对1单文件夹模式) | "multi_pool" (同款跨片混剪到制作成功)
     "variants_per_item": 1,
     "max_workers": 2,
 
@@ -70,9 +80,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     # Subtitle & Publisher Export Formatting
     "burn_subtitles": True,
     "subtitle_style": "random_clean",
-    "filename_template": "{product}_{title}",
-    "export_sidecar_txt": True,
-    "export_excel_manifest": True,
+    "filename_template": "{title}",
+    "export_sidecar_txt": False,
+    "export_excel_manifest": False,
 
     # Downloader & Kuaishou Auto-Publisher Settings
     "watch_folder_enabled": False,
