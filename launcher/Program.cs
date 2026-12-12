@@ -45,36 +45,42 @@ namespace KsVideoFactoryLauncher
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "KsDouyinAiVideoFactory_SingleInstance", out createdNew))
             {
+                if (!EnsureBackendAlive())
+                {
+                    return;
+                }
+
                 if (!createdNew)
                 {
                     OpenDesktopWindow();
                     return;
                 }
 
-                if (!IsServerAlive())
-                {
-                    if (!StartBackendProcess())
-                    {
-                        MessageBox.Show(
-                            "未找到 Python 3 运行环境，请确认已安装 Python 3.10+ 并加入系统 PATH。",
-                            "带货发财树 AI",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Error
-                        );
-                        return;
-                    }
-
-                    for (int i = 0; i < 40; i++)
-                    {
-                        if (IsServerAlive()) break;
-                        Thread.Sleep(300);
-                    }
-                }
-
                 SetupTrayIcon();
                 OpenDesktopWindow();
                 Application.Run();
             }
+        }
+
+        private static bool EnsureBackendAlive()
+        {
+            if (IsServerAlive()) return true;
+            if (!StartBackendProcess())
+            {
+                MessageBox.Show(
+                    "未找到 Python 3 运行环境，请确认已安装 Python 3.10+ 并加入系统 PATH。",
+                    "带货发财树 AI",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+                return false;
+            }
+            for (int i = 0; i < 45; i++)
+            {
+                if (IsServerAlive()) return true;
+                Thread.Sleep(300);
+            }
+            return IsServerAlive();
         }
 
         private static bool IsServerAlive()
@@ -278,7 +284,7 @@ namespace KsVideoFactoryLauncher
             catch { }
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("🎬 打开带货 AI 工作台界面", null, (s, e) => OpenDesktopWindow());
+            menu.Items.Add("🎬 打开带货 AI 工作台界面", null, (s, e) => { if (EnsureBackendAlive()) OpenDesktopWindow(); });
             menu.Items.Add("📂 打开默认素材工作文件夹", null, (s, e) =>
             {
                 string workDir = Path.Combine(_baseDir, @"workspace\input");
