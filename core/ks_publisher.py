@@ -9,6 +9,8 @@ from typing import Any, Dict, List, Optional
 from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
+from .file_workflow import list_videos, matching_images
+from .publish_ledger import publish_ledger
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
 
@@ -201,18 +203,7 @@ class KuaishouPublisherManager:
         return {"ok": True, "account": clean_acc}
 
     def collect_latest_batch_records(self, batch_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
-        """Reads video records from latest completed batch, working folder (`制作成功/` or root), or legacy output dir."""
-        from .file_workflow import list_videos
-        from .pipeline import job_manager
-
-        # 1. Prefer exact finished records from the most recent batch run in memory
-        st = job_manager.get_status()
-        if st.get("results"):
-            valid_recs = [r for r in st["results"] if r.get("output_path") and Path(r["output_path"]).is_file()]
-            if valid_recs:
-                return valid_recs
-
-        # 2. Otherwise inspect explicit batch_dir or configured work_folder
+        """2.1V Fix F05: Scans full working folder / 制作成功 (NEVER truncated by UI results[-120:]!)."""
         cfg = load_config()
         target_dir = batch_dir
         if target_dir is None or not target_dir.exists():
@@ -244,10 +235,11 @@ class KuaishouPublisherManager:
             txt_p = mp4.with_suffix(".txt")
             caption = txt_p.read_text(encoding="utf-8").strip() if txt_p.exists() else mp4.stem
             parts = mp4.stem.split("_")
-            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit()) else idx_map.get(mp4.name, "")
+            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit() and len(parts[0]) >= 6) else idx_map.get(mp4.name, "")
             records.append({
                 "output_path": str(mp4),
                 "filename": mp4.name,
+                "title": mp4.stem.split("_")[-1][:26],
                 "full_caption": caption,
                 "product_kw": prod_kw,
             })
@@ -260,16 +252,31 @@ class KuaishouPublisherManager:
     ) -> Dict[str, Any]:
         cfg = load_config()
         acc = sanitize_filename(account_name or cfg.get("ks_default_account", "默认快手号1"), 28)
-        items = records if records is not None else self.collect_latest_batch_records()
-        if not items:
-            return {"ok": False, "error": "没有找到待上传的成片视频，请先执行一次批量生产。"}
+
+        if publish_ledger.has_unknown_lock("kuaishou", acc):
+            return {"ok": False, "error": f"账号【{acc}】存在上次提交后结果未知(UNKNOWN)的任务，请先在快手后台核对后再继续，防止重复发布。"}
+
+        source_recs = records if records is not None else self.collect_latest_batch_records()
+        for r in source_recs:
+            publish_ledger.enqueue_if_new(
+                platform="kuaishou",
+                uid=acc,
+                output_path=r["output_path"],
+                title=r.get("title") or "",
+                full_caption=r.get("full_caption") or "",
+                product_kw=str(r.get("product_kw") or ""),
+                creative_id=r.get("creative_id"),
+            )
 
         max_cnt = max(0, int(cfg.get("ks_max_publish_count", 20) or 0))
-        if max_cnt > 0 and len(items) > max_cnt:
-            items = items[:max_cnt]
+        items = publish_ledger.claim_batch("kuaishou", acc, limit=max_cnt)
+        if not items:
+            counts = publish_ledger.get_counts("kuaishou", acc)
+            return {"ok": False, "error": f"账号【{acc}】没有新的待发视频（账本统计: {counts}，已发过或待复核的视频会自动防重跳过）。"}
 
         with self._lock:
             if self.publishing or self.login_open:
+                publish_ledger.release_unstarted(items)
                 return {"ok": False, "error": "当前已有快手浏览器任务正在运行中。"}
             self.publishing = True
             self.stop_requested = False
@@ -307,11 +314,15 @@ class KuaishouPublisherManager:
 
                 for idx, rec in enumerate(items, start=1):
                     if self.stop_requested:
-                        self.log("⏹ 已按请求中止后续视频发布。")
+                        publish_ledger.release_unstarted(items[idx - 1 :])
+                        self.log("⏹ 已按请求中止后续视频发布（未发任务已放回 SQLite 待发队列）。")
                         break
 
+                    job_id = int(rec["id"])
+                    job_tok = str(rec["token"])
                     mp4_path = Path(rec["output_path"])
                     if not mp4_path.exists():
+                        publish_ledger.mark_state(job_id, "REVIEW", "成片文件不存在")
                         with self._lock:
                             self.failed += 1
                         self.log(f"❌ [{idx}/{len(items)}] 文件不存在: {mp4_path}")
@@ -351,7 +362,19 @@ class KuaishouPublisherManager:
                                 else:
                                     page.keyboard.type(token, delay=15)
 
-                        # Product Yellow-Cart Auto Matching (关联商品 / 一键智能匹配)
+                        # Upload matching cover image if Kuaishou exposes an image input
+                        covers = matching_images(mp4_path)
+                        if covers:
+                            img_inp = page.locator('input[type="file"][accept*="image"]').first
+                            if img_inp.count() > 0:
+                                try:
+                                    img_inp.set_input_files(str(covers[0]))
+                                    self.log(f"🖼️ 已尝试同步上传同名封面: {covers[0].name}")
+                                    page.wait_for_timeout(1000)
+                                except Exception:
+                                    pass
+
+                        # Product Yellow-Cart Auto Matching (2.1V Fix F03: Abort auto-publish if mount requested & failed!)
                         prod_kw = default_kw
                         if not prod_kw and auto_match:
                             prod_kw = extract_product_search_keyword(
@@ -361,12 +384,13 @@ class KuaishouPublisherManager:
                                 indexed_kw=str(rec.get("product_kw") or ""),
                             )
                             if prod_kw:
-                                self.log(f"🧠 AI 自动识别本条商品搜索词: 【{prod_kw}】")
+                                self.log(f"🧠 自动识别本条商品搜索词: 【{prod_kw}】")
                         elif not prod_kw:
                             prod_kw = str(rec.get("product_kw") or "").strip()
 
+                        mounted_ok = True
                         if prod_kw:
-                            self._try_mount_kuaishou_product(page, prod_kw)
+                            mounted_ok = self._try_mount_kuaishou_product(page, prod_kw)
 
                         # Wait for video upload completion (up to 180s)
                         self.log("⏳ 正在等待快手云端转码/上传完成...")
@@ -382,23 +406,39 @@ class KuaishouPublisherManager:
                         if not ready:
                             raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
 
+                        if prod_kw and not mounted_ok and auto_click_pub:
+                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂")
+                            with self._lock:
+                                self.failed += 1
+                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！")
+                            continue
+
                         if auto_click_pub:
+                            if not publish_ledger.mark_submitting(job_id, job_tok):
+                                raise RuntimeError("账本租约已失效，停止重复提交")
                             pub_btn.click()
-                            page.wait_for_timeout(4000)
-                            with self._lock:
-                                self.completed += 1
-                            self.log(f"✅ [{idx}/{len(items)}] 快手自动发布成功: {mp4_path.name}")
+                            page.wait_for_timeout(4500)
+                            if page.locator('text=/发布成功|已提交|作品管理/').count() > 0 or "publish/video" not in page.url:
+                                publish_ledger.mark_state(job_id, "ACCEPTED", "快手页面确认已受理")
+                                with self._lock:
+                                    self.completed += 1
+                                self.log(f"✅ [{idx}/{len(items)}] 快手已受理发布: {mp4_path.name}")
+                            else:
+                                publish_ledger.mark_state(job_id, "UNKNOWN", "已点击发布但未读到明确回执，需人工核对")
+                                self.log(f"⚠️ [{idx}/{len(items)}] 已点击发布但未检测到明确回执，已标为 UNKNOWN 锁定防重发。")
                         else:
+                            publish_ledger.mark_state(job_id, "WAIT_HUMAN", "半自动模式已填好表单，等待人工核对点击发布")
                             with self._lock:
                                 self.completed += 1
-                            self.log(f"✅ [{idx}/{len(items)}] 已填好视频/标题/挂车（半自动确认模式，请在窗口点击发布）")
-                            page.wait_for_timeout(8000)
+                            self.log(f"📝 [{idx}/{len(items)}] 已填好视频/标题/挂车（半自动模式 WAIT_HUMAN，请在浏览器核对后手动点击发布）")
+                            page.wait_for_timeout(10000)
 
                         if idx < len(items) and not self.stop_requested:
                             self.log(f"🕒 防刷屏间隔等待 {interval_sec} 秒后继续下一条...")
                             time.sleep(interval_sec)
 
                     except Exception as item_err:
+                        publish_ledger.mark_state(job_id, "REVIEW", str(item_err)[:180])
                         with self._lock:
                             self.failed += 1
                         self.log(f"❌ [{idx}/{len(items)}] 上传异常: {str(item_err)[:160]}")
@@ -414,15 +454,15 @@ class KuaishouPublisherManager:
             with self._lock:
                 self.publishing = False
 
-    def _try_mount_kuaishou_product(self, page: Any, prod_kw: str) -> None:
-        """Clicks Kuaishou's product association entry, searches keyword/ID (shelf & distribution library), and selects best match."""
+    def _try_mount_kuaishou_product(self, page: Any, prod_kw: str) -> bool:
+        """Clicks Kuaishou's product association entry, searches keyword/ID (shelf & distribution library), and returns True if mounted."""
         try:
             add_prod_loc = page.locator(
                 'text=/关联商品|添加商品|挂载商品|小黄车|带货商品|商品链接/'
             ).first
             if add_prod_loc.count() == 0:
-                self.log("ℹ️ 当前快手页面未显示【关联商品/小黄车】入口（请先在手机快手开通达人带货小黄车权限），已跳过挂车。")
-                return
+                self.log("ℹ️ 当前快手页面未显示【关联商品/小黄车】入口（请先在手机快手开通达人带货小黄车权限）。")
+                return False
             add_prod_loc.click()
             page.wait_for_timeout(1800)
 
@@ -436,7 +476,6 @@ class KuaishouPublisherManager:
                     page.keyboard.press("Backspace")
                     search_inp.fill(keyword)
                     page.keyboard.press("Enter")
-                    # Also click explicit search button if present
                     sbtn = page.locator('button:has-text("搜索"), button:has-text("查询")').last
                     if sbtn.count() > 0:
                         try:
@@ -445,7 +484,6 @@ class KuaishouPublisherManager:
                             pass
                     page.wait_for_timeout(2000)
 
-                # Prefer direct "添加"/"选择"/"关联" action button on first result row, or checkbox/radio
                 row_add = page.locator(
                     '.ant-modal button:has-text("添加"), .ant-modal button:has-text("选择"), '
                     '[class*="modal"] button:has-text("添加"), [class*="drawer"] button:has-text("添加")'
@@ -478,9 +516,8 @@ class KuaishouPublisherManager:
 
             if _do_search_and_pick(prod_kw):
                 self.log(f"🛒 已一键自动匹配并挂载快手小黄车商品: 【{prod_kw}】")
-                return
+                return True
 
-            # If shelf didn't have it, try switching to Kuaishou's distribution library tab ("选品库" / "快分销" / "全部商品")
             dist_tab = page.locator('text=/选品库|快分销|好物联盟|商品库|全部商品/').first
             if dist_tab.count() > 0:
                 try:
@@ -488,20 +525,21 @@ class KuaishouPublisherManager:
                     page.wait_for_timeout(1400)
                     if _do_search_and_pick(prod_kw):
                         self.log(f"🛒 已从快手选品库一键搜索并挂载商品: 【{prod_kw}】")
-                        return
+                        return True
                 except Exception:
                     pass
 
-            # Close modal cleanly if nothing matched so video upload can still continue or wait for manual pick
             close_btn = page.locator('.ant-modal-close, button:has-text("取消")').last
             if close_btn.count() > 0:
                 try:
                     close_btn.click()
                 except Exception:
                     pass
-            self.log(f"ℹ️ 快手橱窗/选品库中未搜到【{prod_kw}】，已跳过自动挂车（建议先把同款商品加入快手橱窗）。")
+            self.log(f"ℹ️ 快手橱窗/选品库中未搜到【{prod_kw}】。")
+            return False
         except Exception as e:
-            self.log(f"ℹ️ 自动挂小黄车跳过 ({str(e)[:80]})")
+            self.log(f"ℹ️ 自动挂小黄车异常 ({str(e)[:80]})")
+            return False
 
 
 ks_publisher = KuaishouPublisherManager()

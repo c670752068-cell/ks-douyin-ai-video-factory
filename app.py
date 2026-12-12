@@ -15,12 +15,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.asr_llm import test_api_connections
-from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, save_config
+from core.budget_guard import budget_guard
+from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
 from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
+from core.publish_ledger import publish_ledger
 from core.tb_publisher import tb_publisher
 
 ensure_dirs()
@@ -196,6 +198,7 @@ def api_env() -> Dict[str, Any]:
         "queue_count": len(job_manager.folder_queue),
         "ks_accounts": ks_publisher.list_accounts(),
         "tb_accounts": tb_publisher.list_accounts(),
+        "budget_today": budget_guard.get_today_summary(),
     }
 
 
@@ -204,7 +207,7 @@ def api_get_config() -> Dict[str, Any]:
     cfg = load_config()
     if not cfg.get("work_folder") or not Path(cfg["work_folder"]).is_dir():
         cfg["work_folder"] = str(INPUT_DIR)
-    return cfg
+    return redact_config_for_ui(cfg)
 
 
 @app.post("/api/config")
@@ -215,7 +218,7 @@ def api_save_config(payload: Dict[str, Any]) -> Dict[str, Any]:
         wf,
         lambda: bool(job_manager.start_batch(str(wf)).get("ok")),
     )
-    return {"ok": True, "config": updated}
+    return {"ok": True, "config": redact_config_for_ui(updated)}
 
 
 @app.post("/api/test_keys")
@@ -401,6 +404,21 @@ def api_media(path: str = Query(..., description="Absolute local path to video o
         raise HTTPException(status_code=400, detail="Invalid file path")
     if not p.is_file() or p.suffix.lower() not in (VIDEO_EXTS | IMAGE_EXTS):
         raise HTTPException(status_code=404, detail="Media file not found")
+
+    # 2.1V Fix F12: Restrict media streaming strictly to workspace, current work_folder, active folder, or queued folders!
+    allowed_roots = [BASE_DIR.resolve(), _resolve_work_folder().resolve()]
+    if job_manager.active_work_folder:
+        try:
+            allowed_roots.append(Path(job_manager.active_work_folder).resolve())
+        except OSError:
+            pass
+    for qi in job_manager.folder_queue:
+        try:
+            allowed_roots.append(Path(qi["folder"]).resolve())
+        except OSError:
+            pass
+    if not any(root == p or root in p.parents for root in allowed_roots):
+        raise HTTPException(status_code=403, detail="Access outside authorized work folders denied")
     return FileResponse(str(p))
 
 

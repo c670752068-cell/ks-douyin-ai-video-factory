@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from .budget_guard import HardQuotaCircuitError, budget_guard, classify_api_error, estimate_micro_yuan
 from .config import VOICES_DIR, load_config, resolve_alibaba_base_url, save_config
 from .ffmpeg_utils import get_ffmpeg_path, probe_media
 
@@ -508,25 +509,42 @@ def synthesize_script_and_subtitles(
     raw_audio = work_dir / "voice_full_raw"
     word_events: List[Tuple[float, float, str]] = []
     synth_ok = False
+    actual_provider = "edge"
 
-    # 0. Alibaba Flagship Qwen-Audio-3.0-TTS-Plus (Included in user's sk-sp Token Plan for ¥0!)
+    # 0. Alibaba Flagship Qwen-Audio-3.0-TTS-Plus (with pre-call budget reservation & circuit breaker!)
     if tts_provider == "qwen3_tts":
         ali_key = (cfg.get("dashscope_api_key") or "").strip()
-        if ali_key:
-            try:
-                raw_audio = work_dir / "voice_full.wav"
-                _synth_qwen3_tts_plus(
-                    full_text=full_paragraph,
-                    api_key=ali_key,
-                    configured_base_url=cfg.get("dashscope_base_url", "auto"),
-                    persona_key=cfg.get("qwen3_persona", "auto_match"),
-                    out_audio=raw_audio,
-                    rng=r,
-                )
-                synth_ok = True
-            except Exception as e:
-                print(f"[TTS] Qwen3-TTS fallback notice: {e}")
-                synth_ok = False
+        if ali_key and not budget_guard.check_circuit():
+            tts_req_id = f"tts_{uuid.uuid4().hex[:10]}"
+            billed_chars = sum(2 if ord(ch) > 127 else 1 for ch in full_paragraph)
+            upper_micro = estimate_micro_yuan(0, 0, billed_chars + 16)
+            resv = budget_guard.reserve(
+                request_id=tts_req_id,
+                creative=work_dir.name,
+                upper_micro=upper_micro,
+                stage="qwen3_tts",
+                daily_yuan=float(cfg.get("daily_budget_yuan", 60.0)),
+                per_creative_yuan=float(cfg.get("per_video_limit_yuan", 0.30)),
+            )
+            if resv == "RESERVED":
+                try:
+                    raw_audio = work_dir / "voice_full.wav"
+                    _synth_qwen3_tts_plus(
+                        full_text=full_paragraph,
+                        api_key=ali_key,
+                        configured_base_url=cfg.get("dashscope_base_url", "auto"),
+                        persona_key=cfg.get("qwen3_persona", "girl_excited"),
+                        out_audio=raw_audio,
+                        rng=r,
+                    )
+                    budget_guard.settle(tts_req_id, estimate_micro_yuan(0, 0, billed_chars))
+                    synth_ok = True
+                    actual_provider = "qwen3_tts"
+                except Exception as e:
+                    if classify_api_error(e) in ("OPEN_QUOTA_CIRCUIT", "PAUSE_CREDENTIAL"):
+                        budget_guard.trip_circuit(str(e)[:150])
+                    print(f"[TTS] Qwen3-TTS fallback notice: {e}")
+                    synth_ok = False
 
     # 1. 1:1 Zero-Shot Influencer Voice Cloning (CosyVoice2-0.5B Base64)
     if not synth_ok and tts_provider == "clone_cosy2":
@@ -554,6 +572,7 @@ def synthesize_script_and_subtitles(
                     out_mp3=raw_audio,
                 )
                 synth_ok = True
+                actual_provider = "clone_cosy2"
 
     # 2. ByteDance Volcengine Doubao Hot Voices
     if not synth_ok and tts_provider == "doubao":
@@ -571,6 +590,7 @@ def synthesize_script_and_subtitles(
                 out_mp3=raw_audio,
             )
             synth_ok = True
+            actual_provider = "doubao"
 
     # 3. Alibaba Bailian Standard CosyVoice v2
     if not synth_ok and tts_provider == "cosyvoice":
@@ -587,6 +607,7 @@ def synthesize_script_and_subtitles(
                     out_mp3=raw_audio,
                 )
                 synth_ok = True
+                actual_provider = "cosyvoice"
             except Exception:
                 synth_ok = False
 
@@ -599,12 +620,11 @@ def synthesize_script_and_subtitles(
             _synth_full_edge_with_word_boundaries(full_paragraph, chosen_voice, rate_str, raw_audio)
         )
 
-    # Convert to clean 44.1kHz mono WAV (and subtly adjust tempo if Qwen3-TTS and speed > 1.05)
+    # Convert to clean 44.1kHz mono WAV (2.1V Fix F11: ONLY apply atempo when actual_provider == qwen3_tts!)
     ffmpeg = get_ffmpeg_path()
     merged_wav = work_dir / "voice_merged.wav"
     af_filters = ["aresample=44100", "aformat=sample_fmts=s16:channel_layouts=mono"]
-    if tts_provider == "qwen3_tts" and abs(speed_float - 1.0) >= 0.04:
-        # Gentle natural tempo boost (e.g. 1.07x) without pitch distortion via FFmpeg atempo!
+    if actual_provider == "qwen3_tts" and abs(speed_float - 1.0) >= 0.04:
         gentle_tempo = round(1.0 + (speed_float - 1.0) * 0.55, 3)
         gentle_tempo = max(0.85, min(1.25, gentle_tempo))
         af_filters.insert(0, f"atempo={gentle_tempo}")

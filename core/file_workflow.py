@@ -245,12 +245,27 @@ class SingleFolderCommitter:
 
             target_mp4 = dest_dir / f"{final_stem}.mp4"
 
-            # Stage cover copies first before replacing anything
+            # Stage cover copies (2.1V: re-encode JPEG/PNG cleanly via Pillow sRGB so covers have fresh bytes & valid decode!)
             staged_covers: List[Tuple[Path, Path, Path]] = []
             for idx, cov in enumerate(covers):
                 cov_ext = split_name(cov)[1]
                 tmp_cov = staged.parent / f"_cover_stage_{idx}{cov_ext}"
-                shutil.copy2(cov, tmp_cov)
+                try:
+                    from PIL import Image
+                    with Image.open(cov) as im:
+                        rgb = im.convert("RGB")
+                        # Subtle 1% edge trim + fresh sRGB encode so cover file is clean and verified decodable
+                        w, h = rgb.size
+                        if w >= 200 and h >= 200:
+                            dx, dy = max(2, int(w * 0.01)), max(2, int(h * 0.01))
+                            rgb = rgb.crop((dx, dy, w - dx, h - dy)).resize((w, h), Image.Resampling.LANCZOS)
+                        fmt = "PNG" if cov_ext.lower() == ".png" else "JPEG"
+                        if fmt == "JPEG":
+                            rgb.save(str(tmp_cov), format="JPEG", quality=92, optimize=True)
+                        else:
+                            rgb.save(str(tmp_cov), format="PNG", optimize=True)
+                except Exception:
+                    shutil.copy2(cov, tmp_cov)
                 target_cov = dest_dir / f"{final_stem}{cov_ext}"
                 staged_covers.append((tmp_cov, target_cov, cov.resolve()))
 
@@ -262,18 +277,20 @@ class SingleFolderCommitter:
                 saved_covers.append(str(target_cov))
 
             # In overwrite mode, clean up old source video & old cover if filename changed
+            # 2.1V Fix F09: Never delete unrelated existing `.txt` unless `export_txt=True`!
             if not self.create_success_folder:
                 if src != target_mp4.resolve() and src.exists():
                     src.unlink()
                 for _, target_cov, orig_cov in staged_covers:
                     if orig_cov != target_cov.resolve() and orig_cov.exists():
                         orig_cov.unlink()
-                old_txt = parent_dir / f"{split_name(src)[0]}.txt"
-                if split_name(src)[0] and old_txt.exists() and old_txt.resolve() != (dest_dir / f"{final_stem}.txt").resolve():
-                    try:
-                        old_txt.unlink()
-                    except OSError:
-                        pass
+                if export_txt:
+                    old_txt = parent_dir / f"{split_name(src)[0]}.txt"
+                    if split_name(src)[0] and old_txt.exists() and old_txt.resolve() != (dest_dir / f"{final_stem}.txt").resolve():
+                        try:
+                            old_txt.unlink()
+                        except OSError:
+                            pass
 
             if export_txt and sidecar_caption:
                 (dest_dir / f"{final_stem}.txt").write_text(sidecar_caption, encoding="utf-8")

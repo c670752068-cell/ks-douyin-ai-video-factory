@@ -10,6 +10,7 @@ from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, TB_ACCOUNTS_DIR, load_config
 from .file_workflow import list_videos, matching_images
 from .ks_publisher import extract_product_search_keyword
+from .publish_ledger import publish_ledger
 
 TB_HOME_URL = "https://creator.guanghe.taobao.com/page/"
 TB_VIDEO_PUBLISH_URL = "https://creator.guanghe.taobao.com/page/publish/video"
@@ -111,15 +112,7 @@ class TaobaoGuanghePublisherManager:
         return {"ok": True, "account": clean_acc}
 
     def collect_latest_batch_records(self, batch_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
-        """Reads video records from latest completed batch or current working folder (`制作成功/` or root)."""
-        from .pipeline import job_manager
-
-        st = job_manager.get_status()
-        if st.get("results"):
-            valid_recs = [r for r in st["results"] if r.get("output_path") and Path(r["output_path"]).is_file()]
-            if valid_recs:
-                return valid_recs
-
+        """2.1V Fix F05: Scans full working folder / 制作成功 (NEVER truncated by UI results[-120:]!)."""
         cfg = load_config()
         target_dir = batch_dir
         if target_dir is None or not target_dir.exists():
@@ -151,7 +144,7 @@ class TaobaoGuanghePublisherManager:
             txt_p = mp4.with_suffix(".txt")
             caption = txt_p.read_text(encoding="utf-8").strip() if txt_p.exists() else mp4.stem
             parts = mp4.stem.split("_")
-            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit()) else idx_map.get(mp4.name, "")
+            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit() and len(parts[0]) >= 6) else idx_map.get(mp4.name, "")
             records.append({
                 "output_path": str(mp4),
                 "filename": mp4.name,
@@ -168,16 +161,31 @@ class TaobaoGuanghePublisherManager:
     ) -> Dict[str, Any]:
         cfg = load_config()
         acc = sanitize_filename(account_name or cfg.get("tb_default_account", "默认淘宝逛逛号1"), 28)
-        items = records if records is not None else self.collect_latest_batch_records()
-        if not items:
-            return {"ok": False, "error": "没有找到待上传的成片视频，请先选择包含成品视频的工作文件夹。"}
+
+        if publish_ledger.has_unknown_lock("taobao", acc):
+            return {"ok": False, "error": f"淘宝号【{acc}】存在上次提交后结果未知(UNKNOWN)的任务，请先在光合后台核对后再继续。"}
+
+        source_recs = records if records is not None else self.collect_latest_batch_records()
+        for r in source_recs:
+            publish_ledger.enqueue_if_new(
+                platform="taobao",
+                uid=acc,
+                output_path=r["output_path"],
+                title=r.get("title") or "",
+                full_caption=r.get("full_caption") or "",
+                product_kw=str(r.get("product_kw") or ""),
+                creative_id=r.get("creative_id"),
+            )
 
         max_cnt = max(0, int(cfg.get("tb_max_publish_count", 20) or 0))
-        if max_cnt > 0 and len(items) > max_cnt:
-            items = items[:max_cnt]
+        items = publish_ledger.claim_batch("taobao", acc, limit=max_cnt)
+        if not items:
+            counts = publish_ledger.get_counts("taobao", acc)
+            return {"ok": False, "error": f"淘宝号【{acc}】没有新的待发视频（账本统计: {counts}，已发过或待复核的视频会自动防重跳过）。"}
 
         with self._lock:
             if self.publishing or self.login_open:
+                publish_ledger.release_unstarted(items)
                 return {"ok": False, "error": "当前已有淘宝光合浏览器任务正在运行中。"}
             self.publishing = True
             self.stop_requested = False
@@ -262,11 +270,15 @@ class TaobaoGuanghePublisherManager:
 
                 for idx, rec in enumerate(items, start=1):
                     if self.stop_requested:
-                        self.log("⏹ 已按请求中止后续淘宝光合上传任务。")
+                        publish_ledger.release_unstarted(items[idx - 1 :])
+                        self.log("⏹ 已按请求中止后续淘宝光合上传任务（未发任务已放回 SQLite 待发队列）。")
                         break
 
+                    job_id = int(rec["id"])
+                    job_tok = str(rec["token"])
                     mp4_path = Path(rec["output_path"])
                     if not mp4_path.exists():
+                        publish_ledger.mark_state(job_id, "REVIEW", "成片文件不存在")
                         with self._lock:
                             self.failed += 1
                         self.log(f"❌ [{idx}/{len(items)}] 文件不存在: {mp4_path}")
@@ -349,8 +361,9 @@ class TaobaoGuanghePublisherManager:
                         elif not prod_kw:
                             prod_kw = str(rec.get("product_kw") or "").strip()
 
+                        mounted_ok = True
                         if prod_kw:
-                            self._try_mount_taobao_product(page, prod_kw)
+                            mounted_ok = self._try_mount_taobao_product(page, prod_kw)
 
                         # 5. Wait for video upload/transcode completion
                         self.log("⏳ 正在等待淘宝光合视频上传转码就绪...")
@@ -368,17 +381,32 @@ class TaobaoGuanghePublisherManager:
                         if not ready:
                             raise RuntimeError("等待淘宝视频上传就绪超时，请在窗口内检查上传状态。")
 
-                        if auto_click_pub:
-                            pub_btn.click()
-                            page.wait_for_timeout(4000)
+                        if prod_kw and not mounted_ok and auto_click_pub:
+                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂载淘宝宝贝[{prod_kw}]，已拦截自动发布")
                             with self._lock:
-                                self.completed += 1
-                            self.log(f"✅ [{idx}/{len(items)}] 淘宝光合自动发布成功: {mp4_path.name}")
+                                self.failed += 1
+                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载淘宝宝贝【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！")
+                            continue
+
+                        if auto_click_pub:
+                            if not publish_ledger.mark_submitting(job_id, job_tok):
+                                raise RuntimeError("账本租约已失效，停止重复提交")
+                            pub_btn.click()
+                            page.wait_for_timeout(4500)
+                            if page.locator('text=/发布成功|提交成功|作品管理/').count() > 0 or "publish/video" not in page.url:
+                                publish_ledger.mark_state(job_id, "ACCEPTED", "淘宝光合页面确认已受理")
+                                with self._lock:
+                                    self.completed += 1
+                                self.log(f"✅ [{idx}/{len(items)}] 淘宝光合已受理发布: {mp4_path.name}")
+                            else:
+                                publish_ledger.mark_state(job_id, "UNKNOWN", "已点击发布但未检测到明确回执，需人工核对")
+                                self.log(f"⚠️ [{idx}/{len(items)}] 已点击发布但未检测到明确回执，已标为 UNKNOWN 锁定防重发。")
                         else:
+                            publish_ledger.mark_state(job_id, "WAIT_HUMAN", "半自动模式已填好表单，等待人工核对点击发布")
                             with self._lock:
                                 self.completed += 1
                             self.log(
-                                f"✅ [{idx}/{len(items)}] 已填好视频/标题/宝贝（半自动核对模式，请在浏览器核对后手动点发布；等待 12 秒）"
+                                f"📝 [{idx}/{len(items)}] 已填好视频/标题/宝贝（半自动模式 WAIT_HUMAN，请在浏览器核对后手动点发布；等待 12 秒）"
                             )
                             page.wait_for_timeout(12000)
 
@@ -387,6 +415,7 @@ class TaobaoGuanghePublisherManager:
                             time.sleep(interval_sec)
 
                     except Exception as item_err:
+                        publish_ledger.mark_state(job_id, "REVIEW", str(item_err)[:180])
                         with self._lock:
                             self.failed += 1
                         self.log(f"❌ [{idx}/{len(items)}] 淘宝光合上传异常: {str(item_err)[:160]}")
@@ -402,16 +431,16 @@ class TaobaoGuanghePublisherManager:
             with self._lock:
                 self.publishing = False
 
-    def _try_mount_taobao_product(self, page: Any, prod_kw: str) -> None:
-        """Clicks Taobao Guanghe '添加宝贝/关联商品', searches `prod_kw`, and mounts the top matching item."""
+    def _try_mount_taobao_product(self, page: Any, prod_kw: str) -> bool:
+        """Clicks Taobao Guanghe '添加宝贝/关联商品', searches `prod_kw`, and returns True if mounted."""
         try:
             add_btn = page.locator(
                 'button:has-text("添加宝贝"), button:has-text("添加商品"), button:has-text("关联商品"), '
                 'button:has-text("选择宝贝"), text=/添加宝贝|添加商品|关联商品|同款挂品|挂载商品/'
             ).first
             if add_btn.count() == 0:
-                self.log("ℹ️ 当前页面未找到【添加宝贝/关联商品】入口，已跳过自动挂品。")
-                return
+                self.log("ℹ️ 当前页面未找到【添加宝贝/关联商品】入口。")
+                return False
             add_btn.click()
             page.wait_for_timeout(1800)
 
@@ -434,7 +463,6 @@ class TaobaoGuanghePublisherManager:
                             pass
                     page.wait_for_timeout(2200)
 
-                # Try direct "添加"/"选择"/"挂载" button inside modal/drawer
                 row_add = page.locator(
                     '[class*="modal"] button:has-text("添加"), [class*="modal"] button:has-text("选择"), '
                     '[class*="dialog"] button:has-text("添加"), [class*="drawer"] button:has-text("添加"), '
@@ -454,7 +482,6 @@ class TaobaoGuanghePublisherManager:
                             pass
                     return True
 
-                # Try checkbox / radio selection
                 item_chk = page.locator(
                     '[class*="dialog"] input[type="checkbox"], [class*="modal"] input[type="checkbox"], '
                     '[class*="drawer"] input[type="checkbox"], [class*="next-checkbox"] input'
@@ -473,9 +500,8 @@ class TaobaoGuanghePublisherManager:
 
             if _search_and_pick(prod_kw):
                 self.log(f"🛒 已在淘宝光合平台一键自动匹配并挂载宝贝：【{prod_kw}】")
-                return
+                return True
 
-            # Switch to Taobao full catalog / 高佣选品 tab if default tab (已购/收藏) had no match
             catalog_tab = page.locator('text=/淘宝联盟|选品库|全网商品|找同款|高佣商品|商品库/').first
             if catalog_tab.count() > 0:
                 try:
@@ -483,7 +509,7 @@ class TaobaoGuanghePublisherManager:
                     page.wait_for_timeout(1400)
                     if _search_and_pick(prod_kw):
                         self.log(f"🛒 已从淘宝选品库一键搜索并挂载宝贝：【{prod_kw}】")
-                        return
+                        return True
                 except Exception:
                     pass
 
@@ -493,9 +519,11 @@ class TaobaoGuanghePublisherManager:
                     close_btn.click()
                 except Exception:
                     pass
-            self.log(f"ℹ️ 淘宝选品弹窗中未搜到【{prod_kw}】，已跳过挂品（可在浏览器中手动挑选同款宝贝）。")
+            self.log(f"ℹ️ 淘宝选品弹窗中未搜到【{prod_kw}】。")
+            return False
         except Exception as e:
-            self.log(f"ℹ️ 淘宝自动挂宝贝跳过 ({str(e)[:80]})")
+            self.log(f"ℹ️ 淘宝自动挂宝贝异常 ({str(e)[:80]})")
+            return False
 
 
 tb_publisher = TaobaoGuanghePublisherManager()

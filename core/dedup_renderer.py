@@ -341,7 +341,7 @@ def render_dedup_video(
         local_ass.write_bytes(ass_subtitle_path.read_bytes())
 
     blur_shield = bool(cfg.get("enable_bottom_blur_shield", True))
-    if protect_bottom_product and layout_info and layout_info.get("has_old_subtitle", True):
+    if protect_bottom_product and blur_shield and layout_info and layout_info.get("has_old_subtitle", True):
         # Localized frosted blur band centered directly over the original subtitle band (protects product above & below!)
         old_y_pct = float(layout_info.get("old_subtitle_y_pct", 0.78))
         # Account for slight 5% bottom crop shift
@@ -419,9 +419,11 @@ def render_dedup_video(
         text=True,
         encoding="utf-8",
         errors="ignore",
+        timeout=max(90, int(target_dur * 8)),
     )
+    used_encoder = "h264_nvenc" if caps["nvenc"] else "libx264"
     if res.returncode != 0:
-        # Automatic fallback to libx264 if NVENC session limit was exceeded under heavy concurrency
+        # Automatic fallback to libx264 ONLY if NVENC encoder initialization/session limit failed
         if caps["nvenc"] and "h264_nvenc" in cmd:
             idx_cv = cmd.index("h264_nvenc")
             fallback_cmd = cmd[: idx_cv - 1] + [
@@ -435,21 +437,24 @@ def render_dedup_video(
                 text=True,
                 encoding="utf-8",
                 errors="ignore",
+                timeout=max(120, int(target_dur * 10)),
             )
             if res2.returncode == 0:
-                return {
-                    "angle_deg": round(angle_deg, 2),
-                    "speed_factor": round(speed_factor, 3),
-                    "duration": target_dur,
-                    "encoder": "libx264",
-                    "clips_used": k_clips,
-                }
-        raise RuntimeError(f"FFmpeg 渲染失败: {(res.stderr or '')[-800:]}")
+                used_encoder = "libx264"
+            else:
+                raise RuntimeError(f"FFmpeg 渲染失败: {(res2.stderr or res.stderr or '')[-800:]}")
+        else:
+            raise RuntimeError(f"FFmpeg 渲染失败: {(res.stderr or '')[-800:]}")
+
+    # 2.1V Fix F08: Verify rendered output actually has valid video+audio streams and return REAL probed duration!
+    out_meta = probe_media(output_mp4_path)
+    if not out_meta.get("has_video") or not out_meta.get("has_audio") or out_meta.get("duration", 0.0) < 0.8:
+        raise RuntimeError(f"成品视频验收未通过（缺音视频流或时长异常）: {out_meta}")
 
     return {
         "angle_deg": round(angle_deg, 2),
         "speed_factor": round(speed_factor, 3),
-        "duration": target_dur,
-        "encoder": "h264_nvenc" if caps["nvenc"] else "libx264",
+        "duration": round(float(out_meta["duration"]), 2),
+        "encoder": used_encoder,
         "clips_used": k_clips,
     }

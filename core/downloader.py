@@ -786,7 +786,24 @@ class DownloadAndWatchManager:
         self._watch_stop = False
 
         def _watch_loop() -> None:
-            self.log(f"👀 热目录自动监听已开启，实时监控外部采集器落盘视频: {watch_dir}")
+            from .file_workflow import SKIP_SUBFOLDERS
+
+            def _is_valid_inbox_video(p: Path) -> bool:
+                if not p.is_file() or p.suffix.lower() not in {".mp4", ".mov", ".mkv"}:
+                    return False
+                if p.name.startswith(".") or p.name.endswith(".part"):
+                    return False
+                try:
+                    rel_parts = p.resolve().relative_to(watch_dir.resolve()).parts[:-1]
+                except Exception:
+                    return False
+                if len(rel_parts) > 1:
+                    return False
+                if any(part.startswith(".") or part in SKIP_SUBFOLDERS for part in rel_parts):
+                    return False
+                return True
+
+            self.log(f"👀 热目录自动监听已开启（2.1V 已隔离制作成功/失败目录防死循环）: {watch_dir}")
             known: Dict[str, int] = {}
             if self._history_path.exists():
                 try:
@@ -794,7 +811,7 @@ class DownloadAndWatchManager:
                 except Exception:
                     known = {}
             for p in watch_dir.rglob("*"):
-                if p.is_file() and p.suffix.lower() in {".mp4", ".mov", ".mkv"}:
+                if _is_valid_inbox_video(p):
                     known.setdefault(str(p.resolve()), p.stat().st_size)
 
             pending_sizes: Dict[str, int] = {}
@@ -807,7 +824,7 @@ class DownloadAndWatchManager:
 
                 ready_new: List[Path] = []
                 for p in watch_dir.rglob("*"):
-                    if not p.is_file() or p.suffix.lower() not in {".mp4", ".mov", ".mkv"}:
+                    if not _is_valid_inbox_video(p):
                         continue
                     key = str(p.resolve())
                     sz = p.stat().st_size
@@ -815,18 +832,30 @@ class DownloadAndWatchManager:
                         continue
                     if pending_sizes.get(key) == sz:
                         ready_new.append(p)
-                        known[key] = sz
                         pending_sizes.pop(key, None)
                     else:
                         pending_sizes[key] = sz
 
                 if ready_new:
-                    try:
-                        self._history_path.write_text(json.dumps(known, ensure_ascii=False, indent=2), encoding="utf-8")
-                    except Exception:
-                        pass
-                    self.log(f"🔔 监听到 {len(ready_new)} 条新落盘视频（如 {ready_new[0].name[:26]}），自动启动 AI 批量重制！")
-                    trigger_callback()
+                    self.log(f"🔔 监听到 {len(ready_new)} 条新落盘视频（如 {ready_new[0].name[:26]}），尝试启动 AI 批量重制...")
+                    started = trigger_callback()
+                    if started:
+                        for p in ready_new:
+                            try:
+                                known[str(p.resolve())] = p.stat().st_size
+                            except OSError:
+                                pass
+                        try:
+                            self._history_path.write_text(json.dumps(known, ensure_ascii=False, indent=2), encoding="utf-8")
+                        except Exception:
+                            pass
+                    else:
+                        # Batch is currently busy: keep pending so next poll picks them up without dropping!
+                        for p in ready_new:
+                            try:
+                                pending_sizes[str(p.resolve())] = p.stat().st_size
+                            except OSError:
+                                pass
 
             self.log("⏹ 热目录自动监听已关闭。")
 

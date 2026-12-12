@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
+from .budget_guard import HardQuotaCircuitError, budget_guard, classify_api_error, estimate_micro_yuan
 from .config import resolve_alibaba_base_url
 from .ffmpeg_utils import extract_audio_wav, extract_keyframes
 
@@ -49,8 +50,9 @@ def sanitize_filename(name: str, max_len: int = 48) -> str:
 def parse_product_meta_from_filename(video_path: Path, parent_group: Optional[str] = None) -> Dict[str, str]:
     stem = video_path.stem
     product_id = ""
-    m_id = re.match(r"^([A-Za-z0-9\-]{3,24})[_\-\s]+(.+)$", stem)
-    if m_id and any(ch.isdigit() for ch in m_id.group(1)):
+    # 2.1V Fix F01: Real e-commerce SKU/Item IDs are >= 6 digits; never mistake 001/012 sequence numbers for product IDs!
+    m_id = re.match(r"^(\d{6,20})[_\-\s]+(.+)$", stem)
+    if m_id:
         product_id = m_id.group(1)
         rest = m_id.group(2)
     else:
@@ -161,7 +163,12 @@ def _call_chat_with_fallback(
     max_tokens: int = 500,
     temperature: float = 0.7,
     json_mode: bool = False,
-) -> Tuple[str, str]:
+) -> Tuple[str, str, int, int]:
+    """Returns (text, model_used, prompt_tokens, completion_tokens). Trips circuit immediately on 429 quota / 401 / 403!"""
+    circuit_msg = budget_guard.check_circuit()
+    if circuit_msg:
+        raise HardQuotaCircuitError(f"熔断保护生效中（已停止重复扣费请求）：{circuit_msg}")
+
     last_err = None
     seen = []
     for m in candidate_models:
@@ -180,10 +187,17 @@ def _call_chat_with_fallback(
         try:
             resp = client.chat.completions.create(**kwargs)
             txt = (resp.choices[0].message.content or "").strip()
+            usage = getattr(resp, "usage", None)
+            p_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
+            c_tok = int(getattr(usage, "completion_tokens", 0) or 0)
             if txt:
-                return txt, m
-        except Exception:
-            # Retry without json_mode / extra_body if provider rejects optional params
+                return txt, m, p_tok, c_tok
+        except Exception as e1:
+            act = classify_api_error(e1)
+            if act in ("OPEN_QUOTA_CIRCUIT", "PAUSE_CREDENTIAL"):
+                budget_guard.trip_circuit(str(e1)[:160])
+                raise HardQuotaCircuitError(f"API 额度耗尽或密钥鉴权失败，已立即熔断（0次无效重试）：{str(e1)[:150]}") from e1
+            # Only retry without optional kwargs on parameter errors, never on quota/auth errors!
             try:
                 resp = client.chat.completions.create(
                     model=m,
@@ -192,9 +206,16 @@ def _call_chat_with_fallback(
                     temperature=temperature,
                 )
                 txt = (resp.choices[0].message.content or "").strip()
+                usage = getattr(resp, "usage", None)
+                p_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
+                c_tok = int(getattr(usage, "completion_tokens", 0) or 0)
                 if txt:
-                    return txt, m
+                    return txt, m, p_tok, c_tok
             except Exception as e2:
+                act2 = classify_api_error(e2)
+                if act2 in ("OPEN_QUOTA_CIRCUIT", "PAUSE_CREDENTIAL"):
+                    budget_guard.trip_circuit(str(e2)[:160])
+                    raise HardQuotaCircuitError(f"API 额度耗尽或密钥鉴权失败，已立即熔断：{str(e2)[:150]}") from e2
                 last_err = e2
     raise RuntimeError(f"模型调用失败 ({seen}): {last_err}")
 
@@ -265,7 +286,7 @@ def analyze_video_with_qwen_vl(
         "qwen3.8-flash",
         "qwen3.7-plus",
     ]
-    raw_txt, used_m = _call_chat_with_fallback(
+    raw_txt, used_m, _, _ = _call_chat_with_fallback(
         client,
         candidates,
         [{"role": "user", "content": content_blocks}],
@@ -364,7 +385,7 @@ def generate_kuaishou_copy(
         )
 
         for attempt in range(2):
-            raw_txt, used_m = _call_chat_with_fallback(
+            raw_txt, used_m, p_tok, c_tok = _call_chat_with_fallback(
                 client,
                 candidates,
                 [
@@ -387,6 +408,8 @@ def generate_kuaishou_copy(
                         "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#快手好物推荐", "#平价实用好物"],
                         "script_lines": lines,
                         "llm_used": used_m,
+                        "prompt_tokens": p_tok,
+                        "completion_tokens": c_tok,
                     }
 
     # Offline fallback (adapts line count to short 10s vs long 40s videos!)
@@ -408,18 +431,168 @@ def generate_kuaishou_copy(
     }
 
 
+    # 2.1V Single-Call Multimodal Vision + Copywriting (cuts LLM round-trips by 50% & reserves micro-yuan budget!)
+def analyze_and_write_copy_once(
+    video_path: Path,
+    work_dir: Path,
+    product_meta: Dict[str, str],
+    orig_transcript: str,
+    target_sec: float,
+    cfg: Dict[str, Any],
+    creative_id: str,
+    variant_idx: int = 1,
+    rng: Optional[random.Random] = None,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """
+    Combines Qwen-VL 2x2 keyframe visual inspection AND colloquial e-commerce script/title generation
+    into ONE single structured multimodal API call with pre-call micro-yuan budget reservation!
+    """
+    r = rng or random.Random()
+    dashscope_key = (cfg.get("dashscope_api_key") or "").strip()
+    provider = cfg.get("llm_provider", "qwen")
+
+    default_layout: Dict[str, Any] = {
+        "summary": "",
+        "has_old_subtitle": True,
+        "old_subtitle_y_pct": 0.78,
+        "product_at_bottom": cfg.get("ecommerce_track") == "footwear",
+        "vl_model_used": "",
+    }
+
+    if provider == "qwen" and dashscope_key and cfg.get("enable_qwen_vl", True):
+        frames = extract_keyframes(video_path, work_dir / "keyframes", count=4)
+        if frames:
+            import uuid as _uuid
+            from PIL import Image
+            from openai import OpenAI
+
+            imgs = [Image.open(fp).convert("RGB").resize((360, 640)) for fp in frames[:4]]
+            while len(imgs) < 4:
+                imgs.append(imgs[-1])
+            grid = Image.new("RGB", (720, 1280))
+            grid.paste(imgs[0], (0, 0))
+            grid.paste(imgs[1], (360, 0))
+            grid.paste(imgs[2], (0, 640))
+            grid.paste(imgs[3], (360, 640))
+            grid_path = work_dir / "keyframes" / "grid_2x2.jpg"
+            grid.save(str(grid_path), format="JPEG", quality=78)
+            b64 = base64.b64encode(grid_path.read_bytes()).decode("ascii")
+
+            req_id = f"vl_copy_{creative_id}_{_uuid.uuid4().hex[:8]}"
+            upper_micro = estimate_micro_yuan(input_tokens=3000, output_tokens=700, billed_characters=0)
+            resv = budget_guard.reserve(
+                request_id=req_id,
+                creative=creative_id,
+                upper_micro=upper_micro,
+                stage="vl_copy_once",
+                daily_yuan=float(cfg.get("daily_budget_yuan", 60.0)),
+                per_creative_yuan=float(cfg.get("per_video_limit_yuan", 0.30)),
+            )
+            if resv != "RESERVED":
+                raise HardQuotaCircuitError(f"预算护栏拦截({resv})：已达到单条或每日预算上限，停止调用云端大模型")
+
+            target_clamped = max(6.8, min(42.0, target_sec))
+            target_chars = max(24, int(round(target_clamped * 3.9)))
+            num_lines = max(2, min(11, int(round(target_chars / 11.5))))
+            style_key = str(cfg.get("copy_style") or "").strip()
+            persona = STYLE_PERSONA_MAP.get(style_key) or KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
+            track_hint = TRACK_HINT_MAP.get(str(cfg.get("ecommerce_track") or "general").strip(), TRACK_HINT_MAP["general"])
+
+            base_url = resolve_alibaba_base_url(dashscope_key, cfg.get("dashscope_base_url", "auto"))
+            client = OpenAI(api_key=dashscope_key, base_url=base_url, timeout=24.0)
+            prompt_txt = (
+                "这是同一款带货短视频按左上、右上、左下、右下拼接的4张关键帧。请一次完成看片布局分析与爆款口播文案创作，严格只输出合法 JSON：\n"
+                f"【风格角度】：{persona}\n"
+                f"【类目侧重】：{track_hint}\n"
+                f"【商品提示】：{product_meta.get('raw_hint') or product_meta.get('product_name')}\n"
+                f"【原音频参考(禁照抄)】：{orig_transcript or '依据画面真实细节创作'}\n"
+                f"【时长要求】：目标约 {target_clamped:.1f} 秒，总字数约 {target_chars} 字，按自然说话气口拆成 {num_lines} 句单行短句（每句 8~12 字，口语自然，严禁极限违禁词和编造画面未展示的参数）。\n"
+                "JSON 格式：\n"
+                "{\n"
+                '  "summary": "60字内概括画面里真实的商品名称与外观细节",\n'
+                '  "has_old_subtitle": true或false,\n'
+                '  "old_subtitle_y_pct": 0.78,\n'
+                '  "product_at_bottom": true或false(底部78%~95%是否有核心商品如穿在脚上的鞋/拖鞋),\n'
+                '  "title": "8到18字吸睛实证短标题(不含话题和表情)",\n'
+                '  "hashtags": ["#精准商品名", "#实用好物"],\n'
+                '  "script_lines": ["自然口语短句1", "自然口语短句2"]\n'
+                "}"
+            )
+            raw_txt, used_m, p_tok, c_tok = _call_chat_with_fallback(
+                client,
+                [cfg.get("qwen_vl_model", "qwen3.8-flash"), "qwen3.8-flash", "qwen3.7-plus"],
+                [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                            {"type": "text", "text": prompt_txt},
+                        ],
+                    }
+                ],
+                max_tokens=680,
+                temperature=0.45,
+                json_mode=True,
+            )
+            actual_micro = estimate_micro_yuan(p_tok or 1800, c_tok or 360, 0)
+            budget_guard.settle(req_id, actual_micro)
+
+            parsed = _parse_json_lenient(raw_txt)
+            if parsed:
+                y_pct = max(0.55, min(0.92, float(parsed.get("old_subtitle_y_pct", 0.78) or 0.78)))
+                layout = {
+                    "summary": str(parsed.get("summary", "")).strip(),
+                    "has_old_subtitle": bool(parsed.get("has_old_subtitle", True)),
+                    "old_subtitle_y_pct": y_pct,
+                    "product_at_bottom": bool(parsed.get("product_at_bottom", False)),
+                    "vl_model_used": used_m,
+                }
+                lines = [str(x).strip() for x in parsed.get("script_lines", []) if str(x).strip()]
+                title = sanitize_filename(str(parsed.get("title", "")).strip(), max_len=26)
+                tags = [str(t).strip() for t in parsed.get("hashtags", []) if str(t).strip()]
+                tags = [t if t.startswith("#") else f"#{t}" for t in tags][:3]
+                if lines and title:
+                    return layout, {
+                        "title": title,
+                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#平价实用好物"],
+                        "script_lines": lines,
+                        "llm_used": f"{used_m}(单次合体)",
+                    }
+
+    # Fallback path (e.g. DeepSeek text mode or VL disabled)
+    layout = default_layout
+    if cfg.get("enable_qwen_vl", True) and dashscope_key:
+        try:
+            layout = analyze_video_with_qwen_vl(video_path, work_dir / "vl_probe", dashscope_key, cfg)
+        except HardQuotaCircuitError:
+            raise
+        except Exception:
+            pass
+    copy_data = generate_kuaishou_copy(
+        product_meta=product_meta,
+        visual_summary=layout.get("summary", ""),
+        orig_transcript=orig_transcript,
+        target_sec=target_sec,
+        cfg=cfg,
+        variant_idx=variant_idx,
+        rng=r,
+    )
+    return layout, copy_data
+
+
 def test_api_connections(cfg: Dict[str, Any]) -> Dict[str, str]:
     results: Dict[str, str] = {}
     from openai import OpenAI
+    budget_guard.reset_circuit()
 
     ali_key = (cfg.get("dashscope_api_key") or "").strip()
     if ali_key:
         try:
             base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
             client = OpenAI(api_key=ali_key, base_url=base_url, timeout=15.0)
-            txt, used_m = _call_chat_with_fallback(
+            txt, used_m, _, _ = _call_chat_with_fallback(
                 client,
-                [cfg.get("qwen_model", "qwen3.7-plus"), "qwen3.8-flash", "qwen-plus"],
+                [cfg.get("qwen_model", "qwen3.8-flash"), "qwen3.8-flash"],
                 [{"role": "user", "content": "回复OK"}],
                 max_tokens=12,
                 temperature=0.1,

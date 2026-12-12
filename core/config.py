@@ -46,18 +46,20 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "doubao_cluster": "volcano_tts",
     "doubao_voice": "zh_female_shuangkuaisisi_emo_v2_mars_bigtts",
 
-    # Platform & Single-Folder Workflow Settings (Modeled on 发财树 AI 4.6V)
+    # Platform & Single-Folder Workflow Settings (2.1V Safe Defaults)
     "platform_preset": "kuaishou",  # "kuaishou" | "douyin"
     "work_folder": str(INPUT_DIR),
     "include_subfolders": True,  # 包含子文件夹（一层）
-    "create_success_folder": False,  # False=成功后直接覆盖原视频+同步改封面(不留备份) | True=输出到 制作成功/ 原文件不动
+    "create_success_folder": True,  # 2.1V 安全默认=True：输出到 制作成功/ 保留原文件，手动关闭才原地覆盖
     "process_qty": 0,  # 0 = 全部
     "copy_style": "seed_grass",  # "seed_grass"(种草安利风) | "promo_excited"(激动促销风) | "pain_point"(痛点实测风) | "calm_review"(品质好物风)
     "rename_only_mode": False,  # True=仅AI看画面起爆款标题重命名(保留原画面原声) | False=完整AI换声+单行字幕+无黑边消重重制
     "ecommerce_track": "general",  # "general" | "footwear" | "beauty" | "digital" | "kitchen" | "clothing"
     "open_after_complete": False,  # 完成后自动打开输出文件夹
     "move_failed_to_subfolder": False,  # False=失败时原视频和同名封面均不移动 | True=移入 制作失败/
-    "keep_product_id_prefix": True,  # 原文件名带数字商品ID前缀(如 102938_xxx)时自动保留以便挂车
+    "keep_product_id_prefix": True,  # 原文件名带>=6位数字商品ID前缀时自动保留以便挂车
+    "daily_budget_yuan": 60.0,  # 2.1V 每日AI云端调用预算上限(元)
+    "per_video_limit_yuan": 0.30,  # 2.1V 单条视频AI调用软上限(元，硬顶<1元)
     "batch_mode": "single_fission",  # "single_fission" (1对1单文件夹模式) | "multi_pool" (同款跨片混剪到制作成功)
     "variants_per_item": 1,
     "max_workers": 2,
@@ -137,8 +139,42 @@ def load_config() -> Dict[str, Any]:
     return cfg
 
 
+SECRET_CONFIG_KEYS = (
+    "dashscope_api_key",
+    "deepseek_api_key",
+    "siliconflow_api_key",
+    "bailian_tts_api_key",
+    "doubao_access_token",
+)
+
+
+def mask_secret(val: str) -> str:
+    s = (val or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 8:
+        return "****"
+    return f"{s[:6]}****{s[-4:]}"
+
+
+def redact_config_for_ui(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(cfg)
+    for k in SECRET_CONFIG_KEYS:
+        raw = str(out.get(k) or "").strip()
+        out[f"{k}_set"] = bool(raw)
+        out[k] = mask_secret(raw) if raw else ""
+    return out
+
+
 def save_config(updates: Dict[str, Any]) -> Dict[str, Any]:
     cfg = load_config()
-    cfg.update(updates)
+    cleaned = dict(updates)
+    # Never overwrite stored secrets with masked placeholders (`sk-sp-****1hAw`) returned to UI!
+    for k in SECRET_CONFIG_KEYS:
+        if k in cleaned:
+            val = str(cleaned[k] or "").strip()
+            if "****" in val:
+                cleaned.pop(k, None)
+    cfg.update(cleaned)
     CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
     return cfg

@@ -14,12 +14,14 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from .asr_llm import (
+    analyze_and_write_copy_once,
     analyze_video_with_qwen_vl,
     generate_kuaishou_copy,
     parse_product_meta_from_filename,
     sanitize_filename,
     transcribe_local_whisper,
 )
+from .budget_guard import HardQuotaCircuitError, budget_guard
 from .config import INPUT_DIR, TEMP_DIR, load_config, save_config
 from .dedup_renderer import render_dedup_video, select_and_order_clips
 from .ffmpeg_utils import detect_scenes, probe_media
@@ -30,6 +32,8 @@ from .file_workflow import (
     list_videos,
     safe_title,
 )
+from .preflight import isolated_preflight
+from .publish_ledger import publish_ledger
 from .tts_subtitles import synthesize_script_and_subtitles
 
 SNAPSHOT_KEYS = (
@@ -278,6 +282,7 @@ class BatchJobManager:
             self.started_at = time.time()
             self.finished_at = None
             self.active_work_folder = str(initial_folder.resolve())
+            budget_guard.reset_circuit()
 
         t = threading.Thread(
             target=self._run_queue_worker,
@@ -538,17 +543,53 @@ class BatchJobManager:
             try:
                 videos: List[Path] = unit["videos"]
                 group_name: Optional[str] = unit["group_name"]
-                clip_pool, p_meta, layout_info, orig_txt, target_sec = prepare_context(videos, group_name, job_tmp)
+                creative_id = f"c_{batch_stamp}_{task_index:04d}_{uuid.uuid4().hex[:6]}"
+
+                # 2.1V P0-04: Pre-AI Media Preflight (¥0 AI cost for NO_MAIN_VIDEO / CORRUPT_FRAME / TRUNCATED!)
+                pf = isolated_preflight(src_video, timeout=45.0, minimum=2.0)
+                if pf.get("status") == "QUARANTINE":
+                    raise RuntimeError(f"预检拦截({pf.get('reason', 'BAD_MEDIA')})：源视频无有效视频流或损坏，已跳过以节省AI费用")
+
+                # Prepare clips & basic metadata
+                clip_pool: List[Tuple[Path, float, float]] = []
+                if not rename_only:
+                    sampled = videos if len(videos) <= 25 else random.sample(videos, 25)
+                    durations: List[float] = []
+                    for vp in sampled:
+                        with cache_lock:
+                            segs = scene_cache.get(vp)
+                        if segs is None:
+                            segs = detect_scenes(vp)
+                            with cache_lock:
+                                scene_cache[vp] = segs
+                        for s, e in segs:
+                            clip_pool.append((vp, s, e))
+                        durations.append(probe_media(vp)["duration"])
+                    avg_dur = sum(durations) / max(1, len(durations))
+                else:
+                    avg_dur = float(pf.get("seconds") or probe_media(src_video)["duration"])
+
+                target_sec = max(6.8, min(42.0, avg_dur * 0.90))
+                p_meta = parse_product_meta_from_filename(src_video, group_name)
+                orig_txt = ""
+                if not rename_only and cfg.get("enable_local_asr", False) and pf.get("has_audio_stream", True):
+                    try:
+                        orig_txt = transcribe_local_whisper(src_video, job_tmp / "asr_probe", cfg.get("asr_model_size", "base"))
+                    except Exception:
+                        orig_txt = ""
 
                 if self.stop_requested:
                     raise InterruptedError("用户请求停止")
 
-                copy_data = generate_kuaishou_copy(
+                # 2.1V P0-06: Single-call merged Vision + Copywriting with micro-yuan budget & circuit breaker!
+                layout_info, copy_data = analyze_and_write_copy_once(
+                    video_path=src_video,
+                    work_dir=job_tmp,
                     product_meta=p_meta,
-                    visual_summary=layout_info.get("summary", ""),
                     orig_transcript=orig_txt,
                     target_sec=target_sec,
                     cfg=cfg,
+                    creative_id=creative_id,
                     variant_idx=task_index,
                     rng=rng,
                 )
@@ -644,6 +685,7 @@ class BatchJobManager:
 
                 rec = {
                     "index": task_index,
+                    "creative_id": creative_id,
                     "source_name": src_video.name,
                     "product": p_meta["product_prefix"],
                     "product_kw": p_meta.get("product_id") or p_meta.get("product_name", ""),
@@ -661,6 +703,15 @@ class BatchJobManager:
                     "clips_used": render_stats["clips_used"],
                     "llm_used": copy_data["llm_used"],
                 }
+
+                # 2.1V P0-02: Persist into SQLite publish ledger immediately (never truncated by results[-120:]!)
+                try:
+                    ks_acc = str(cfg.get("ks_default_account") or "默认快手号1")
+                    tb_acc = str(cfg.get("tb_default_account") or "默认淘宝逛逛号1")
+                    publish_ledger.enqueue_if_new("kuaishou", ks_acc, out_path_str, rec["title"], full_caption, rec["product_kw"], creative_id)
+                    publish_ledger.enqueue_if_new("taobao", tb_acc, out_path_str, rec["title"], full_caption, rec["product_kw"], creative_id)
+                except Exception:
+                    pass
 
                 with self._lock:
                     self.completed_tasks += 1
@@ -680,6 +731,19 @@ class BatchJobManager:
 
                 self.log(f"✅ [{cur_done}/{cur_tot}] {src_video.name[:22]} → {commit_info['filename']}{cov_note}")
 
+            except HardQuotaCircuitError as q_err:
+                with self._lock:
+                    self.failed_tasks += 1
+                    self.stop_requested = True
+                with item_lock:
+                    folder_failed += 1
+                    item_reports.append({
+                        "source": src_video.name,
+                        "status": "failed",
+                        "target": "",
+                        "reason": str(q_err)[:180],
+                    })
+                self.log(f"🛑 熔断停止 [{src_video.name}]: {str(q_err)[:160]}（剩余任务已自动暂停，避免无效扣费）")
             except InterruptedError:
                 with self._lock:
                     self.stopped_tasks += 1
