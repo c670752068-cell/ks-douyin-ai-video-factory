@@ -123,20 +123,40 @@ class TaobaoGuanghePublisherManager:
             return {}
         return parse_guanghe_profile(card or page_txt, page_txt)
 
-    def _capture_profile(self, page: Any, home_url: str = TB_HOME_URL, authority_url: str = TB_AUTHORITY_URL) -> Dict[str, Any]:
-        """打开光合首页 + 基础权益页，监听平台接口返回的层级 / 粉丝 / 专注领域 / 商品推广开通状态。
-
-        读不到接口时退回读首页个人卡片文字。返回 {} 表示没登录或页面打不开。"""
-        hits: Dict[str, Any] = {}
-
+    @staticmethod
+    def _api_hit_recorder(hits: Dict[str, Any]) -> Any:
+        """返回一个 response 监听函数：把层级/个人卡片/商品推广接口的响应对象记进 hits。"""
         def _on_response(resp: Any) -> None:
             try:
                 u = resp.url
             except Exception:
                 return
             for key, frag in GUANGHE_API_KEYS.items():
-                if frag in u and key not in hits:
+                if frag in u and hits.get(key) is None:
                     hits[key] = resp
+        return _on_response
+
+    @staticmethod
+    def _read_api_hits(hits: Dict[str, Any]) -> Dict[str, Any]:
+        """把记下的响应正文读出来（换页前调用，读过的直接替换成解析后的 JSON）。"""
+        out: Dict[str, Any] = {}
+        for k, r in list(hits.items()):
+            if r is None or isinstance(r, (dict, list)):
+                out[k] = r
+                continue
+            try:
+                out[k] = parse_api_json(r.text())
+            except Exception:
+                out[k] = None
+            hits[k] = out[k]
+        return out
+
+    def _capture_profile(self, page: Any, home_url: str = TB_HOME_URL, authority_url: str = TB_AUTHORITY_URL) -> Dict[str, Any]:
+        """打开光合首页 + 基础权益页，监听平台接口返回的层级 / 粉丝 / 专注领域 / 商品推广开通状态。
+
+        读不到接口时退回读首页个人卡片文字。返回 {} 表示没登录或页面打不开。"""
+        hits: Dict[str, Any] = {}
+        _on_response = self._api_hit_recorder(hits)
 
         def _collect(keys: tuple, timeout_s: float) -> None:
             t_end = time.time() + timeout_s
@@ -149,17 +169,7 @@ class TaobaoGuanghePublisherManager:
             page.wait_for_timeout(300)
 
         def _texts() -> Dict[str, Any]:
-            out: Dict[str, Any] = {}
-            for k, r in list(hits.items()):
-                if isinstance(r, (dict, list)):
-                    out[k] = r
-                    continue
-                try:
-                    out[k] = parse_api_json(r.text())
-                except Exception:
-                    out[k] = None
-                hits[k] = out[k]  # 换页前先把正文读出来
-            return out
+            return self._read_api_hits(hits)
 
         page.on("response", _on_response)
         try:
@@ -395,6 +405,9 @@ class TaobaoGuanghePublisherManager:
         def _login_worker() -> None:
             detected_nick = ""
             detected_profile: Dict[str, Any] = {}
+            api_hits: Dict[str, Any] = {}
+            cps_checked = False
+            announced = False
             try:
                 from playwright.sync_api import sync_playwright
 
@@ -410,6 +423,7 @@ class TaobaoGuanghePublisherManager:
                         viewport={"width": 1340, "height": 880},
                         args=["--disable-blink-features=AutomationControlled"],
                     )
+                    ctx.on("response", self._api_hit_recorder(api_hits))
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()
                     page.goto(TB_HOME_URL, timeout=60_000)
 
@@ -428,6 +442,52 @@ class TaobaoGuanghePublisherManager:
                                 info = self._read_profile(cur_page)
                                 if info.get("gg_id") or "level" in info:
                                     detected_profile = info
+                            # 登录成功进到光合首页后，平台接口会返回层级/粉丝/专注领域/昵称
+                            api_info = parse_guanghe_api(self._read_api_hits(api_hits))
+                            api_nick = sanitize_filename(str(api_info.get("nick") or ""), max_len=24)
+                            if api_nick and api_nick != detected_nick:
+                                # 接口里的昵称最准，覆盖从页面文字猜的昵称
+                                detected_nick = api_nick
+                                self.log(f"🏷️ 已识别到淘宝光合昵称：【{detected_nick}】（关闭浏览器后自动同步账号名）")
+                            if "level" in api_info and not cps_checked:
+                                # 顺手在新标签页打开「基础权益」读商品推广开通状态，读完自动关掉
+                                cps_checked = True
+                                tab = None
+                                try:
+                                    tab = ctx.new_page()
+                                    tab.goto(TB_AUTHORITY_URL, timeout=45_000)
+                                    for _ in range(20):
+                                        if "cps_invite" in api_hits:
+                                            break
+                                        tab.wait_for_timeout(500)
+                                    self._read_api_hits(api_hits)
+                                except Exception:
+                                    pass
+                                finally:
+                                    if tab is not None:
+                                        try:
+                                            tab.close()
+                                        except Exception:
+                                            pass
+                                    try:
+                                        cur_page.bring_to_front()
+                                    except Exception:
+                                        pass
+                                api_info = parse_guanghe_api(self._read_api_hits(api_hits))
+                            if api_info and "level" in api_info:
+                                merged = dict(detected_profile)
+                                merged.update(api_info)
+                                merged["source"] = "api"
+                                detected_profile = merged
+                                if cps_checked and not announced:
+                                    announced = True
+                                    lv = api_info.get("level")
+                                    st = sell_status(merged, int(load_config().get("tb_min_sell_level", 2) or 2))
+                                    self.log(
+                                        f"🪪 已读到账号信息：层级 {'未分层' if lv == 0 else f'G{lv}'} · 粉丝 {api_info.get('fans', '-')}"
+                                        f" · 专注领域 {api_info.get('focus') or '-'} → {'✅ 可带货' if st['can_sell'] else '⛔ ' + st['reason']}"
+                                        "（关闭浏览器后保存到账号列表）"
+                                    )
                         except Exception:
                             break
                     try:

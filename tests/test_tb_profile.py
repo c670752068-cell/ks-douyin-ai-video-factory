@@ -141,6 +141,68 @@ def main() -> int:
               and cap.get("focus") == "宠物" and cap.get("gg_id") == "1000000001", str(cap))
         br.close()
 
+    # 2d) 扫码登录流程：进首页 → 读接口 → 自动开「基础权益」读商品推广 → 关浏览器 → 改名并保存
+    import time as _time
+    import playwright.sync_api as _psa
+    _real_sp = _psa.sync_playwright
+    fx_login = copy.deepcopy(fx)
+    fx_login["merge"]["data"]["model"]["mtop.taobao.guangguang.creator.content.center.homepage"]["model"]["model"]["personHeader"]["userNick"] = "测试宠物号"
+    fx_ref = {"cur": fx_login}
+
+    def _router_login(route):
+        nonlocal_fx = fx_ref["cur"]
+        u = route.request.url
+        cors = {"Access-Control-Allow-Origin": "*"}
+        if "gateway.merge" in u:
+            return route.fulfill(status=200, headers=cors, content_type="application/json", body=_jsonp(nonlocal_fx["merge"], "mtopjsonp38"))
+        return _router(route)
+
+    class _CtxProxy:
+        def __init__(self, ctx, deadline):
+            self._c, self._d = ctx, deadline
+
+        @property
+        def pages(self):
+            return [] if _time.time() > self._d else self._c.pages
+
+        def __getattr__(self, n):
+            return getattr(self._c, n)
+
+    class _FakePW:
+        def __enter__(self):
+            self._cm = _real_sp()
+            real_p = self._cm.__enter__()
+
+            class _Ch:
+                def launch_persistent_context(_self, user_data_dir, **kw):
+                    ctx = real_p.chromium.launch_persistent_context(user_data_dir, headless=True)
+                    ctx.route("**/*", _router_login)
+                    return _CtxProxy(ctx, _time.time() + 14)
+
+            self.chromium = _Ch()
+            return self
+
+        def __exit__(self, *a):
+            return self._cm.__exit__(*a)
+
+    with tempfile.TemporaryDirectory() as td_login:
+        tbm.TB_ACCOUNTS_DIR = Path(td_login)
+        _psa.sync_playwright = lambda: _FakePW()
+        try:
+            tbl = tbm.TaobaoGuanghePublisherManager()
+            r = tbl.open_account_login_window("")
+            t0 = _time.time()
+            while tbl.login_open and _time.time() - t0 < 60:
+                _time.sleep(0.5)
+        finally:
+            _psa.sync_playwright = _real_sp
+        names = [d.name for d in Path(td_login).iterdir() if d.is_dir() and d.name != "默认淘宝逛逛号1"]
+        logs = "\n".join(tbl.logs)
+        check("login renamed by API nick", names == ["测试宠物号"], f"{names}")
+        m = load_meta(Path(td_login) / "测试宠物号") if names == ["测试宠物号"] else {}
+        check("login saved level+cps+niche", m.get("level") == 0 and m.get("cps_open") is False and m.get("niche") == "宠物" and m.get("source") == "api", str({k: m.get(k) for k in ("level", "cps_open", "niche", "source", "fans")}))
+        check("login log shows summary", "已读到账号信息" in logs and "只发作品" in logs, logs[-400:])
+
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
         # 3) 视频赛道：制作索引优先，其次文件夹名

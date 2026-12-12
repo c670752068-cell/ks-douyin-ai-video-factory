@@ -227,6 +227,8 @@ def parse_guanghe_api(responses: Dict[str, Any]) -> Dict[str, Any]:
             info["quality"] = str(head["qualityLevel"])
         if head.get("id"):
             info["gg_id"] = str(head["id"])
+        if head.get("userNick"):
+            info["nick"] = str(head["userNick"]).strip()
     inv = responses.get("cps_invite")
     data = inv.get("data") if isinstance(inv, dict) else None
     if isinstance(data, dict):

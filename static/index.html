@@ -1026,7 +1026,10 @@
               <button onclick="editNicheList()" type="button" class="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">管理赛道</button>
             </div>
           </div>
-          <div id="tbFilterChips" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <input id="tbAccountSearch" oninput="renderTbAccountTable(_tbLastList)" type="text" placeholder="搜索账号 / 逛逛号 / 赛道" class="select-text w-56 py-1 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-sm text-body-sm outline-none focus:border-primary-container"/>
+            <div id="tbFilterChips" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
           <div class="border border-outline-variant/80 rounded-lg overflow-auto max-h-[300px]">
             <table class="w-full text-left font-body-sm text-body-sm">
               <thead class="sticky top-0 bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
@@ -2638,6 +2641,8 @@
   }
 
   function _tbVisible(acc) {
+    const q = ((document.getElementById("tbAccountSearch") || {}).value || "").trim().toLowerCase();
+    if (q && ![acc.name, acc.gg_id, acc.niche, acc.focus, acc.level_label].some(v => String(v || "").toLowerCase().includes(q))) return false;
     if (_tbFilter === "sell") return !!acc.can_sell;
     if (_tbFilter === "nosell") return !acc.can_sell;
     if (_tbFilter.startsWith("niche:")) return (acc.niche || "") === _tbFilter.slice(6);
