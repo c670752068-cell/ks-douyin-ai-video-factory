@@ -35,6 +35,51 @@ _PRODUCT_NOUN_RE = re.compile(
 )
 
 
+_CATEGORY_NOUNS = tuple(
+    re.search(r"\(\?:([^()]*)\)\)\s*$", _PRODUCT_NOUN_RE.pattern).group(1).split("|")
+)
+
+
+# 口语前缀（"这蓝牙键盘"、"这款收纳盒"、"我家的台灯"）会让平台按标题搜索时 0 结果，必须剥掉
+_KW_FILLER_PREFIX_RE = re.compile(
+    r"^(?:这个|这款|这把|这只|这台|这套|这种|这条|这件|这些|这瓶|这盒|这包|那个|那款|"
+    r"我的|我家的|我家|自用的|一款|一个|一把|一只|一套|超级|超|好用的|好看的|新款|爆款|网红|这|那)+"
+)
+
+
+def clean_search_keyword(kw: str) -> str:
+    """去掉口语前缀/符号，得到可直接在货架/选品库搜索的商品词；纯数字ID原样返回。"""
+    kw = (kw or "").strip()
+    if not kw or kw.isdigit():
+        return kw
+    kw = re.sub(r"[^\w\u4e00-\u9fff]", "", kw)
+    stripped = _KW_FILLER_PREFIX_RE.sub("", kw)
+    return stripped if len(stripped) >= 2 else kw
+
+
+def search_keyword_fallbacks(kw: str) -> List[str]:
+    """一个搜索词 → 由精到宽的若干候选：原词、去口语前缀、末尾4字核心词、末尾2字品类词（如"键盘"）。"""
+    kw = (kw or "").strip()
+    if not kw:
+        return []
+    if kw.isdigit():
+        return [kw]
+    out: List[str] = []
+    cleaned = clean_search_keyword(kw)
+    for cand in (kw, cleaned):
+        if cand and cand not in out:
+            out.append(cand)
+    m = re.search(r"([\u4e00-\u9fff]+)$", cleaned)
+    tail = m.group(1) if m else ""
+    # 已知品类词（键盘/支架/收纳盒/小夜灯…）取最长的；没有就退到末尾4字、再到末尾2字
+    nouns = sorted((n for n in _CATEGORY_NOUNS if n in cleaned and n != cleaned), key=len, reverse=True)
+    extra = [nouns[0]] if nouns else [tail[-4:] if len(tail) > 4 else "", tail[-2:] if len(tail) >= 4 else ""]
+    for c in extra:
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
 def _extract_product_local(filename_stem: str, full_caption: str, indexed_kw: str = "") -> str:
     """Fast 0ms local concrete product-noun extractor (works even offline / when LLM quota resets)."""
     # Prefer the prefix before '_' (often contains the original source product phrase) + full stem + caption
@@ -105,13 +150,14 @@ def extract_product_search_keyword(
             )
             kw = (resp.choices[0].message.content or "").strip()
             kw = re.sub(r'[#"\'《》【】\[\]\s，。！？,.!?:：]+', "", kw)
+            kw = clean_search_keyword(kw)
             if 2 <= len(kw) <= 12:
                 return kw
         except Exception:
             pass
 
     # 3. Fast concrete product-noun extractor (0ms local fallback, accurate even when API quota is exhausted!)
-    return _extract_product_local(filename_stem, full_caption, indexed_kw)
+    return clean_search_keyword(_extract_product_local(filename_stem, full_caption, indexed_kw))
 
 
 def _btn_rx(txt: str) -> "re.Pattern[str]":
@@ -1052,13 +1098,10 @@ class KuaishouPublisherManager:
                 return []
 
             # 1) search by keyword / exact ID; 2) list whole shelf; 3) shorter core noun
-            queries: List[str] = []
-            if prod_kw:
-                queries.append(prod_kw)
+            # 由精到宽：原词 → 去口语前缀 → 核心词 → 品类词（"这蓝牙键盘"→"蓝牙键盘"→"键盘"），最后列整个货架
+            queries: List[str] = search_keyword_fallbacks(prod_kw)
             queries.append("")
-            core = re.sub(r"^.*?([一-鿿]{2,4})$", r"\1", prod_kw or "")
-            if core and core != prod_kw:
-                queries.append(core)
+            match_kw = clean_search_keyword(prod_kw) or prod_kw
 
             cands: List[Dict[str, str]] = []
             used_q = ""
@@ -1066,6 +1109,8 @@ class KuaishouPublisherManager:
                 cands = _open_and_type(q)
                 if cands:
                     used_q = q
+                    if q != prod_kw:
+                        self.log(f"🔎 快手货架搜【{prod_kw}】无结果，改搜【{q or '全部货架'}】找到 {len(cands)} 个候选")
                     break
             if not cands:
                 page.keyboard.press("Escape")
@@ -1077,7 +1122,7 @@ class KuaishouPublisherManager:
 
             chosen, reason = choose_candidate(
                 cands,
-                prod_kw,
+                match_kw,
                 video_text,
                 cfg,
                 explicit=explicit and used_q == prod_kw,

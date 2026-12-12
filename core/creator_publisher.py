@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, WORKSPACE_DIR, load_config
 from .file_workflow import list_videos, matching_images
-from .ks_publisher import _btn_rx, extract_product_search_keyword
+from .ks_publisher import _btn_rx, clean_search_keyword, extract_product_search_keyword, search_keyword_fallbacks
 from .network_route import edge_launch_options
 from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
@@ -539,7 +539,12 @@ class CreatorPublisherBase:
     ) -> bool:
         """In an already-open product picker dialog: search each keyword, read result cards, pick the same product."""
         scope = page.locator(MODAL_SCOPES)
-        for kw in [k for k in keywords if k]:
+        expanded: List[str] = []
+        for k in keywords:
+            for c in search_keyword_fallbacks(k):
+                if c not in expanded:
+                    expanded.append(c)
+        for kw in expanded:
             search_inp = scope.locator(
                 'input[placeholder*="商品"], input[placeholder*="宝贝"], input[placeholder*="搜索"], '
                 'input[placeholder*="SKU"], input[placeholder*="sku"], input[placeholder*="ID"], '
@@ -582,7 +587,7 @@ class CreatorPublisherBase:
                 self.log(f"ℹ️ {self.cn}选品弹窗里搜【{kw}】没有结果。")
                 continue
             chosen, why = choose_candidate(
-                cands, prod_kw, video_text, cfg, explicit=explicit, single_fallback=False, platform_cn=f"{self.cn}选品结果"
+                cands, clean_search_keyword(prod_kw) or prod_kw, video_text, cfg, explicit=explicit, single_fallback=False, platform_cn=f"{self.cn}选品结果"
             )
             if chosen is None:
                 self.log(f"ℹ️ {self.cn}搜索结果里没有【{prod_kw}】的同款：{why}")

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, TB_ACCOUNTS_DIR, load_config
 from .file_workflow import list_videos, matching_images
-from .ks_publisher import _btn_rx, extract_product_search_keyword
+from .ks_publisher import _btn_rx, clean_search_keyword, extract_product_search_keyword, search_keyword_fallbacks
 from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
 
@@ -777,7 +777,7 @@ class TaobaoGuanghePublisherManager:
                         cands.append({"label": str(info["label"])[:160], "img": str(info.get("img") or ""), "i": i})
                 if cands:
                     chosen, why = choose_candidate(
-                        cands, prod_kw, video_text, cfg, explicit=explicit, single_fallback=False, platform_cn="淘宝选品结果"
+                        cands, clean_search_keyword(prod_kw) or prod_kw, video_text, cfg, explicit=explicit, single_fallback=False, platform_cn="淘宝选品结果"
                     )
                     if chosen is None:
                         self.log(f"ℹ️ 淘宝搜索结果里没有【{prod_kw}】的同款：{why}")
@@ -842,18 +842,20 @@ class TaobaoGuanghePublisherManager:
                         return True
                 return False
 
-            if _search_and_pick(prod_kw):
-                self.log(f"🛒 已在淘宝光合平台一键自动匹配并挂载宝贝：【{prod_kw}】")
-                return True
+            for q in (search_keyword_fallbacks(prod_kw) or [prod_kw]):
+                if _search_and_pick(q):
+                    self.log(f"🛒 已在淘宝光合平台一键自动匹配并挂载宝贝：【{q}】")
+                    return True
 
             catalog_tab = page.locator('text=/淘宝联盟|选品库|全网商品|找同款|高佣商品|商品库/').first
             if catalog_tab.count() > 0:
                 try:
                     catalog_tab.click()
                     page.wait_for_timeout(1400)
-                    if _search_and_pick(prod_kw):
-                        self.log(f"🛒 已从淘宝选品库一键搜索并挂载宝贝：【{prod_kw}】")
-                        return True
+                    for q in (search_keyword_fallbacks(prod_kw) or [prod_kw]):
+                        if _search_and_pick(q):
+                            self.log(f"🛒 已从淘宝选品库一键搜索并挂载宝贝：【{q}】")
+                            return True
                 except Exception:
                     pass
 
