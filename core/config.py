@@ -101,6 +101,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "ks_auto_click_publish": False,  # 首次默认半自动核对，测通第1条后再开启全自动点击发布
     "ks_publish_interval_sec": 30,
     "ks_single_shelf_fallback": True,  # 货架只有1个商品且与视频无法判定时，默认挂这1个（单品批量混剪时很实用）
+    "ks_semi_auto_wait_sec": 180,  # 半自动模式每条等待人工点发布的最长秒数；超时则保留该标签页、下一条开新标签页
 
     # Taobao Guanghe (淘宝·光合平台) Auto-Publisher Settings
     "auto_publish_tb_after_remix": False,

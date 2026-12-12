@@ -11,10 +11,11 @@ from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
 from .file_workflow import list_videos, matching_images
-from .product_matcher import check_spec_conflict, product_catalog, verify_candidate_match
+from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
+KS_DEBUG_DIR = KS_ACCOUNTS_DIR.parent / "debug" / "kuaishou"
 
 _GENERIC_TAGS = {
     "好物分享", "日常好物分享", "平价实用好物", "实用主义好物", "神奇好物",
@@ -111,6 +112,18 @@ def extract_product_search_keyword(
 
     # 3. Fast concrete product-noun extractor (0ms local fallback, accurate even when API quota is exhausted!)
     return _extract_product_local(filename_stem, full_caption, indexed_kw)
+
+
+def _btn_rx(txt: str) -> "re.Pattern[str]":
+    """antd 会给两个汉字的按钮自动插空格（"发布"→"发 布"），生成允许任意空白的整串匹配正则。"""
+    return re.compile(r"^\s*" + r"\s*".join(map(re.escape, txt)) + r"\s*$")
+
+
+def publish_button_locator(page: Any) -> Any:
+    """快手发布页底部的【发布】按钮（兼容 antd 自动插空格 & div 按钮）。"""
+    return page.locator("button").filter(has_text=_btn_rx("发布")).or_(
+        page.locator('div[role="button"]:text-is("发布"), div:text-is("发布")')
+    )
 
 
 class KuaishouPublisherManager:
@@ -546,9 +559,12 @@ class KuaishouPublisherManager:
                         continue
 
                     try:
+                        if page.is_closed():
+                            page = ctx.new_page()
                         self.log(f"📤 [{idx}/{len(items)}] 正在打开快手发布页并上传: {mp4_path.name}")
                         page.goto(KS_PUBLISH_URL, timeout=60_000)
                         page.wait_for_timeout(2500)
+                        self._dismiss_blockers(page)
 
                         # If user has not logged in yet, wait passively for them to scan QR in the visible window
                         if "passport.kuaishou.com" in page.url or page.locator("text=扫码登录").count() > 0:
@@ -638,9 +654,7 @@ class KuaishouPublisherManager:
                                 uploading = up_loc.count() > 0 and up_loc.is_visible()
                             except Exception:
                                 uploading = False
-                            cand_btn = page.locator(
-                                'button:text-is("发布"), div[role="button"]:text-is("发布"), div:text-is("发布")'
-                            ).last
+                            cand_btn = publish_button_locator(page).last
                             if not uploading and cand_btn.count() > 0:
                                 try:
                                     if cand_btn.is_visible() and cand_btn.is_enabled():
@@ -657,6 +671,7 @@ class KuaishouPublisherManager:
                             raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
 
                         # 2.3V: 上传完成、表单稳定后再挂车（快手表单在上传过程中会重绘，过早操作会找不到入口）
+                        self._dismiss_blockers(page)
                         mounted_ok = True
                         if prod_kw:
                             check_visual = bool(cfg.get("enable_visual_mount_check", True)) and not exact_catalog_match and not prod_kw.isdigit()
@@ -671,7 +686,8 @@ class KuaishouPublisherManager:
                             )
 
                         if prod_kw and not mounted_ok and auto_click_pub:
-                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂")
+                            shot = self._debug_snapshot(page, f"挂车失败_{prod_kw}")
+                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂" + (f"｜截图:{shot}" if shot else ""))
                             with self._lock:
                                 self.failed += 1
                             self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！（若新号暂不挂车请关闭“一键AI智能匹配小黄车”）")
@@ -683,9 +699,7 @@ class KuaishouPublisherManager:
                             if not publish_ledger.mark_submitting(job_id, job_tok):
                                 raise RuntimeError("账本租约已失效，停止重复提交")
                             # 挂车后表单可能重绘，重新定位【发布】按钮
-                            fresh_btn = page.locator(
-                                'button:text-is("发布"), div[role="button"]:text-is("发布"), div:text-is("发布")'
-                            ).last
+                            fresh_btn = publish_button_locator(page).last
                             if fresh_btn.count() > 0:
                                 pub_btn = fresh_btn
                             try:
@@ -720,17 +734,41 @@ class KuaishouPublisherManager:
                                     self.completed += 1
                                 self.log(f"✅ [{idx}/{len(items)}] 快手已受理发布: {mp4_path.name}")
                             else:
-                                publish_ledger.mark_state(job_id, "UNKNOWN", "已点击发布但未读到明确回执，需人工核对")
+                                shot = self._debug_snapshot(page, "发布无回执")
+                                publish_ledger.mark_state(job_id, "UNKNOWN", "已点击发布但未读到明确回执，需人工核对" + (f"｜截图:{shot}" if shot else ""))
                                 self.log(f"⚠️ [{idx}/{len(items)}] 已点击发布但未检测到明确回执，已标为 UNKNOWN 锁定防重发。")
                         else:
-                            publish_ledger.mark_state(job_id, "WAIT_HUMAN", "半自动模式已填好表单，等待人工核对点击发布")
-                            with self._lock:
-                                self.completed += 1
-                            self.log(f"📝 [{idx}/{len(items)}] 已填好视频/标题/封面（半自动模式，请在浏览器核对后手动点击【发布】；10 秒后继续下一条）")
-                            for _ in range(10):
+                            semi_wait = max(0, int(cfg.get("ks_semi_auto_wait_sec", 180) or 0))
+                            self.log(
+                                f"📝 [{idx}/{len(items)}] 已填好视频/标题/封面/商品（半自动），请在浏览器核对后点击【发布】；"
+                                f"检测到发布后自动进入下一条（最多等 {semi_wait} 秒）"
+                            )
+                            human_published = False
+                            for _ in range(semi_wait):
                                 if self.stop_requested:
                                     break
-                                page.wait_for_timeout(1000)
+                                try:
+                                    page.wait_for_timeout(1000)
+                                    if "publish/video" not in page.url:
+                                        human_published = True
+                                        break
+                                except Exception:
+                                    break  # tab closed by user
+                            with self._lock:
+                                self.completed += 1
+                            if human_published:
+                                publish_ledger.mark_state(job_id, "ACCEPTED", "半自动：人工核对后点击发布")
+                                self.log(f"✅ [{idx}/{len(items)}] 检测到已人工点击发布: {mp4_path.name}")
+                            else:
+                                publish_ledger.mark_state(job_id, "WAIT_HUMAN", "半自动模式已填好表单，等待人工核对点击发布")
+                                if idx < len(items) and not self.stop_requested:
+                                    # 保留这个已填好的标签页给人工处理，下一条在新标签页里做，不覆盖已填内容
+                                    try:
+                                        if not page.is_closed():
+                                            page = ctx.new_page()
+                                            self.log(f"📑 [{idx}/{len(items)}] 未检测到发布，已保留该标签页待你处理，下一条在新标签页继续。")
+                                    except Exception:
+                                        pass
 
                         if idx < len(items) and not self.stop_requested:
                             self.log(f"🕒 防刷屏间隔等待 {interval_sec} 秒后继续下一条...")
@@ -740,10 +778,16 @@ class KuaishouPublisherManager:
                                 time.sleep(1)
 
                     except Exception as item_err:
+                        shot = ""
+                        try:
+                            if not page.is_closed():
+                                shot = self._debug_snapshot(page, f"上传异常_{mp4_path.stem[:16]}")
+                        except Exception:
+                            shot = ""
                         publish_ledger.mark_state(job_id, "REVIEW", str(item_err)[:180])
                         with self._lock:
                             self.failed += 1
-                        self.log(f"❌ [{idx}/{len(items)}] 上传异常: {str(item_err)[:160]}")
+                        self.log(f"❌ [{idx}/{len(items)}] 上传异常: {str(item_err)[:160]}" + (f"（现场截图：{shot}）" if shot else ""))
 
                 try:
                     ctx.close()
@@ -752,6 +796,55 @@ class KuaishouPublisherManager:
         except Exception as e:
             publish_ledger.release_unstarted(items)
             self.log(f"❌ 快手号【{account_name}】发布引擎异常: {str(e)[:180]}")
+
+    def _dismiss_blockers(self, page: Any) -> None:
+        """Closes guide / tip / leftover-draft dialogs that can cover the upload form (only inside dialogs)."""
+        try:
+            scopes = '.ant-modal-wrap:not([style*="display: none"]), .ant-popover:not(.ant-popover-hidden), [role="dialog"], [class*="guide"], [class*="tour"]'
+            for txt in ("我知道了", "知道了", "跳过", "下次再说", "不再提示", "暂不"):
+                # antd 会给两个汉字的按钮自动插空格（"跳过"→"跳 过"），用允许空白的正则匹配
+                loc = page.locator(scopes).locator("button").filter(has_text=_btn_rx(txt)).or_(
+                    page.locator(scopes).locator(f'span:text-is("{txt}"), div:text-is("{txt}")')
+                )
+                for i in range(min(loc.count(), 3)):
+                    try:
+                        el = loc.nth(i)
+                        if el.is_visible():
+                            el.click(timeout=1500)
+                            page.wait_for_timeout(300)
+                    except Exception:
+                        pass
+            # 上次未发布的草稿提示：放弃旧草稿，避免把旧视频带进本次发布
+            draft = page.locator('.ant-modal-wrap:not([style*="display: none"]), [role="dialog"]').filter(
+                has_text=re.compile("草稿|上次未发布|继续编辑")
+            )
+            if draft.count() > 0:
+                btns = draft.first.locator("button")
+                btn = btns.filter(has_text=_btn_rx("放弃")).or_(btns.filter(has_text=_btn_rx("不继续"))).or_(
+                    btns.filter(has_text=_btn_rx("取消"))
+                ).first
+                if btn.count() > 0 and btn.is_visible():
+                    btn.click(timeout=1500)
+                    self.log("🧹 检测到上次未发布的草稿提示，已选择放弃旧草稿（避免旧视频混入本次发布）。")
+                    page.wait_for_timeout(500)
+        except Exception:
+            pass
+
+    def _debug_snapshot(self, page: Any, tag: str) -> str:
+        """Saves a screenshot for diagnosing failures (Kuaishou often changes its UI). Returns the file path."""
+        try:
+            KS_DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+            shots = sorted(KS_DEBUG_DIR.glob("*.png"), key=lambda x: x.stat().st_mtime)
+            for old in shots[:-60]:  # keep the latest 60
+                try:
+                    old.unlink()
+                except Exception:
+                    pass
+            fp = KS_DEBUG_DIR / f"{datetime.now().strftime('%m%d_%H%M%S')}_{sanitize_filename(tag, 30)}.png"
+            page.screenshot(path=str(fp), full_page=True, timeout=8000)
+            return str(fp)
+        except Exception:
+            return ""
 
     # ------------------------------------------------------------------
     # 2.3V: 快手创作者平台（cp.kuaishou.com）真实挂车链路
@@ -845,61 +938,6 @@ class KuaishouPublisherManager:
                 return False
             page.wait_for_timeout(300)
         return False
-
-    @staticmethod
-    def _bigrams(s: str) -> set:
-        s = re.sub(r"[^\w一-鿿]", "", (s or "").lower())
-        return {s[i : i + 2] for i in range(len(s) - 1)} if len(s) >= 2 else ({s} if s else set())
-
-    def _ks_rank_candidates(self, cands: List[Dict[str, str]], prod_kw: str, video_text: str) -> List[tuple]:
-        kw_bg = self._bigrams(prod_kw)
-        vt_bg = self._bigrams(re.sub(r"https?://\S+", " ", video_text or ""))
-        ranked = []
-        for c in cands:
-            lab = c["label"]
-            lb = self._bigrams(lab)
-            score = 0.0
-            if prod_kw and prod_kw.lower() in lab.lower():
-                score += 3.0
-            if kw_bg and lb:
-                score += 2.0 * len(kw_bg & lb) / max(1, len(kw_bg))
-            if vt_bg and lb:
-                score += 1.0 * len(vt_bg & lb) / max(1, min(len(lb), 40))
-            ranked.append((round(score, 3), c))
-        ranked.sort(key=lambda x: x[0], reverse=True)
-        return ranked
-
-    def _ks_llm_pick(self, cands: List[Dict[str, str]], prod_kw: str, video_text: str, cfg: Dict[str, Any]) -> Optional[int]:
-        """Lets Qwen pick which shelf item the video sells. Returns index, -1 for none, None if LLM unavailable."""
-        ali_key = (cfg.get("dashscope_api_key") or "").strip()
-        if not ali_key or not cands:
-            return None
-        try:
-            from openai import OpenAI
-            base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
-            client = OpenAI(api_key=ali_key, base_url=base_url, timeout=12.0)
-            listing = "\n".join(f"{i}. {c['label'][:60]}" for i, c in enumerate(cands[:25]))
-            resp = client.chat.completions.create(
-                model=cfg.get("qwen_model", "qwen3.8-flash"),
-                messages=[{
-                    "role": "user",
-                    "content": (
-                        "下面是一条带货短视频的信息，以及该账号快手货架里的候选商品。"
-                        "请判断视频卖的是哪一个商品，只输出该商品前面的序号数字；如果没有任何一个是同款/同品类，输出 -1。不要解释。\n"
-                        f"视频商品词：{prod_kw}\n视频文案：{(video_text or '')[:200]}\n候选商品：\n{listing}"
-                    ),
-                }],
-                max_tokens=8,
-                temperature=0.0,
-                extra_body={"enable_thinking": False},
-            )
-            m = re.search(r"-?\d+", resp.choices[0].message.content or "")
-            if not m:
-                return None
-            k = int(m.group(0))
-            return k if -1 <= k < min(25, len(cands)) else None
-        except Exception:
-            return None
 
     def _ks_open_product_select(self, page: Any, wait_sec: int = 45) -> Any:
         """Reveals the 关联商品 product select. Returns its ElementHandle, 'NO_PERMISSION', or None (UI not found)."""
@@ -1037,40 +1075,15 @@ class KuaishouPublisherManager:
                 )
                 return False
 
-            # Drop shelf items whose spec conflicts with the video (e.g. 500ml vs 800ml) before choosing
-            spec_ok = [c for c in cands if not check_spec_conflict(video_text, c["label"])]
-            if not spec_ok:
-                page.keyboard.press("Escape")
-                self.log(f"🛡️ 防串货：货架候选与视频规格全部冲突（{check_spec_conflict(video_text, cands[0]['label'])}），已拦截。")
-                return False
-            cands = spec_ok
-
-            # Choose which shelf product this video sells
-            ranked = self._ks_rank_candidates(cands, prod_kw, video_text)
-            chosen: Optional[Dict[str, str]] = None
-            reason = ""
-            if prod_kw and prod_kw.isdigit():
-                chosen, reason = ranked[0][1], f"商品ID {prod_kw} 精确搜索"
-            elif explicit and used_q == prod_kw:
-                chosen, reason = ranked[0][1], "指定商品词/货盘SKU 搜索首个结果"
-            else:
-                top_score = ranked[0][0]
-                second = ranked[1][0] if len(ranked) > 1 else 0.0
-                if top_score >= 3.0 and top_score - second >= 0.5:
-                    chosen, reason = ranked[0][1], f"标题包含商品词（得分 {top_score}）"
-                else:
-                    pool = [c for _, c in ranked[:25]]
-                    k = self._ks_llm_pick(pool, prod_kw, video_text, cfg)
-                    if k is not None and k >= 0:
-                        chosen, reason = pool[k], "千问在货架候选中判定为同款"
-                    elif k == -1:
-                        reason = "千问判定货架中没有该视频同款"
-                    elif top_score >= 1.0:
-                        chosen, reason = ranked[0][1], f"文本相似度最高（得分 {top_score}）"
-                    elif len(cands) == 1 and bool(cfg.get("ks_single_shelf_fallback", True)):
-                        chosen, reason = cands[0], "货架仅有 1 个商品，默认挂载"
-                    else:
-                        reason = f"货架 {len(cands)} 个商品与【{prod_kw}】都不相似"
+            chosen, reason = choose_candidate(
+                cands,
+                prod_kw,
+                video_text,
+                cfg,
+                explicit=explicit and used_q == prod_kw,
+                single_fallback=bool(cfg.get("ks_single_shelf_fallback", True)),
+                platform_cn="快手货架",
+            )
             if chosen is None:
                 page.keyboard.press("Escape")
                 self.log(f"ℹ️ 未在快手货架找到【{prod_kw}】的同款：{reason}。请把该商品加入货架或在货盘库填写快手商品ID。")

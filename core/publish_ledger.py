@@ -247,6 +247,24 @@ class PublishLedger:
                 db.rollback()
                 raise
 
+    def reset_all_review(self, platform: str, uid: str) -> int:
+        """Requeues every REVIEW job of one account (UNKNOWN is never touched: it may already be published)."""
+        now = time.time()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.execute(
+                    """UPDATE publish_jobs
+                       SET state='READY', reason='复核任务一键重新排队', token=NULL, expires=NULL, updated_at=?
+                       WHERE platform=? AND uid=? AND state='REVIEW'""",
+                    (now, platform, uid),
+                )
+                db.commit()
+                return cur.rowcount
+            except BaseException:
+                db.rollback()
+                raise
+
     def mark_job_done_manual(self, job_id: int) -> bool:
         now = time.time()
         with closing(self._connect()) as db:

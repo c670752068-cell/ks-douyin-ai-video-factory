@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/antd@4.24.16/dist/antd.min.css">
+<script src="https://cdn.jsdelivr.net/npm/react@17.0.2/umd/react.production.min.js"></script><script src="https://cdn.jsdelivr.net/npm/react-dom@17.0.2/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/min/moment.min.js"></script><script src="https://cdn.jsdelivr.net/npm/antd@4.24.16/dist/antd.min.js"></script></head>
+<body><div class="sidebar">作品管理</div><div id="root" style="padding:20px;width:700px"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const MODE = P.get('mode') || 'ok';   // ok | noperm | empty | single | draft | tb
+let SHELF = [];
+for (let i=0;i<28;i++) SHELF.push({id:'2000'+i, title:['加厚抽纸家用整箱','304不锈钢保温杯500ml','ins风桌面收纳盒','米菲兔子手机支架','网红波点玻璃杯','小猪棉拖鞋冬季'][i%6]+' 款'+i});
+SHELF.splice(23,0,{id:'88990011', title:'透明亚克力小卡展示架 桌面多格卡砖立牌收纳'});
+if (MODE==='empty') SHELF=[];
+if (MODE==='single') SHELF=[{id:'5551', title:'某商家爆款 单品 A'}];
+const {Select, Button} = antd; const e = React.createElement;
+function App(){
+  const [svc,setSvc]=React.useState(undefined);
+  const [opts,setOpts]=React.useState([]);
+  const [goods,setGoods]=React.useState(undefined);
+  const search=(q)=>{ setTimeout(()=>{ const r=SHELF.filter(s=>!q||s.title.includes(q)||s.id===q); setOpts(r.map(s=>({value:s.id,label:s.title}))); },400); };
+  const svcOpts = MODE==='noperm' ? [{value:'mini',label:'小程序'},{value:'poi',label:'添加地点'}] : [{value:'mini',label:'小程序'},{value:'goods',label:'关联商品'},{value:'poi',label:'添加地点'}];
+  return e('div',null,
+    e('div',{style:{height:900}}, '作品描述区（占位，测试滚动）'),
+    e('div',{className:'setting'}, e('label',null,'作品设置 '),
+      e(Select,{placeholder:'选择服务类型',style:{width:200},value:svc,onChange:setSvc,options:svcOpts}),
+      svc==='goods' && e(Select,{placeholder:'关联商品获得更多收入',style:{width:360},showSearch:true,filterOption:false,value:goods,
+          onSearch:search,onDropdownVisibleChange:(v)=>{ if(v) search(''); },onChange:(v)=>{setGoods(v); window.__picked=v;},
+          options:opts, id:'goods'})
+    ),
+    e(Button,{type:'primary'},'发布'));
+}
+if (MODE === 'tb') {
+  // 淘宝光合风格的选品弹窗：卡片 = 图 + 标题 + 添加按钮，底部有"完成添加"确认按钮
+  const cards = ['加厚抽纸家用整箱 10包','透明亚克力小卡展示架 桌面多格收纳','304不锈钢保温杯500ml']
+    .map((t,i)=>`<div class="card"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><span>${t}</span><button onclick="window.__picked='tb${i}'">添加</button></div>`).join('');
+  document.getElementById('root').innerHTML = `<div class="next-dialog">${cards}<button onclick="window.__done=1">完成添加</button></div>`;
+} else {
+  ReactDOM.render(e(App), document.getElementById('root'));
+  if (MODE === 'draft') antd.Modal.confirm({title:'你有上次未发布的草稿，是否继续编辑？', okText:'继续编辑', cancelText:'放弃',
+      onOk:()=>{window.__draft='resumed'}, onCancel:()=>{window.__draft='discarded'}});
+}
+</script></body></html>

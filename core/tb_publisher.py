@@ -10,8 +10,8 @@ from typing import Any, Dict, List, Optional
 from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, TB_ACCOUNTS_DIR, load_config
 from .file_workflow import list_videos, matching_images
-from .ks_publisher import extract_product_search_keyword
-from .product_matcher import product_catalog, verify_candidate_match
+from .ks_publisher import _btn_rx, extract_product_search_keyword
+from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
 
 TB_HOME_URL = "https://creator.guanghe.taobao.com/page/"
@@ -566,6 +566,7 @@ class TaobaoGuanghePublisherManager:
                                 video_path=mp4_path,
                                 video_text=f"{mp4_path.stem} {caption_txt}",
                                 verify_visual=check_visual,
+                                explicit=bool(default_kw) or exact_catalog_match,
                             )
 
                         if prod_kw and not mounted_ok and auto_click_pub:
@@ -591,8 +592,8 @@ class TaobaoGuanghePublisherManager:
                                 uploading = up_loc.count() > 0 and up_loc.is_visible()
                             except Exception:
                                 uploading = False
-                            cand_btn = page.locator(
-                                'button:text-is("立即发布"), button:text-is("发布作品"), button:text-is("发布")'
+                            cand_btn = page.locator('button:text-is("立即发布"), button:text-is("发布作品")').or_(
+                                page.locator("button").filter(has_text=_btn_rx("发布"))
                             ).last
                             if not uploading and cand_btn.count() > 0:
                                 try:
@@ -680,13 +681,19 @@ class TaobaoGuanghePublisherManager:
         video_path: Optional[Path] = None,
         video_text: str = "",
         verify_visual: bool = False,
+        explicit: bool = False,
     ) -> bool:
-        """Clicks Taobao Guanghe '添加宝贝/关联商品', searches `prod_kw`, verifies visual+spec match, and mounts."""
+        """Clicks Taobao Guanghe '添加宝贝/关联商品', searches `prod_kw`, picks the best-matching card, verifies, mounts."""
+        cfg = load_config()
         try:
+            # 注意：CSS 选择器和 text=/正则/ 不能写在同一个逗号列表里（Playwright 会直接抛语法错误，
+            # 旧版因此每次都进 except，淘宝挂车从未真正执行），这里分两段查找。
             add_btn = page.locator(
                 'button:has-text("添加宝贝"), button:has-text("添加商品"), button:has-text("关联商品"), '
-                'button:has-text("选择宝贝"), text=/添加宝贝|添加商品|关联商品|同款挂品|挂载商品/'
+                'button:has-text("选择宝贝")'
             ).first
+            if add_btn.count() == 0:
+                add_btn = page.locator("text=/添加宝贝|添加商品|关联商品|同款挂品|挂载商品/").first
             if add_btn.count() == 0:
                 self.log("ℹ️ 当前页面未找到【添加宝贝/关联商品】入口。")
                 return False
@@ -736,11 +743,71 @@ class TaobaoGuanghePublisherManager:
                             pass
                     page.wait_for_timeout(2200)
 
-                row_add = page.locator(
+                add_btns = page.locator(
                     '[class*="modal"] button:has-text("添加"), [class*="modal"] button:has-text("选择"), '
                     '[class*="dialog"] button:has-text("添加"), [class*="drawer"] button:has-text("添加"), '
                     '[class*="next-dialog"] button:has-text("添加"), [class*="next-dialog"] button:has-text("选择")'
-                ).first
+                )
+                # 2.3V: 读出每个结果卡片的标题，用与快手相同的智能匹配挑同款，而不是盲选第一个
+                cands: List[Dict[str, Any]] = []
+                for i in range(min(add_btns.count(), 20)):
+                    b = add_btns.nth(i)
+                    try:
+                        if not (b.is_visible() and b.is_enabled()):
+                            continue
+                        info = b.evaluate(
+                            """(btn) => {
+                                const t = (btn.innerText || '').replace(/\s+/g, '');
+                                if (t.length > 4) return null;           // 跳过"完成添加"等确认按钮
+                                let n = btn;
+                                for (let k = 0; k < 7 && n; k++) {
+                                    n = n.parentElement;
+                                    if (!n) break;
+                                    const txt = (n.innerText || '').replace(/\s+/g, ' ').trim();
+                                    const img = n.querySelector('img');
+                                    if (img && txt.length >= 6 && txt.length <= 300) return {label: txt, img: img.src || ''};
+                                    if (txt.length > 300) break;
+                                }
+                                return null;
+                            }"""
+                        )
+                    except Exception:
+                        info = None
+                    if info and info.get("label"):
+                        cands.append({"label": str(info["label"])[:160], "img": str(info.get("img") or ""), "i": i})
+                if cands:
+                    chosen, why = choose_candidate(
+                        cands, prod_kw, video_text, cfg, explicit=explicit, single_fallback=False, platform_cn="淘宝选品结果"
+                    )
+                    if chosen is None:
+                        self.log(f"ℹ️ 淘宝搜索结果里没有【{prod_kw}】的同款：{why}")
+                        return False
+                    if verify_visual and video_path is not None and chosen.get("img", "").startswith("http"):
+                        try:
+                            import httpx
+                            r = httpx.get(chosen["img"], timeout=6.0)
+                            img_bytes = r.content if (r.status_code == 200 and len(r.content) > 500) else None
+                        except Exception:
+                            img_bytes = None
+                        v_res = verify_candidate_match(video_path, video_text, chosen["label"], img_bytes)
+                        if not v_res["ok"]:
+                            self.log(f"🛡️ 防串货校验拦截淘宝宝贝【{chosen['label'][:30]}】：{v_res['reason']}")
+                            return False
+                    self.log(f"🎯 淘宝候选 {len(cands)} 个，选中【{chosen['label'][:36]}】（{why}）")
+                    add_btns.nth(int(chosen["i"])).click()
+                    page.wait_for_timeout(800)
+                    confirm_btn = page.locator(
+                        'button:has-text("确定"), button:has-text("确认"), button:has-text("完成"), button:has-text("完成添加")'
+                    ).last
+                    if confirm_btn.count() > 0 and confirm_btn.is_visible():
+                        try:
+                            confirm_btn.click()
+                            page.wait_for_timeout(800)
+                        except Exception:
+                            pass
+                    return True
+
+                row_add = add_btns.first
                 if row_add.count() > 0 and row_add.is_enabled():
                     if not _verify_first_tb_candidate():
                         return False

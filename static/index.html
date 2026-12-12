@@ -1325,6 +1325,7 @@
       <span class="font-body-sm text-body-sm text-on-surface-variant">提示：标为「待复核 / 未知状态」的任务可先去平台核实，确认未发点【放行重发】，确认已发点【标为已发】防止重复上传。</span>
       <div class="flex items-center gap-2 shrink-0">
         <button onclick="refreshLedgerModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container font-label-md text-label-md">刷新</button>
+        <button onclick="resetAllReviewLedger()" title="把所有【复核】任务放回待发队列（不动【待对账 UNKNOWN】，防止重复发布）" class="px-3 py-1.5 rounded-lg border border-primary/30 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md">复核全部重新排队</button>
         <button onclick="clearPendingLedger()" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md">清理未发记录</button>
         <button onclick="closeModal('ledgerModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">关闭</button>
       </div>
@@ -2394,6 +2395,20 @@
       await refreshLedgerModal();
     } else {
       showToast(res.error || "操作失败");
+    }
+  }
+
+  async function resetAllReviewLedger() {
+    const platform = _activeLedgerPlatform;
+    const uid = _getActiveLedgerUid(platform);
+    const res = await fetch("/api/ledger/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({platform, uid, action: "reset_review_all"})
+    }).then(r => r.json());
+    if (res.ok) {
+      showToast(`已将 ${res.reset || 0} 条复核任务放回待发队列，下次点击上传即会重新发布`);
+      await refreshLedgerModal();
     }
   }
 

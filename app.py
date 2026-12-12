@@ -556,6 +556,9 @@ def api_ledger_action(req: LedgerActionReq) -> Dict[str, Any]:
     if req.action == "mark_done" and req.job_id is not None:
         ok = publish_ledger.mark_job_done_manual(req.job_id)
         return {"ok": ok}
+    if req.action == "reset_review_all" and req.platform and req.uid:
+        n = publish_ledger.reset_all_review(req.platform, req.uid)
+        return {"ok": True, "reset": n}
     if req.action == "clear_pending" and req.platform and req.uid:
         n = publish_ledger.clear_non_published(req.platform, req.uid)
         return {"ok": True, "removed": n}

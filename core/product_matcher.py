@@ -246,3 +246,104 @@ class ProductCatalog:
 
 
 product_catalog = ProductCatalog()
+
+
+# ---------------------------------------------------------------------------
+# 2.3V 通用"候选商品 → 视频同款"智能匹配（快手货架 / 淘宝选品弹窗共用）
+# ---------------------------------------------------------------------------
+def text_bigrams(s: str) -> set:
+    s = re.sub(r"[^\w一-鿿]", "", (s or "").lower())
+    return {s[i : i + 2] for i in range(len(s) - 1)} if len(s) >= 2 else ({s} if s else set())
+
+
+def rank_candidates(cands: List[Dict[str, Any]], prod_kw: str, video_text: str) -> List[Tuple[float, Dict[str, Any]]]:
+    """Scores candidate dicts (needs key 'label'): keyword containment + bigram overlap with keyword and video text."""
+    kw_bg = text_bigrams(prod_kw)
+    vt_bg = text_bigrams(re.sub(r"https?://\S+", " ", video_text or ""))
+    ranked: List[Tuple[float, Dict[str, Any]]] = []
+    for c in cands:
+        lab = str(c.get("label") or "")
+        lb = text_bigrams(lab)
+        score = 0.0
+        if prod_kw and prod_kw.lower() in lab.lower():
+            score += 3.0
+        if kw_bg and lb:
+            score += 2.0 * len(kw_bg & lb) / max(1, len(kw_bg))
+        if vt_bg and lb:
+            score += 1.0 * len(vt_bg & lb) / max(1, min(len(lb), 40))
+        ranked.append((round(score, 3), c))
+    ranked.sort(key=lambda x: x[0], reverse=True)
+    return ranked
+
+
+def llm_pick_candidate(labels: List[str], prod_kw: str, video_text: str, cfg: Dict[str, Any], platform_cn: str = "快手货架") -> Optional[int]:
+    """Asks Qwen which candidate the video sells. Returns index, -1 for none, or None if the LLM is unavailable."""
+    from .config import resolve_alibaba_base_url
+
+    ali_key = (cfg.get("dashscope_api_key") or "").strip()
+    if not ali_key or not labels:
+        return None
+    try:
+        from openai import OpenAI
+
+        base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
+        client = OpenAI(api_key=ali_key, base_url=base_url, timeout=12.0)
+        listing = "\n".join(f"{i}. {lab[:60]}" for i, lab in enumerate(labels[:25]))
+        resp = client.chat.completions.create(
+            model=cfg.get("qwen_model", "qwen3.8-flash"),
+            messages=[{
+                "role": "user",
+                "content": (
+                    f"下面是一条带货短视频的信息，以及{platform_cn}里的候选商品。"
+                    "请判断视频卖的是哪一个商品，只输出该商品前面的序号数字；如果没有任何一个是同款/同品类，输出 -1。不要解释。\n"
+                    f"视频商品词：{prod_kw}\n视频文案：{(video_text or '')[:200]}\n候选商品：\n{listing}"
+                ),
+            }],
+            max_tokens=8,
+            temperature=0.0,
+            extra_body={"enable_thinking": False},
+        )
+        m = re.search(r"-?\d+", resp.choices[0].message.content or "")
+        if not m:
+            return None
+        k = int(m.group(0))
+        return k if -1 <= k < min(25, len(labels)) else None
+    except Exception:
+        return None
+
+
+def choose_candidate(
+    cands: List[Dict[str, Any]],
+    prod_kw: str,
+    video_text: str,
+    cfg: Dict[str, Any],
+    explicit: bool = False,
+    single_fallback: bool = True,
+    platform_cn: str = "快手货架",
+) -> Tuple[Optional[Dict[str, Any]], str]:
+    """Drops spec-conflicting candidates, then picks: exact ID / explicit > keyword hit > Qwen > similarity > single item."""
+    if not cands:
+        return None, "候选为空"
+    ok = [c for c in cands if not check_spec_conflict(video_text, str(c.get("label") or ""))]
+    if not ok:
+        return None, f"候选与视频规格全部冲突（{check_spec_conflict(video_text, str(cands[0].get('label') or ''))}）"
+    ranked = rank_candidates(ok, prod_kw, video_text)
+    if prod_kw and prod_kw.isdigit():
+        return ranked[0][1], f"商品ID {prod_kw} 精确搜索"
+    if explicit:
+        return ranked[0][1], "指定商品词/货盘SKU 搜索首个结果"
+    top = ranked[0][0]
+    second = ranked[1][0] if len(ranked) > 1 else 0.0
+    if top >= 3.0 and top - second >= 0.5:
+        return ranked[0][1], f"标题包含商品词（得分 {top}）"
+    pool = [c for _, c in ranked[:25]]
+    k = llm_pick_candidate([str(c.get("label") or "") for c in pool], prod_kw, video_text, cfg, platform_cn)
+    if k is not None and k >= 0:
+        return pool[k], "千问在候选中判定为同款"
+    if k == -1:
+        return None, "千问判定候选中没有该视频同款"
+    if top >= 1.0:
+        return ranked[0][1], f"文本相似度最高（得分 {top}）"
+    if len(ok) == 1 and single_fallback:
+        return ok[0], "仅有 1 个候选商品，默认挂载"
+    return None, f"{len(ok)} 个候选商品与【{prod_kw}】都不相似"
