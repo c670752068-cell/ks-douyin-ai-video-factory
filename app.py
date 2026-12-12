@@ -1,6 +1,7 @@
 import os
 import signal
 import subprocess
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -73,21 +74,44 @@ def _resolve_work_folder(cfg: Optional[Dict[str, Any]] = None) -> Path:
     return INPUT_DIR
 
 
-def _read_clipboard_folder(exclude_paths: list[str]) -> str:
-    """Checks Windows clipboard for a valid existing directory path (excluding already queued/running folders)."""
+def _read_clipboard_text_win32() -> str:
+    """Thread-safe native Win32 clipboard reader (never spins up Tk inside FastAPI worker threads)."""
+    if os.name != "nt":
+        return ""
     try:
-        import tkinter as tk
-        root = tk.Tk()
-        root.withdraw()
+        import ctypes
+        from ctypes import wintypes
+
+        CF_UNICODETEXT = 13
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        user32.GetClipboardData.restype = wintypes.HANDLE
+        kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+        kernel32.GlobalLock.restype = wintypes.LPVOID
+        kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+
+        if not user32.OpenClipboard(None):
+            return ""
         try:
-            raw = root.clipboard_get()
-        except Exception:
-            raw = ""
+            handle = user32.GetClipboardData(CF_UNICODETEXT)
+            if not handle:
+                return ""
+            ptr = kernel32.GlobalLock(handle)
+            if not ptr:
+                return ""
+            try:
+                return ctypes.wstring_at(ptr) or ""
+            finally:
+                kernel32.GlobalUnlock(handle)
         finally:
-            root.destroy()
+            user32.CloseClipboard()
     except Exception:
         return ""
 
+
+def _read_clipboard_folder(exclude_paths: list[str]) -> str:
+    """Checks Windows clipboard for a valid existing directory path (excluding already queued/running folders)."""
+    raw = _read_clipboard_text_win32()
     txt = str(raw or "").strip().strip('"').strip("'").strip()
     if not txt or "\n" in txt or "\r" in txt or len(txt) > 400:
         return ""
@@ -110,15 +134,29 @@ def _read_clipboard_folder(exclude_paths: list[str]) -> str:
 
 
 def _native_pick_directory(initial_dir: Optional[str] = None, title: str = "选择工作文件夹") -> str:
-    import tkinter as tk
-    from tkinter import filedialog
-
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
+    """Runs tkinter folder dialog in an isolated main-thread child process so repeated clicks never hang."""
     init = initial_dir if (initial_dir and Path(initial_dir).is_dir()) else str(_resolve_work_folder())
-    chosen = filedialog.askdirectory(initialdir=init, title=title)
-    root.destroy()
+    helper = (
+        "import sys, tkinter as tk\n"
+        "from tkinter import filedialog\n"
+        "root = tk.Tk()\n"
+        "root.withdraw()\n"
+        "root.lift()\n"
+        "root.attributes('-topmost', True)\n"
+        "root.focus_force()\n"
+        "p = filedialog.askdirectory(initialdir=sys.argv[1], title=sys.argv[2], parent=root)\n"
+        "root.destroy()\n"
+        "if p:\n"
+        "    sys.stdout.buffer.write(p.encode('utf-8'))\n"
+    )
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    res = subprocess.run(
+        [sys.executable, "-c", helper, init, title],
+        capture_output=True,
+        creationflags=creation_flags,
+        timeout=180,
+    )
+    chosen = res.stdout.decode("utf-8", errors="ignore").strip()
     return str(Path(chosen).resolve()) if chosen else ""
 
 
@@ -241,17 +279,27 @@ def api_pick_folder(req: FolderReq) -> Dict[str, Any]:
 @app.post("/api/open_folder")
 def api_open_folder(req: FolderReq) -> Dict[str, Any]:
     cfg = load_config()
-    if req.path and Path(req.path).expanduser().exists():
-        target_path = Path(req.path).expanduser().resolve()
+    raw_path = (req.path or "").strip().strip('"').strip("'")
+    if raw_path:
+        p = Path(raw_path).expanduser()
+        if not p.exists():
+            return {"ok": False, "error": f"文件夹不存在: {raw_path}"}
+        target_path = p.resolve()
     elif req.target == "voices":
         target_path = VOICES_DIR
+        target_path.mkdir(parents=True, exist_ok=True)
     elif req.target == "ks_accounts":
         target_path = KS_ACCOUNTS_DIR
+        target_path.mkdir(parents=True, exist_ok=True)
     else:
         target_path = _resolve_work_folder(cfg)
-    target_path.mkdir(parents=True, exist_ok=True)
+        target_path.mkdir(parents=True, exist_ok=True)
+
     if os.name == "nt":
-        subprocess.Popen(["explorer.exe", str(target_path)])
+        try:
+            os.startfile(str(target_path))
+        except Exception:
+            subprocess.Popen(["explorer.exe", str(target_path)])
     return {"ok": True, "opened": str(target_path)}
 
 

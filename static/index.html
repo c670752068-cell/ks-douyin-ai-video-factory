@@ -639,9 +639,10 @@
                 <label class="font-label-md text-label-md text-on-surface-variant">阿里 3.0 网红人设音色</label>
                 <select id="qwen3_persona" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                   <option value="girl_excited">高能种草女声（默认确认款）</option>
-                  <option value="girl_warm">亲切闺蜜分享女声</option>
-                  <option value="girl_sweet">活力甜美少女音</option>
-                  <option value="boy_steady">沉稳好物测评男声</option>
+                  <option value="crisp_tech">爽快测评女声（干脆利落风）</option>
+                  <option value="dongbei_sister">热情唠嗑老铁女声</option>
+                  <option value="cozy_vlog">甜美松弛开箱女声</option>
+                  <option value="sunny_guy">阳光实在好物男声</option>
                 </select>
               </div>
               <div class="flex flex-col gap-1.5">
@@ -687,9 +688,9 @@
               <label class="font-label-md text-label-md text-on-surface-variant">字幕视觉描边样式</label>
               <select id="subtitle_style" onchange="saveQuickPrefs()" class="w-full py-2 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none">
                 <option value="random_clean">智能随机清爽高清描边（每条自动换配色加强消重）</option>
-                <option value="yellow_pop">爆款明黄立体黑描边大字</option>
-                <option value="clean_white">极简纯白深描边种草字</option>
-                <option value="warm_orange">活力暖橙高转化带货字</option>
+                <option value="ks_warm_yellow">爆款明黄立体黑描边大字</option>
+                <option value="classic_white">极简纯白深描边种草字</option>
+                <option value="cream_clean">清新奶油白黑体大字</option>
               </select>
             </div>
 
@@ -1409,33 +1410,55 @@
   }
 
   async function pickWorkFolder() {
-    const cur = document.getElementById("work_folder").value;
-    const res = await fetch("/api/pick_folder", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({path: cur, target: "work"})
-    }).then(r => r.json());
-    if (res.ok && res.path) {
-      document.getElementById("work_folder").value = res.path;
-      await saveAndScan();
+    try {
+      const cur = document.getElementById("work_folder").value;
+      const res = await fetch("/api/pick_folder", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({path: cur, target: "work"})
+      }).then(r => r.json());
+      if (res.ok && res.path) {
+        document.getElementById("work_folder").value = res.path;
+        await saveAndScan();
+        showToast("已切换工作文件夹：" + res.path);
+      } else if (res.error) {
+        showToast("选择文件夹失败：" + res.error);
+      }
+    } catch (e) {
+      showToast("无法连接本地后台，请双击重启软件 EXE");
     }
   }
 
   async function openCurrentWorkFolder() {
-    const cur = document.getElementById("work_folder").value;
-    await fetch("/api/open_folder", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({path: cur, target: "work"})
-    });
+    try {
+      const cur = document.getElementById("work_folder").value;
+      const res = await fetch("/api/open_folder", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({path: cur, target: "work"})
+      }).then(r => r.json());
+      if (res.ok) {
+        showToast("已打开文件夹：" + res.opened);
+      } else {
+        showToast(res.error || "打开文件夹失败");
+      }
+    } catch (e) {
+      showToast("无法连接本地后台，请双击重启软件 EXE");
+    }
   }
 
   async function openSpecialFolder(target) {
-    await fetch("/api/open_folder", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({target})
-    });
+    try {
+      const res = await fetch("/api/open_folder", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({target})
+      }).then(r => r.json());
+      if (res.ok) showToast("已打开目录：" + res.opened);
+      else showToast(res.error || "打开目录失败");
+    } catch (e) {
+      showToast("无法连接本地后台，请双击重启软件 EXE");
+    }
   }
 
   // --- Multi-Folder Queue (+ 排队文件夹 / 排队 N) ---
