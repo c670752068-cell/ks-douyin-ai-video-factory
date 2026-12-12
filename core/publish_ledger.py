@@ -278,5 +278,20 @@ class PublishLedger:
                 db.rollback()
                 raise
 
+    def rename_uid(self, platform: str, old_uid: str, new_uid: str) -> None:
+        if not old_uid or not new_uid or old_uid == new_uid:
+            return
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute(
+                    "UPDATE OR IGNORE publish_jobs SET uid=? WHERE platform=? AND uid=?",
+                    (new_uid, platform, old_uid),
+                )
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+
 
 publish_ledger = PublishLedger()

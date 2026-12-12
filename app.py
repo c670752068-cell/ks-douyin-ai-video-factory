@@ -66,7 +66,8 @@ class ScraperLoginReq(BaseModel):
 
 
 class KsAccountReq(BaseModel):
-    account_name: str
+    account_name: str = ""
+    account_names: Optional[list[str]] = None
     config_updates: Optional[Dict[str, Any]] = None
 
 
@@ -214,7 +215,9 @@ def api_env() -> Dict[str, Any]:
         "detected_tasks": len(units),
         "queue_count": len(job_manager.folder_queue),
         "ks_accounts": ks_publisher.list_accounts(),
+        "ks_account_details": ks_publisher.list_accounts_info(),
         "tb_accounts": tb_publisher.list_accounts(),
+        "tb_account_details": tb_publisher.list_accounts_info(),
         "budget_today": budget_guard.get_today_summary(),
     }
 
@@ -464,6 +467,16 @@ def api_download_status() -> Dict[str, Any]:
 
 
 # --- Kuaishou Multi-Account Login & Auto-Publish Endpoints ---
+@app.post("/api/ks/accounts/add")
+def api_ks_account_add(req: KsAccountReq) -> Dict[str, Any]:
+    return ks_publisher.add_account(req.account_name)
+
+
+@app.delete("/api/ks/accounts/{account_name}")
+def api_ks_account_delete(account_name: str) -> Dict[str, Any]:
+    return ks_publisher.delete_account(account_name)
+
+
 @app.post("/api/ks/login")
 def api_ks_login(req: KsAccountReq) -> Dict[str, Any]:
     if req.config_updates:
@@ -475,7 +488,7 @@ def api_ks_login(req: KsAccountReq) -> Dict[str, Any]:
 def api_ks_publish(req: KsAccountReq) -> Dict[str, Any]:
     if req.config_updates:
         save_config(req.config_updates)
-    return ks_publisher.start_publish_batch(account_name=req.account_name)
+    return ks_publisher.start_publish_batch(account_name=req.account_name, account_names=req.account_names)
 
 
 @app.post("/api/ks/stop")
@@ -490,6 +503,16 @@ def api_ks_status() -> Dict[str, Any]:
 
 
 # --- Taobao Guanghe (淘宝光合平台) Multi-Account Login & Auto-Publish Endpoints ---
+@app.post("/api/tb/accounts/add")
+def api_tb_account_add(req: KsAccountReq) -> Dict[str, Any]:
+    return tb_publisher.add_account(req.account_name)
+
+
+@app.delete("/api/tb/accounts/{account_name}")
+def api_tb_account_delete(account_name: str) -> Dict[str, Any]:
+    return tb_publisher.delete_account(account_name)
+
+
 @app.post("/api/tb/login")
 def api_tb_login(req: KsAccountReq) -> Dict[str, Any]:
     if req.config_updates:
@@ -501,7 +524,7 @@ def api_tb_login(req: KsAccountReq) -> Dict[str, Any]:
 def api_tb_publish(req: KsAccountReq) -> Dict[str, Any]:
     if req.config_updates:
         save_config(req.config_updates)
-    return tb_publisher.start_publish_batch(account_name=req.account_name)
+    return tb_publisher.start_publish_batch(account_name=req.account_name, account_names=req.account_names)
 
 
 @app.post("/api/tb/stop")

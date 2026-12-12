@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -139,6 +140,44 @@ class KuaishouPublisherManager:
             accs = ["默认快手号1"]
         return accs
 
+    def list_accounts_info(self) -> List[Dict[str, Any]]:
+        res: List[Dict[str, Any]] = []
+        for name in self.list_accounts():
+            d = KS_ACCOUNTS_DIR / name
+            has_cookie = (d / "Default" / "Network" / "Cookies").is_file() or (d / "Default" / "Cookies").is_file()
+            counts = publish_ledger.get_counts("kuaishou", name)
+            res.append({
+                "name": name,
+                "logged_in": has_cookie,
+                "published": counts.get("PUBLISHED", 0) + counts.get("ACCEPTED", 0),
+                "ready": counts.get("READY", 0),
+                "wait_human": counts.get("WAIT_HUMAN", 0),
+                "review": counts.get("REVIEW", 0) + counts.get("UNKNOWN", 0),
+            })
+        return res
+
+    def add_account(self, account_name: str) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        if not clean:
+            return {"ok": False, "error": "账号名称不能为空"}
+        d = KS_ACCOUNTS_DIR / clean
+        d.mkdir(parents=True, exist_ok=True)
+        return {"ok": True, "account": clean, "accounts": self.list_accounts(), "account_details": self.list_accounts_info()}
+
+    def delete_account(self, account_name: str) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        with self._lock:
+            if self.publishing or self.login_open:
+                return {"ok": False, "error": "请先关闭快手浏览器/停止发布后再删除账号"}
+        d = KS_ACCOUNTS_DIR / clean
+        if not d.is_dir():
+            return {"ok": False, "error": f"账号【{clean}】不存在"}
+        try:
+            shutil.rmtree(d)
+        except Exception as e:
+            return {"ok": False, "error": f"删除账号目录失败（可能浏览器未完全退出）: {e}"}
+        return {"ok": True, "accounts": self.list_accounts(), "account_details": self.list_accounts_info()}
+
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
             return {
@@ -148,6 +187,7 @@ class KuaishouPublisherManager:
                 "completed": self.completed,
                 "failed": self.failed,
                 "accounts": self.list_accounts(),
+                "account_details": self.list_accounts_info(),
                 "logs": list(self.logs[-100:]),
             }
 
@@ -157,8 +197,106 @@ class KuaishouPublisherManager:
                 self.stop_requested = True
         self.log("⚠️ 已请求停止后续快手自动上传任务...")
 
-    def open_account_login_window(self, account_name: str) -> Dict[str, Any]:
-        clean_acc = sanitize_filename(account_name or "默认快手号1", max_len=28)
+    def _detect_ks_nickname(self, page: Any) -> str:
+        """Auto-detects the logged-in Kuaishou creator nickname from API or page DOM."""
+        try:
+            url = (page.url or "").lower()
+            if "passport.kuaishou.com" in url or "login" in url:
+                return ""
+            raw = page.evaluate(
+                """async () => {
+                    const bad = new Set([
+                        '快手创作者服务平台','创作者服务平台','发布视频','首页','作品管理','数据中心',
+                        '互动管理','创作者学院','消息','登录','扫码登录','立即登录','退出登录','个人中心',
+                        '去发布','上传视频','带货','快手小店','创作者服务'
+                    ]);
+                    const okName = (s) => {
+                        if (!s) return '';
+                        const t = String(s).replace(/[\\r\\n\\t]+/g, ' ').trim();
+                        if (t.length < 1 || t.length > 26) return '';
+                        if (bad.has(t) || /登录|注册|发布|管理|中心|服务平台|验证码|手机/.test(t)) return '';
+                        return t;
+                    };
+                    // 1. Try Kuaishou creator user-info endpoints with session cookies
+                    for (const ep of [
+                        '/rest/cp/creator/user/info',
+                        '/rest/cp/works/v2/video/pc/user/info',
+                        '/rest/cp/account/info'
+                    ]) {
+                        try {
+                            const r = await fetch(ep, {credentials: 'include'});
+                            if (r.ok) {
+                                const j = await r.json();
+                                const cands = [
+                                    j?.data?.userName, j?.data?.user_name, j?.data?.nickName, j?.data?.nickname,
+                                    j?.data?.name, j?.userName, j?.user_name, j?.nickname, j?.user?.name
+                                ];
+                                for (const c of cands) {
+                                    const n = okName(c);
+                                    if (n) return n;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    // 2. Fallback: inspect visible header/sidebar user-name DOM elements
+                    const sels = [
+                        '[class*="user-name"]', '[class*="userName"]', '[class*="nick-name"]',
+                        '[class*="nickname"]', '[class*="author-name"]', '[class*="account-name"]',
+                        'header [class*="name"]', 'aside [class*="name"]'
+                    ];
+                    for (const sel of sels) {
+                        for (const el of document.querySelectorAll(sel)) {
+                            const n = okName(el.textContent);
+                            if (n) return n;
+                        }
+                    }
+                    return '';
+                }"""
+            )
+            return sanitize_filename(str(raw or "").strip(), max_len=24) if raw else ""
+        except Exception:
+            return ""
+
+    def _safe_rename_account_dir(self, old_name: str, new_name: str) -> str:
+        clean_new = sanitize_filename(new_name, max_len=24)
+        if not clean_new or clean_new == old_name:
+            return old_name
+        src = KS_ACCOUNTS_DIR / old_name
+        dst = KS_ACCOUNTS_DIR / clean_new
+        if not src.is_dir():
+            return old_name
+        if dst.exists():
+            # Target already exists; keep unique suffix only if old is a temp name, otherwise keep old
+            if old_name.startswith("新快手号") or old_name.startswith("默认快手号"):
+                for k in range(2, 50):
+                    cand = KS_ACCOUNTS_DIR / f"{clean_new}_{k}"
+                    if not cand.exists():
+                        dst = cand
+                        clean_new = cand.name
+                        break
+                else:
+                    return old_name
+            else:
+                return old_name
+        for _ in range(6):
+            try:
+                src.rename(dst)
+                publish_ledger.rename_uid("kuaishou", old_name, clean_new)
+                return clean_new
+            except OSError:
+                time.sleep(0.5)
+        return old_name
+
+    def open_account_login_window(self, account_name: str = "") -> Dict[str, Any]:
+        raw_acc = (account_name or "").strip()
+        if not raw_acc:
+            existing = set(self.list_accounts())
+            for i in range(1, 200):
+                cand = f"新快手号{i}"
+                if cand not in existing:
+                    raw_acc = cand
+                    break
+        clean_acc = sanitize_filename(raw_acc or "默认快手号1", max_len=28)
         with self._lock:
             if self.login_open or self.publishing:
                 return {"ok": False, "error": "当前已有快手浏览器窗口正在运行，请先关闭该窗口后再操作。"}
@@ -168,10 +306,11 @@ class KuaishouPublisherManager:
         profile_dir.mkdir(parents=True, exist_ok=True)
 
         def _login_worker() -> None:
+            detected_nick = ""
             try:
                 from playwright.sync_api import sync_playwright
 
-                self.log(f"📱 正在打开快手账号【{clean_acc}】专属浏览器窗口，请用手机快手扫码登录（登录成功后直接关闭该浏览器窗口即可永久保存登录态）...")
+                self.log(f"📱 正在打开快手账号【{clean_acc}】专属浏览器窗口，请用手机快手扫码登录（登录成功后会自动识别真实昵称，关闭窗口即可保存）...")
                 with sync_playwright() as p:
                     ctx = p.chromium.launch_persistent_context(
                         user_data_dir=str(profile_dir),
@@ -183,17 +322,30 @@ class KuaishouPublisherManager:
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()
                     page.goto(KS_PUBLISH_URL, timeout=60_000)
 
-                    # Wait passively until user finishes scanning QR code and closes the window
+                    ticks = 0
                     while len(ctx.pages) > 0:
                         try:
-                            ctx.pages[0].wait_for_timeout(1000)
+                            cur_page = ctx.pages[0]
+                            cur_page.wait_for_timeout(1200)
+                            ticks += 1
+                            if not detected_nick and ticks >= 2 and ticks % 2 == 0:
+                                nick = self._detect_ks_nickname(cur_page)
+                                if nick:
+                                    detected_nick = nick
+                                    self.log(f"🏷️ 已自动识别到登录快手昵称：【{detected_nick}】（关闭浏览器后自动同步账号名）")
                         except Exception:
                             break
                     try:
                         ctx.close()
                     except Exception:
                         pass
-                self.log(f"✅ 快手账号【{clean_acc}】浏览器已关闭，登录状态已保存至本地独立目录！")
+                final_name = clean_acc
+                if detected_nick and detected_nick != clean_acc:
+                    time.sleep(0.4)
+                    final_name = self._safe_rename_account_dir(clean_acc, detected_nick)
+                    if final_name != clean_acc:
+                        self.log(f"✨ 已自动将账号【{clean_acc}】更名为真实昵称【{final_name}】！")
+                self.log(f"✅ 快手账号【{final_name}】浏览器已关闭，登录状态已保存至本地独立目录！")
             except Exception as e:
                 self.log(f"❌ 打开快手登录浏览器失败: {str(e)[:180]}")
             finally:
@@ -250,45 +402,94 @@ class KuaishouPublisherManager:
         self,
         records: Optional[List[Dict[str, Any]]] = None,
         account_name: Optional[str] = None,
+        account_names: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         cfg = load_config()
-        acc = sanitize_filename(account_name or cfg.get("ks_default_account", "默认快手号1"), 28)
+        raw_accs = [a for a in (account_names or []) if str(a or "").strip()]
+        if not raw_accs:
+            raw_accs = [account_name or cfg.get("ks_default_account", "默认快手号1")]
 
-        if publish_ledger.has_unknown_lock("kuaishou", acc):
-            return {"ok": False, "error": f"账号【{acc}】存在上次提交后结果未知(UNKNOWN)的任务，请先在快手后台核对后再继续，防止重复发布。"}
+        seen_acc: set[str] = set()
+        target_accs: List[str] = []
+        for a in raw_accs:
+            c = sanitize_filename(str(a), 28)
+            if c and c not in seen_acc:
+                seen_acc.add(c)
+                target_accs.append(c)
 
         source_recs = records if records is not None else self.collect_latest_batch_records()
-        for r in source_recs:
-            publish_ledger.enqueue_if_new(
-                platform="kuaishou",
-                uid=acc,
-                output_path=r["output_path"],
-                title=r.get("title") or "",
-                full_caption=r.get("full_caption") or "",
-                product_kw=str(r.get("product_kw") or ""),
-                creative_id=r.get("creative_id"),
-            )
-
         max_cnt = max(0, int(cfg.get("ks_max_publish_count", 20) or 0))
-        items = publish_ledger.claim_batch("kuaishou", acc, limit=max_cnt)
-        if not items:
-            counts = publish_ledger.get_counts("kuaishou", acc)
-            return {"ok": False, "error": f"账号【{acc}】没有新的待发视频（账本统计: {counts}，已发过或待复核的视频会自动防重跳过）。"}
 
+        account_batches: List[tuple[str, List[Dict[str, Any]]]] = []
+        skipped_notes: List[str] = []
+        for acc in target_accs:
+            if publish_ledger.has_unknown_lock("kuaishou", acc):
+                skipped_notes.append(f"【{acc}】存在 UNKNOWN 待对账任务已跳过")
+                continue
+            for r in source_recs:
+                publish_ledger.enqueue_if_new(
+                    platform="kuaishou",
+                    uid=acc,
+                    output_path=r["output_path"],
+                    title=r.get("title") or "",
+                    full_caption=r.get("full_caption") or "",
+                    product_kw=str(r.get("product_kw") or ""),
+                    creative_id=r.get("creative_id"),
+                )
+            claimed = publish_ledger.claim_batch("kuaishou", acc, limit=max_cnt)
+            if claimed:
+                account_batches.append((acc, claimed))
+            else:
+                skipped_notes.append(f"【{acc}】无新待发视频")
+
+        if not account_batches:
+            detail = "；".join(skipped_notes) if skipped_notes else "没有找到待发视频"
+            return {"ok": False, "error": f"未能启动发布：{detail}"}
+
+        total_jobs = sum(len(b) for _, b in account_batches)
         with self._lock:
             if self.publishing or self.login_open:
-                publish_ledger.release_unstarted(items)
+                for _, b in account_batches:
+                    publish_ledger.release_unstarted(b)
                 return {"ok": False, "error": "当前已有快手浏览器任务正在运行中。"}
             self.publishing = True
             self.stop_requested = False
-            self.total = len(items)
+            self.total = total_jobs
             self.completed = 0
             self.failed = 0
 
-        threading.Thread(target=self._publish_worker, args=(items, acc), daemon=True).start()
-        return {"ok": True, "queued": len(items), "account": acc}
+        if skipped_notes:
+            self.log("ℹ️ 多账号预检提示：" + "；".join(skipped_notes))
 
-    def _publish_worker(self, items: List[Dict[str, Any]], account_name: str) -> None:
+        threading.Thread(target=self._publish_multi_worker, args=(account_batches,), daemon=True).start()
+        return {
+            "ok": True,
+            "queued": total_jobs,
+            "account": account_batches[0][0],
+            "accounts": [a for a, _ in account_batches],
+        }
+
+    def _publish_multi_worker(self, account_batches: List[tuple[str, List[Dict[str, Any]]]]) -> None:
+        try:
+            total_accs = len(account_batches)
+            if total_accs > 1:
+                names_str = "、".join(a for a, _ in account_batches)
+                self.log(f"🧩 启动快手多账号矩阵发布：共 {total_accs} 个账号（{names_str}），合计 {self.total} 条任务")
+            for a_idx, (acc, items) in enumerate(account_batches, start=1):
+                if self.stop_requested:
+                    publish_ledger.release_unstarted(items)
+                    continue
+                if total_accs > 1:
+                    self.log(f"👤 [{a_idx}/{total_accs}] 切换至快手号【{acc}】（独立浏览器目录 · 本号 {len(items)} 条）")
+                self._run_single_account_batch(items, acc)
+            self.log(f"🎉 快手批量发布队列结束：成功 {self.completed} 条，失败 {self.failed} 条。")
+        except Exception as e:
+            self.log(f"❌ 快手发布引擎异常: {str(e)[:180]}")
+        finally:
+            with self._lock:
+                self.publishing = False
+
+    def _run_single_account_batch(self, items: List[Dict[str, Any]], account_name: str) -> None:
         try:
             from playwright.sync_api import sync_playwright
 
@@ -462,12 +663,9 @@ class KuaishouPublisherManager:
                     ctx.close()
                 except Exception:
                     pass
-            self.log(f"🎉 快手批量发布队列结束：成功 {self.completed} 条，失败 {self.failed} 条。")
         except Exception as e:
-            self.log(f"❌ 快手发布引擎异常: {str(e)[:180]}")
-        finally:
-            with self._lock:
-                self.publishing = False
+            publish_ledger.release_unstarted(items)
+            self.log(f"❌ 快手号【{account_name}】发布引擎异常: {str(e)[:180]}")
 
     def _try_mount_kuaishou_product(
         self,

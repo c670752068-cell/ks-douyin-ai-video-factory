@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -46,6 +47,44 @@ class TaobaoGuanghePublisherManager:
             accs = ["默认淘宝逛逛号1"]
         return accs
 
+    def list_accounts_info(self) -> List[Dict[str, Any]]:
+        res: List[Dict[str, Any]] = []
+        for name in self.list_accounts():
+            d = TB_ACCOUNTS_DIR / name
+            has_cookie = (d / "Default" / "Network" / "Cookies").is_file() or (d / "Default" / "Cookies").is_file()
+            counts = publish_ledger.get_counts("taobao", name)
+            res.append({
+                "name": name,
+                "logged_in": has_cookie,
+                "published": counts.get("PUBLISHED", 0) + counts.get("ACCEPTED", 0),
+                "ready": counts.get("READY", 0),
+                "wait_human": counts.get("WAIT_HUMAN", 0),
+                "review": counts.get("REVIEW", 0) + counts.get("UNKNOWN", 0),
+            })
+        return res
+
+    def add_account(self, account_name: str) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        if not clean:
+            return {"ok": False, "error": "账号名称不能为空"}
+        d = TB_ACCOUNTS_DIR / clean
+        d.mkdir(parents=True, exist_ok=True)
+        return {"ok": True, "account": clean, "accounts": self.list_accounts(), "account_details": self.list_accounts_info()}
+
+    def delete_account(self, account_name: str) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        with self._lock:
+            if self.publishing or self.login_open:
+                return {"ok": False, "error": "请先关闭淘宝浏览器/停止发布后再删除账号"}
+        d = TB_ACCOUNTS_DIR / clean
+        if not d.is_dir():
+            return {"ok": False, "error": f"淘宝号【{clean}】不存在"}
+        try:
+            shutil.rmtree(d)
+        except Exception as e:
+            return {"ok": False, "error": f"删除淘宝账号目录失败: {e}"}
+        return {"ok": True, "accounts": self.list_accounts(), "account_details": self.list_accounts_info()}
+
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
             return {
@@ -55,6 +94,7 @@ class TaobaoGuanghePublisherManager:
                 "completed": self.completed,
                 "failed": self.failed,
                 "accounts": self.list_accounts(),
+                "account_details": self.list_accounts_info(),
                 "logs": list(self.logs[-120:]),
             }
 
@@ -64,8 +104,92 @@ class TaobaoGuanghePublisherManager:
                 self.stop_requested = True
         self.log("⚠️ 已请求停止后续淘宝光合平台自动上传任务...")
 
-    def open_account_login_window(self, account_name: str) -> Dict[str, Any]:
-        clean_acc = sanitize_filename(account_name or "默认淘宝逛逛号1", max_len=28)
+    def _detect_tb_nickname(self, page: Any) -> str:
+        """Auto-detects the logged-in Taobao Guanghe nickname from DOM near '逛逛号' / '普通达人' / header."""
+        try:
+            url = (page.url or "").lower()
+            if "login.taobao.com" in url or "creator.guanghe.taobao.com" not in url:
+                return ""
+            raw = page.evaluate(
+                """() => {
+                    const bad = new Set([
+                        '淘宝·光合平台','光合平台','发布作品','发视频','发图文','消息','创作者服务',
+                        '普通达人','优质达人','账号正常','查看记录','创作助手','公告','任务中心','内容管理'
+                    ]);
+                    const okName = (s) => {
+                        if (!s) return '';
+                        const t = String(s).replace(/[\\r\\n\\t]+/g, ' ').trim();
+                        if (t.length < 1 || t.length > 26) return '';
+                        if (bad.has(t) || /质量分|逛逛号|粉丝|关注|获赞|登录|注册|发布|光合平台|创作者/.test(t)) return '';
+                        return t;
+                    };
+                    // 1. Check standard nickname selectors
+                    for (const sel of [
+                        '[class*="nick"]', '[class*="userName"]', '[class*="user-name"]',
+                        '[class*="accountName"]', '[class*="account-name"]', '[class*="creator-name"]'
+                    ]) {
+                        for (const el of document.querySelectorAll(sel)) {
+                            const n = okName(el.textContent);
+                            if (n) return n;
+                        }
+                    }
+                    // 2. Guanghe right card: text right above "逛逛号:" / "普通达人"
+                    const all = [...document.querySelectorAll('div, span, p, a')];
+                    const anchor = all.find(el => el.children.length === 0 && /逛逛号[:：]/.test(el.textContent || ''));
+                    if (anchor && anchor.parentElement && anchor.parentElement.parentElement) {
+                        const card = anchor.parentElement.parentElement;
+                        for (const el of card.querySelectorAll('div, span, p, h1, h2, h3, strong')) {
+                            if (el.children.length > 1) continue;
+                            const n = okName(el.textContent);
+                            if (n) return n;
+                        }
+                    }
+                    return '';
+                }"""
+            )
+            return sanitize_filename(str(raw or "").strip(), max_len=24) if raw else ""
+        except Exception:
+            return ""
+
+    def _safe_rename_account_dir(self, old_name: str, new_name: str) -> str:
+        clean_new = sanitize_filename(new_name, max_len=24)
+        if not clean_new or clean_new == old_name:
+            return old_name
+        src = TB_ACCOUNTS_DIR / old_name
+        dst = TB_ACCOUNTS_DIR / clean_new
+        if not src.is_dir():
+            return old_name
+        if dst.exists():
+            if old_name.startswith("新淘宝") or old_name.startswith("默认淘宝"):
+                for k in range(2, 50):
+                    cand = TB_ACCOUNTS_DIR / f"{clean_new}_{k}"
+                    if not cand.exists():
+                        dst = cand
+                        clean_new = cand.name
+                        break
+                else:
+                    return old_name
+            else:
+                return old_name
+        for _ in range(6):
+            try:
+                src.rename(dst)
+                publish_ledger.rename_uid("taobao", old_name, clean_new)
+                return clean_new
+            except OSError:
+                time.sleep(0.5)
+        return old_name
+
+    def open_account_login_window(self, account_name: str = "") -> Dict[str, Any]:
+        raw_acc = (account_name or "").strip()
+        if not raw_acc:
+            existing = set(self.list_accounts())
+            for i in range(1, 200):
+                cand = f"新淘宝逛逛号{i}"
+                if cand not in existing:
+                    raw_acc = cand
+                    break
+        clean_acc = sanitize_filename(raw_acc or "默认淘宝逛逛号1", max_len=28)
         with self._lock:
             if self.login_open or self.publishing:
                 return {"ok": False, "error": "当前已有淘宝光合浏览器窗口正在运行，请先关闭该窗口后再操作。"}
@@ -75,12 +199,13 @@ class TaobaoGuanghePublisherManager:
         profile_dir.mkdir(parents=True, exist_ok=True)
 
         def _login_worker() -> None:
+            detected_nick = ""
             try:
                 from playwright.sync_api import sync_playwright
 
                 self.log(
                     f"📱 正在打开淘宝光合账号【{clean_acc}】专属浏览器窗口，请用手机淘宝扫码登录"
-                    "（登录成功进入光合首页后直接关闭该浏览器窗口即可永久保存登录态）..."
+                    "（登录后将自动识别逛逛号真实昵称，关闭窗口即可永久保存）..."
                 )
                 with sync_playwright() as p:
                     ctx = p.chromium.launch_persistent_context(
@@ -93,16 +218,30 @@ class TaobaoGuanghePublisherManager:
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()
                     page.goto(TB_HOME_URL, timeout=60_000)
 
+                    ticks = 0
                     while len(ctx.pages) > 0:
                         try:
-                            ctx.pages[0].wait_for_timeout(1000)
+                            cur_page = ctx.pages[0]
+                            cur_page.wait_for_timeout(1200)
+                            ticks += 1
+                            if not detected_nick and ticks >= 2 and ticks % 2 == 0:
+                                nick = self._detect_tb_nickname(cur_page)
+                                if nick:
+                                    detected_nick = nick
+                                    self.log(f"🏷️ 已自动识别到淘宝光合昵称：【{detected_nick}】（关闭浏览器后自动同步账号名）")
                         except Exception:
                             break
                     try:
                         ctx.close()
                     except Exception:
                         pass
-                self.log(f"✅ 淘宝光合账号【{clean_acc}】浏览器已关闭，登录状态已永久保存至本地独立目录！")
+                final_name = clean_acc
+                if detected_nick and detected_nick != clean_acc:
+                    time.sleep(0.4)
+                    final_name = self._safe_rename_account_dir(clean_acc, detected_nick)
+                    if final_name != clean_acc:
+                        self.log(f"✨ 已自动将淘宝账号【{clean_acc}】更名为真实昵称【{final_name}】！")
+                self.log(f"✅ 淘宝光合账号【{final_name}】浏览器已关闭，登录状态已永久保存至本地独立目录！")
             except Exception as e:
                 self.log(f"❌ 打开淘宝光合登录浏览器失败: {str(e)[:180]}")
             finally:
@@ -159,43 +298,92 @@ class TaobaoGuanghePublisherManager:
         self,
         records: Optional[List[Dict[str, Any]]] = None,
         account_name: Optional[str] = None,
+        account_names: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         cfg = load_config()
-        acc = sanitize_filename(account_name or cfg.get("tb_default_account", "默认淘宝逛逛号1"), 28)
+        raw_accs = [a for a in (account_names or []) if str(a or "").strip()]
+        if not raw_accs:
+            raw_accs = [account_name or cfg.get("tb_default_account", "默认淘宝逛逛号1")]
 
-        if publish_ledger.has_unknown_lock("taobao", acc):
-            return {"ok": False, "error": f"淘宝号【{acc}】存在上次提交后结果未知(UNKNOWN)的任务，请先在光合后台核对后再继续。"}
+        seen_acc: set[str] = set()
+        target_accs: List[str] = []
+        for a in raw_accs:
+            c = sanitize_filename(str(a), 28)
+            if c and c not in seen_acc:
+                seen_acc.add(c)
+                target_accs.append(c)
 
         source_recs = records if records is not None else self.collect_latest_batch_records()
-        for r in source_recs:
-            publish_ledger.enqueue_if_new(
-                platform="taobao",
-                uid=acc,
-                output_path=r["output_path"],
-                title=r.get("title") or "",
-                full_caption=r.get("full_caption") or "",
-                product_kw=str(r.get("product_kw") or ""),
-                creative_id=r.get("creative_id"),
-            )
-
         max_cnt = max(0, int(cfg.get("tb_max_publish_count", 20) or 0))
-        items = publish_ledger.claim_batch("taobao", acc, limit=max_cnt)
-        if not items:
-            counts = publish_ledger.get_counts("taobao", acc)
-            return {"ok": False, "error": f"淘宝号【{acc}】没有新的待发视频（账本统计: {counts}，已发过或待复核的视频会自动防重跳过）。"}
 
+        account_batches: List[tuple[str, List[Dict[str, Any]]]] = []
+        skipped_notes: List[str] = []
+        for acc in target_accs:
+            if publish_ledger.has_unknown_lock("taobao", acc):
+                skipped_notes.append(f"【{acc}】存在 UNKNOWN 待对账任务已跳过")
+                continue
+            for r in source_recs:
+                publish_ledger.enqueue_if_new(
+                    platform="taobao",
+                    uid=acc,
+                    output_path=r["output_path"],
+                    title=r.get("title") or "",
+                    full_caption=r.get("full_caption") or "",
+                    product_kw=str(r.get("product_kw") or ""),
+                    creative_id=r.get("creative_id"),
+                )
+            claimed = publish_ledger.claim_batch("taobao", acc, limit=max_cnt)
+            if claimed:
+                account_batches.append((acc, claimed))
+            else:
+                skipped_notes.append(f"【{acc}】无新待发视频")
+
+        if not account_batches:
+            detail = "；".join(skipped_notes) if skipped_notes else "没有找到待发视频"
+            return {"ok": False, "error": f"未能启动淘宝发布：{detail}"}
+
+        total_jobs = sum(len(b) for _, b in account_batches)
         with self._lock:
             if self.publishing or self.login_open:
-                publish_ledger.release_unstarted(items)
+                for _, b in account_batches:
+                    publish_ledger.release_unstarted(b)
                 return {"ok": False, "error": "当前已有淘宝光合浏览器任务正在运行中。"}
             self.publishing = True
             self.stop_requested = False
-            self.total = len(items)
+            self.total = total_jobs
             self.completed = 0
             self.failed = 0
 
-        threading.Thread(target=self._publish_worker, args=(items, acc), daemon=True).start()
-        return {"ok": True, "queued": len(items), "account": acc}
+        if skipped_notes:
+            self.log("ℹ️ 淘宝多账号预检提示：" + "；".join(skipped_notes))
+
+        threading.Thread(target=self._publish_multi_worker, args=(account_batches,), daemon=True).start()
+        return {
+            "ok": True,
+            "queued": total_jobs,
+            "account": account_batches[0][0],
+            "accounts": [a for a, _ in account_batches],
+        }
+
+    def _publish_multi_worker(self, account_batches: List[tuple[str, List[Dict[str, Any]]]]) -> None:
+        try:
+            total_accs = len(account_batches)
+            if total_accs > 1:
+                names_str = "、".join(a for a, _ in account_batches)
+                self.log(f"🧩 启动淘宝光合多账号矩阵发布：共 {total_accs} 个账号（{names_str}），合计 {self.total} 条任务")
+            for a_idx, (acc, items) in enumerate(account_batches, start=1):
+                if self.stop_requested:
+                    publish_ledger.release_unstarted(items)
+                    continue
+                if total_accs > 1:
+                    self.log(f"👤 [{a_idx}/{total_accs}] 切换至淘宝光合号【{acc}】（独立浏览器目录 · 本号 {len(items)} 条）")
+                self._run_single_account_batch(items, acc)
+            self.log(f"🎉 淘宝光合批量发布队列结束：成功 {self.completed} 条，失败 {self.failed} 条。")
+        except Exception as e:
+            self.log(f"❌ 淘宝光合发布引擎异常: {str(e)[:180]}")
+        finally:
+            with self._lock:
+                self.publishing = False
 
     def _navigate_to_video_editor(self, ctx: Any, page: Any) -> Any:
         """Opens Taobao Guanghe's '发视频' publisher page robustly (via direct URL or clicking '+ 发布作品 -> 发视频')."""
@@ -243,7 +431,7 @@ class TaobaoGuanghePublisherManager:
                 pass
         return page
 
-    def _publish_worker(self, items: List[Dict[str, Any]], account_name: str) -> None:
+    def _run_single_account_batch(self, items: List[Dict[str, Any]], account_name: str) -> None:
         try:
             from playwright.sync_api import sync_playwright
 
@@ -439,12 +627,9 @@ class TaobaoGuanghePublisherManager:
                     ctx.close()
                 except Exception:
                     pass
-            self.log(f"🎉 淘宝光合批量发布队列结束：成功 {self.completed} 条，失败 {self.failed} 条。")
         except Exception as e:
-            self.log(f"❌ 淘宝光合发布引擎异常: {str(e)[:180]}")
-        finally:
-            with self._lock:
-                self.publishing = False
+            publish_ledger.release_unstarted(items)
+            self.log(f"❌ 淘宝光合号【{account_name}】发布引擎异常: {str(e)[:180]}")
 
     def _try_mount_taobao_product(
         self,
