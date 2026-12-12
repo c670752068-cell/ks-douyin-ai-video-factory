@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 import core.tb_publisher as tbm  # noqa: E402
 from core.account_profile import (  # noqa: E402
-    DEFAULT_NICHES, load_meta, niche_allows, normalize_niche, parse_guanghe_profile,
+    DEFAULT_NICHES, load_meta, niche_allows, normalize_niche, parse_guanghe_api, parse_guanghe_profile,
     save_meta, sell_status, video_niche, write_niche_index,
 )
 from core.publish_ledger import PublishLedger  # noqa: E402
@@ -37,7 +37,7 @@ PROFILE_HTML = """<html><body>
   <div class="row"><span class="nick">小v是家长</span><span>质量分 3</span></div>
   <div><span>普通达人</span></div>
   <div><span>账号正常</span> <a>查看记录</a></div>
-  <div><span>逛逛号: 3271255577</span></div>
+  <div><span>逛逛号: 1000000002</span></div>
   <div><span>粉丝</span> <b>0</b> <span>关注</span> <b>20</b> <span>获赞</span> <b>10</b></div>
   <div><span>专注领域: 宠物</span>&gt;</div>
   <div class="tip">您尚未解锁分层，解锁G层级更多权益~ <a>查看详情</a></div>
@@ -54,11 +54,11 @@ PROFILE_G2_HTML = PROFILE_HTML.replace(
 def main() -> int:
     # 1) 文本解析
     info = parse_guanghe_profile(
-        "小v是家长 质量分 3 普通达人 账号正常 逛逛号: 3271255577 粉丝 0 关注 20 获赞 10 专注领域: 宠物 > 您尚未解锁分层，解锁G层级更多权益~",
+        "小v是家长 质量分 3 普通达人 账号正常 逛逛号: 1000000002 粉丝 0 关注 20 获赞 10 专注领域: 宠物 > 您尚未解锁分层，解锁G层级更多权益~",
         "G层级升级至G2及以上，开通CPS权限 开通权限可解锁佣金率",
     )
     check("parse locked level=0", info.get("level") == 0, str(info))
-    check("parse gg_id/focus/fans", info.get("gg_id") == "3271255577" and info.get("focus") == "宠物" and info.get("fans") == 0)
+    check("parse gg_id/focus/fans", info.get("gg_id") == "1000000002" and info.get("focus") == "宠物" and info.get("fans") == 0)
     check("locked -> cannot sell", not sell_status(info)["can_sell"], sell_status(info)["reason"])
     g2 = parse_guanghe_profile("G2 逛逛号: 1234567 粉丝 1.2万 专注领域: 家居 账号正常", "G层级升级至G2及以上")
     check("parse G2 ignoring '升级至G2及以上'", g2.get("level") == 2 and g2.get("fans") == 12000, str(g2))
@@ -76,10 +76,69 @@ def main() -> int:
         pg = br.new_page()
         pg.set_content(PROFILE_HTML)
         r = tb._read_profile(pg)
-        check("DOM locked card", r.get("level") == 0 and r.get("gg_id") == "3271255577" and r.get("cps_locked") is True, str(r))
+        check("DOM locked card", r.get("level") == 0 and r.get("gg_id") == "1000000002" and r.get("cps_locked") is True, str(r))
         pg.set_content(PROFILE_G2_HTML)
         r2 = tb._read_profile(pg)
         check("DOM G2 card", r2.get("level") == 2 and r2.get("focus") == "家居" and r2.get("cps_locked") is False, str(r2))
+        br.close()
+
+    # 2b) 光合真实接口数据（来自用户 HAR，已脱敏）：G0、宠物、商品推广未开通
+    import copy
+    import json as _json
+    fx = _json.loads((ROOT / "tests" / "fixtures" / "guanghe_api_g0.json").read_text(encoding="utf-8"))
+    api = parse_guanghe_api(fx)
+    check("api G0/宠物/fans", api.get("level") == 0 and api.get("focus") == "宠物" and api.get("fans") == 0 and api.get("quality") == "3", str(api))
+    check("api cps not open", api.get("cps_open") is False and any("G2" in u for u in api.get("cps_unmet", [])))
+    check("api G0 cannot sell", not sell_status(api)["can_sell"], sell_status(api)["reason"])
+    fx2 = copy.deepcopy(fx)
+    fx2["level"]["data"]["model"]["level"] = "G2"
+    fx2["cps_invite"]["data"]["meetMandatoryCondition"] = True
+    for c in fx2["cps_invite"]["data"]["conditions"]:
+        c["meet"] = True
+    st2 = sell_status(parse_guanghe_api(fx2))
+    check("api G2 but not signed -> hint to open", not st2["can_sell"] and "基础权益" in st2["reason"], st2["reason"])
+    fx2["cps_invite"]["data"]["hasAlreadySign"] = True
+    st3 = sell_status(parse_guanghe_api(fx2))
+    check("api G2 signed -> can sell", st3["can_sell"], st3["reason"])
+
+    # 2c) 浏览时监听接口：模拟光合首页 + 基础权益页（路由拦截，返回真实结构的 JSONP）
+    def _jsonp(obj, cb="mtopjsonp34"):
+        return f"{cb}({_json.dumps(obj, ensure_ascii=False)})"
+
+    home_html = PROFILE_HTML.replace("</body>", """<script>
+      fetch('https://h5api.m.taobao.com/h5/mtop.taobao.guangguang.producer.growth.level.get/1.0/?jsv=2&callback=mtopjsonp34');
+      fetch('https://h5api.m.taobao.com/h5/mtop.taobao.guangguang.creator.gateway.merge/1.0/?callback=mtopjsonp38');
+      fetch('https://h5api.m.taobao.com/h5/mtop.taobao.guangguangsellermanager.ce.cps.right.get/1.0/', {method: 'POST'});
+    </script></body>""")
+    auth_html = """<html><body>商品推广 尚未满足条件<script>
+      fetch('https://creator.guanghe.taobao.com/creator/commerce/v2/checkCpsInvite', {method: 'POST'});
+    </script></body></html>"""
+
+    def _router(route):
+        u = route.request.url
+        cors = {"Access-Control-Allow-Origin": "*"}
+        if "growth.level.get" in u:
+            return route.fulfill(status=200, headers=cors, content_type="application/json", body=_jsonp(fx["level"]))
+        if "gateway.merge" in u:
+            return route.fulfill(status=200, headers=cors, content_type="application/json", body=_jsonp(fx["merge"], "mtopjsonp38"))
+        if "ce.cps.right.get" in u:
+            return route.fulfill(status=200, headers=cors, content_type="application/json", body=_json.dumps(fx["cps_right"]))
+        if "checkCpsInvite" in u:
+            return route.fulfill(status=200, headers=cors, content_type="application/json", body=_json.dumps(fx["cps_invite"], ensure_ascii=False))
+        if "/page/account/authorityOpen" in u:
+            return route.fulfill(status=200, content_type="text/html; charset=utf-8", body=auth_html)
+        if "creator.guanghe.taobao.com/page/" in u:
+            return route.fulfill(status=200, content_type="text/html; charset=utf-8", body=home_html)
+        return route.fulfill(status=404, body="")
+
+    with sync_playwright() as p:
+        br = p.chromium.launch(headless=True)
+        ctx = br.new_context()
+        ctx.route("**/*", _router)
+        pg = ctx.new_page()
+        cap = tb._capture_profile(pg)
+        check("capture via API", cap.get("source") == "api" and cap.get("level") == 0 and cap.get("cps_open") is False
+              and cap.get("focus") == "宠物" and cap.get("gg_id") == "1000000001", str(cap))
         br.close()
 
     with tempfile.TemporaryDirectory() as td:

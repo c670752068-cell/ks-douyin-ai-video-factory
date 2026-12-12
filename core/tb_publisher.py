@@ -8,10 +8,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .account_profile import (
+    GUANGHE_API_KEYS,
     load_meta,
     niche_allows,
     niche_list,
     normalize_niche,
+    parse_api_json,
+    parse_guanghe_api,
     parse_guanghe_profile,
     profile_summary,
     save_meta,
@@ -27,6 +30,7 @@ from .publish_ledger import publish_ledger
 
 TB_HOME_URL = "https://creator.guanghe.taobao.com/page/"
 TB_VIDEO_PUBLISH_URL = "https://creator.guanghe.taobao.com/page/publish/video"
+TB_AUTHORITY_URL = "https://creator.guanghe.taobao.com/page/account/authorityOpen"  # 基础权益（商品推广开通状态）
 
 
 class TaobaoGuanghePublisherManager:
@@ -119,6 +123,69 @@ class TaobaoGuanghePublisherManager:
             return {}
         return parse_guanghe_profile(card or page_txt, page_txt)
 
+    def _capture_profile(self, page: Any, home_url: str = TB_HOME_URL, authority_url: str = TB_AUTHORITY_URL) -> Dict[str, Any]:
+        """打开光合首页 + 基础权益页，监听平台接口返回的层级 / 粉丝 / 专注领域 / 商品推广开通状态。
+
+        读不到接口时退回读首页个人卡片文字。返回 {} 表示没登录或页面打不开。"""
+        hits: Dict[str, Any] = {}
+
+        def _on_response(resp: Any) -> None:
+            try:
+                u = resp.url
+            except Exception:
+                return
+            for key, frag in GUANGHE_API_KEYS.items():
+                if frag in u and key not in hits:
+                    hits[key] = resp
+
+        def _collect(keys: tuple, timeout_s: float) -> None:
+            t_end = time.time() + timeout_s
+            while time.time() < t_end:
+                if "login.taobao.com" in (page.url or ""):
+                    return
+                if all(k in hits for k in keys):
+                    break
+                page.wait_for_timeout(500)
+            page.wait_for_timeout(300)
+
+        def _texts() -> Dict[str, Any]:
+            out: Dict[str, Any] = {}
+            for k, r in list(hits.items()):
+                if isinstance(r, (dict, list)):
+                    out[k] = r
+                    continue
+                try:
+                    out[k] = parse_api_json(r.text())
+                except Exception:
+                    out[k] = None
+                hits[k] = out[k]  # 换页前先把正文读出来
+            return out
+
+        page.on("response", _on_response)
+        try:
+            page.goto(home_url, timeout=60_000)
+            _collect(("level", "merge"), 15)
+            if "login.taobao.com" in (page.url or ""):
+                return {}
+            dom_info = self._read_profile(page)
+            _texts()
+            try:
+                page.goto(authority_url, timeout=45_000)
+                _collect(("cps_invite",), 12)
+            except Exception:
+                pass
+            api_info = parse_guanghe_api(_texts())
+        finally:
+            try:
+                page.remove_listener("response", _on_response)
+            except Exception:
+                pass
+        merged = dict(dom_info)
+        merged.update(api_info)  # 接口数据优先
+        if api_info:
+            merged["source"] = "api"
+        return merged
+
     def _save_profile(self, account_name: str, info: Dict[str, Any], quiet: bool = False) -> Dict[str, Any]:
         d = TB_ACCOUNTS_DIR / account_name
         meta = load_meta(d)
@@ -165,15 +232,7 @@ class TaobaoGuanghePublisherManager:
                                 args=["--disable-blink-features=AutomationControlled"],
                             )
                             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                            page.goto(TB_HOME_URL, timeout=60_000)
-                            info: Dict[str, Any] = {}
-                            for _ in range(12):
-                                page.wait_for_timeout(1500)
-                                if "login.taobao.com" in (page.url or ""):
-                                    break
-                                info = self._read_profile(page)
-                                if info.get("gg_id") or "level" in info:
-                                    break
+                            info = self._capture_profile(page)
                             if "login.taobao.com" in (page.url or ""):
                                 self.log(f"⚠️ 淘宝号【{name}】登录已失效，请点「扫码」重新登录后再识别。")
                             elif info:
@@ -626,19 +685,11 @@ class TaobaoGuanghePublisherManager:
                 can_sell = True
                 if bool(cfg.get("tb_skip_mount_below_level", True)):
                     try:
-                        page.goto(TB_HOME_URL, timeout=60_000)
-                        info: Dict[str, Any] = {}
-                        for _ in range(8):
-                            page.wait_for_timeout(1500)
-                            if "login.taobao.com" in (page.url or ""):
-                                break
-                            info = self._read_profile(page)
-                            if info.get("gg_id") or "level" in info:
-                                break
+                        info = self._capture_profile(page)
                         if info:
                             self._save_profile(account_name, info)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        self.log(f"⚠️ 读取淘宝号【{account_name}】层级失败，沿用上次识别结果: {str(e)[:100]}")
                     st = sell_status(load_meta(profile_dir), int(cfg.get("tb_min_sell_level", 2) or 2))
                     can_sell = bool(st["can_sell"])
                     if not can_sell:

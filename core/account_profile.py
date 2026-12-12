@@ -156,6 +156,94 @@ def parse_guanghe_profile(card_text: str, page_text: str = "") -> Dict[str, Any]
     return info
 
 
+# ── 光合接口数据解析（比读页面文字更准）──────────────────────────────────
+# 光合首页 /page/ 会请求：growth.level.get（层级）、gateway.merge（个人卡片）、ce.cps.right.get
+# 基础权益页 /page/account/authorityOpen 会请求：checkCpsInvite（商品推广是否开通 + 未满足的条件）
+GUANGHE_API_KEYS = {
+    "level": "producer.growth.level.get",
+    "merge": "creator.gateway.merge",
+    "cps_right": "ce.cps.right.get",
+    "cps_invite": "commerce/v2/checkCpsInvite",
+}
+
+
+def parse_api_json(text: str) -> Any:
+    """解析 mtop 的 JSONP（mtopjsonp12({...})）或普通 JSON。"""
+    t = (text or "").strip()
+    m = re.match(r"^[\w$.]+\((.*)\)\s*;?\s*$", t, re.S)
+    if m:
+        t = m.group(1)
+    try:
+        return json.loads(t)
+    except Exception:
+        return None
+
+
+def _find_key(obj: Any, key: str, depth: int = 0) -> Any:
+    if depth > 8:
+        return None
+    if isinstance(obj, dict):
+        if key in obj:
+            return obj[key]
+        for v in obj.values():
+            r = _find_key(v, key, depth + 1)
+            if r is not None:
+                return r
+    elif isinstance(obj, list):
+        for v in obj:
+            r = _find_key(v, key, depth + 1)
+            if r is not None:
+                return r
+    return None
+
+
+def _level_int(v: Any) -> Optional[int]:
+    m = re.search(r"(\d+)", str(v or ""))
+    return int(m.group(1)) if m else None
+
+
+def parse_guanghe_api(responses: Dict[str, Any]) -> Dict[str, Any]:
+    """responses: {GUANGHE_API_KEYS 的 key: 已解析的 JSON}。返回与 parse_guanghe_profile 同结构的 dict。"""
+    info: Dict[str, Any] = {}
+    lv_model = _find_key(responses.get("level"), "model")
+    if isinstance(lv_model, dict) and lv_model.get("level") is not None:
+        lv = _level_int(lv_model.get("level"))
+        if lv is not None:
+            info["level"] = lv
+    head = _find_key(responses.get("merge"), "personHeader")
+    if isinstance(head, dict):
+        if "level" not in info:
+            lv = _level_int((head.get("gLevelInfo") or {}).get("level"))
+            if lv is not None:
+                info["level"] = lv
+        if head.get("fansCount") is not None:
+            try:
+                info["fans"] = int(float(head["fansCount"]))
+            except (TypeError, ValueError):
+                pass
+        if head.get("producerFirstCategory"):
+            info["focus"] = str(head["producerFirstCategory"])
+        if head.get("qualityLevel") is not None:
+            info["quality"] = str(head["qualityLevel"])
+        if head.get("id"):
+            info["gg_id"] = str(head["id"])
+    inv = responses.get("cps_invite")
+    data = inv.get("data") if isinstance(inv, dict) else None
+    if isinstance(data, dict):
+        info["cps_open"] = bool(data.get("hasAlreadySign"))
+        info["cps_meet"] = bool(data.get("meetMandatoryCondition"))
+        unmet = [str(c.get("name") or "") for c in (data.get("conditions") or []) if isinstance(c, dict) and not c.get("meet")]
+        info["cps_unmet"] = [u for u in unmet if u]
+        if data.get("violation"):
+            info["status"] = "异常"
+    right = _find_key(responses.get("cps_right"), "hasCommerceRight")
+    if right is not None:
+        info["commerce_right"] = bool(right)
+        if "cps_open" not in info and right:
+            info["cps_open"] = True
+    return info
+
+
 def sell_status(meta: Dict[str, Any], min_level: int = 2) -> Dict[str, Any]:
     """根据层级 / 手动设置判断能不能挂车带货。返回 {can_sell, reason}。"""
     override = str(meta.get("sell_override") or "auto")
@@ -165,12 +253,20 @@ def sell_status(meta: Dict[str, Any], min_level: int = 2) -> Dict[str, Any]:
         return {"can_sell": False, "reason": "手动设为只发作品"}
     if meta.get("status") == "异常":
         return {"can_sell": False, "reason": "账号状态异常"}
+    # 平台接口直接说「商品推广已开通」→ 可以带货
+    if meta.get("cps_open") is True:
+        return {"can_sell": True, "reason": "商品推广已开通"}
     lv = meta.get("level")
     if lv is None:
         return {"can_sell": False, "reason": "未识别层级（点「识别账号等级」）"}
     if int(lv) < int(min_level):
         cur = "未分层" if int(lv) == 0 else f"G{lv}"
         return {"can_sell": False, "reason": f"{cur}，未到 G{min_level}，只发作品不挂车"}
+    if meta.get("cps_open") is False:
+        if meta.get("cps_meet"):
+            return {"can_sell": False, "reason": f"已到 G{lv}，条件已满足，去光合「基础权益」开通商品推广"}
+        unmet = "；".join(meta.get("cps_unmet") or [])
+        return {"can_sell": False, "reason": f"已到 G{lv}，商品推广未开通" + (f"（未满足：{unmet}）" if unmet else "")}
     if meta.get("cps_locked"):
         return {"can_sell": False, "reason": f"已到 G{lv}，但还没开通 CPS 带货权限"}
     return {"can_sell": True, "reason": f"G{lv} 可带货"}

@@ -1,0 +1,101 @@
+{
+ "cps_invite": {
+  "success": true,
+  "message": "",
+  "data": {
+   "hasOpen": true,
+   "needInvite": false,
+   "hasAlreadySign": false,
+   "meetMandatoryCondition": false,
+   "conditions": [
+    {
+     "name": "淘宝创作者层级至少为进阶创作者（G2及以上)",
+     "meet": false
+    },
+    {
+     "name": "未经平台允许不可为淘宝、天猫等商家身份",
+     "meet": true
+    },
+    {
+     "name": "淘宝账号完成实名认证",
+     "meet": true
+    },
+    {
+     "name": "年满18周岁或为企业认证，非中国大陆地区用户需绑定机构",
+     "meet": true
+    }
+   ],
+   "violation": false,
+   "violationInfo": {
+    "value": false,
+    "msg": "",
+    "btn": "",
+    "btnUrl": "",
+    "showOperate": false
+   }
+  },
+  "attributes": {}
+ },
+ "cps_right": {
+  "api": "mtop.taobao.guangguangsellermanager.ce.cps.right.get",
+  "data": {
+   "hasCommerceRight": false,
+   "status": 0
+  },
+  "ret": [
+   "SUCCESS::调用成功"
+  ],
+  "v": "1.0"
+ },
+ "level": {
+  "api": "mtop.taobao.guangguang.producer.growth.level.get",
+  "data": {
+   "fail": false,
+   "model": {
+    "gradeType": 0,
+    "level": "G0",
+    "scoreProgress": 0.0
+   }
+  },
+  "ret": [
+   "SUCCESS::调用成功"
+  ],
+  "v": "1.0"
+ },
+ "merge": {
+  "api": "mtop.taobao.guangguang.creator.gateway.merge",
+  "data": {
+   "fail": false,
+   "model": {
+    "mtop.taobao.guangguang.creator.content.center.homepage": {
+     "fail": false,
+     "model": {
+      "fail": false,
+      "success": true,
+      "model": {
+       "personHeader": {
+        "followCount": 20,
+        "producerFirstCategory": "宠物",
+        "likeCount": 10,
+        "fansCount": 0,
+        "gLevelInfo": {
+         "scoreProgress": "0.0",
+         "level": "G0"
+        },
+        "qualityLevel": 3,
+        "originalAccount": false,
+        "guangCert": false,
+        "id": "1000000001"
+       },
+       "prompts": []
+      }
+     },
+     "success": true
+    }
+   }
+  },
+  "ret": [
+   "SUCCESS::调用成功"
+  ]
+ }
+}

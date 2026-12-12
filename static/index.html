@@ -2703,7 +2703,8 @@
             <option value="auto" ${ov === "auto" ? "selected" : ""}>按层级</option>
             <option value="on" ${ov === "on" ? "selected" : ""}>强制带货</option>
             <option value="off" ${ov === "off" ? "selected" : ""}>只发作品</option>
-          </select></td>
+          </select>
+          <div class="text-[11px] text-on-surface-variant max-w-[260px] whitespace-normal leading-tight mt-0.5">${escapeHtml(acc.sell_reason || "")}</div></td>
         <td class="py-1 px-2 text-right tabular-nums">${acc.fans === null || acc.fans === undefined ? "-" : acc.fans}</td>
         <td class="py-1 px-2 text-right tabular-nums">${escapeHtml(acc.quality || "-")}</td>
         <td class="py-1 px-2">${st}</td>
