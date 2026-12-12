@@ -212,9 +212,9 @@ class KuaishouPublisherManager:
                     ]);
                     const okName = (s) => {
                         if (!s) return '';
-                        const t = String(s).replace(/[\\r\\n\\t]+/g, ' ').trim();
+                        const t = String(s).replace(/[\\r\\n\\t▾▼⌄]+/g, ' ').trim();
                         if (t.length < 1 || t.length > 26) return '';
-                        if (bad.has(t) || /登录|注册|发布|管理|中心|服务平台|验证码|手机/.test(t)) return '';
+                        if (bad.has(t) || /登录|注册|发布|管理|中心|服务平台|验证码|手机|上传视频|拖拽视频/.test(t)) return '';
                         return t;
                     };
                     // 1. Try Kuaishou creator user-info endpoints with session cookies
@@ -238,7 +238,7 @@ class KuaishouPublisherManager:
                             }
                         } catch (e) {}
                     }
-                    // 2. Fallback: inspect visible header/sidebar user-name DOM elements
+                    // 2. Fallback: inspect visible header/sidebar user-name DOM elements & top-right avatar sibling
                     const sels = [
                         '[class*="user-name"]', '[class*="userName"]', '[class*="nick-name"]',
                         '[class*="nickname"]', '[class*="author-name"]', '[class*="account-name"]',
@@ -248,6 +248,21 @@ class KuaishouPublisherManager:
                         for (const el of document.querySelectorAll(sel)) {
                             const n = okName(el.textContent);
                             if (n) return n;
+                        }
+                    }
+                    // 3. Top-right header avatar sibling (exact layout on cp.kuaishou.com: avatar img + nickname text)
+                    for (const img of document.querySelectorAll('img')) {
+                        const r = img.getBoundingClientRect();
+                        if (r.top >= 0 && r.top < 110 && r.left > window.innerWidth * 0.65 && r.width >= 20 && r.width <= 64) {
+                            const p = img.parentElement;
+                            if (p) {
+                                const n = okName(p.textContent);
+                                if (n) return n;
+                                if (p.nextElementSibling) {
+                                    const n2 = okName(p.nextElementSibling.textContent);
+                                    if (n2) return n2;
+                                }
+                            }
                         }
                     }
                     return '';

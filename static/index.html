@@ -920,7 +920,7 @@
             </div>
 
             <!-- Multi-Account Matrix List -->
-            <div id="ksAccountListBox" class="border border-outline-variant/80 rounded-lg bg-surface-container-low/40 max-h-[124px] overflow-y-auto divide-y divide-outline-variant/50"></div>
+            <div id="ksAccountListBox" class="shrink-0 min-h-[88px] max-h-[136px] border border-outline-variant/80 rounded-lg bg-surface-container-low/60 overflow-y-auto divide-y divide-outline-variant/50"></div>
 
             <div class="grid grid-cols-3 gap-2">
               <div class="flex flex-col gap-1">
@@ -1021,7 +1021,7 @@
             </div>
 
             <!-- Multi-Account Matrix List -->
-            <div id="tbAccountListBox" class="border border-outline-variant/80 rounded-lg bg-surface-container-low/40 max-h-[110px] overflow-y-auto divide-y divide-outline-variant/50"></div>
+            <div id="tbAccountListBox" class="shrink-0 min-h-[82px] max-h-[124px] border border-outline-variant/80 rounded-lg bg-surface-container-low/60 overflow-y-auto divide-y divide-outline-variant/50"></div>
 
             <div class="grid grid-cols-3 gap-2">
               <div class="flex flex-col gap-1">
@@ -1923,8 +1923,9 @@
         if (ks.logs && ks.logs.length) {
           document.getElementById("ksLogBox").textContent = ks.logs.join("\n");
         }
-        if (ks.account_details) {
-          renderAccountMatrix("ks", ks.account_details, false);
+        const ksDetails = ks.account_details || (ks.accounts ? ks.accounts.map(n => ({name: n, logged_in: false, published: 0, review: 0})) : null);
+        if (ksDetails) {
+          renderAccountMatrix("ks", ksDetails, false);
         }
       } catch (e) {}
     }
@@ -1934,8 +1935,9 @@
         if (tb.logs && tb.logs.length) {
           document.getElementById("tbLogBox").textContent = tb.logs.join("\n");
         }
-        if (tb.account_details) {
-          renderAccountMatrix("tb", tb.account_details, false);
+        const tbDetails = tb.account_details || (tb.accounts ? tb.accounts.map(n => ({name: n, logged_in: false, published: 0, review: 0})) : null);
+        if (tbDetails) {
+          renderAccountMatrix("tb", tbDetails, false);
         }
       } catch (e) {}
     }
