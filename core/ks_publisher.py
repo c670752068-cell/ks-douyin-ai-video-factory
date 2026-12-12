@@ -11,7 +11,7 @@ from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
 from .file_workflow import list_videos, matching_images
-from .product_matcher import product_catalog, verify_candidate_match
+from .product_matcher import check_spec_conflict, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
@@ -591,11 +591,20 @@ class KuaishouPublisherManager:
                                 except Exception:
                                     pass
 
+                        # 2.3V: 商品文件夹名（如 B:\\带货\\紫薯芋圆\\制作成功）也是强商品线索，参与货架匹配
+                        folder_hint = ""
+                        for anc in (mp4_path.parent, mp4_path.parent.parent):
+                            nm = anc.name
+                            if nm and nm not in ("制作成功", "制作失败", "output", "videos", "input") and not nm.startswith("batch_"):
+                                folder_hint = nm
+                                break
+                        match_text = f"{folder_hint} {mp4_path.stem} {caption_txt}".strip()
+
                         # Product Yellow-Cart Auto Matching (2.2V P1-03: Catalog exact ID > Visual+Spec Anti-Mismatch Guard!)
                         prod_kw = default_kw
                         exact_catalog_match = False
                         if not prod_kw:
-                            sku_hit = product_catalog.match_sku_for_platform(f"{mp4_path.stem} {caption_txt}", "kuaishou")
+                            sku_hit = product_catalog.match_sku_for_platform(match_text, "kuaishou")
                             if sku_hit:
                                 prod_kw = sku_hit["matched_id"]
                                 exact_catalog_match = True
@@ -605,30 +614,13 @@ class KuaishouPublisherManager:
                                 filename_stem=mp4_path.stem,
                                 full_caption=caption_txt,
                                 cfg=cfg,
-                                indexed_kw=str(rec.get("product_kw") or ""),
+                                indexed_kw=str(rec.get("product_kw") or "") or folder_hint,
                             )
                             if prod_kw:
                                 self.log(f"🧠 自动识别本条商品搜索词: 【{prod_kw}】")
                         elif not prod_kw:
                             prod_kw = str(rec.get("product_kw") or "").strip()
 
-                        mounted_ok = True
-                        if prod_kw:
-                            check_visual = bool(cfg.get("enable_visual_mount_check", True)) and not exact_catalog_match and not prod_kw.isdigit()
-                            mounted_ok = self._try_mount_kuaishou_product(
-                                page,
-                                prod_kw,
-                                video_path=mp4_path,
-                                video_text=f"{mp4_path.stem} {caption_txt}",
-                                verify_visual=check_visual,
-                            )
-
-                        if prod_kw and not mounted_ok and auto_click_pub:
-                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂")
-                            with self._lock:
-                                self.failed += 1
-                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！（若新号暂不挂车请关闭“一键AI智能匹配小黄车”）")
-                            continue
 
                         # Wait for video upload completion (checks stop_requested every 1s!)
                         self.log("⏳ 正在等待快手云端转码/上传完成...")
@@ -664,16 +656,65 @@ class KuaishouPublisherManager:
                         if not ready or pub_btn is None:
                             raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
 
+                        # 2.3V: 上传完成、表单稳定后再挂车（快手表单在上传过程中会重绘，过早操作会找不到入口）
+                        mounted_ok = True
+                        if prod_kw:
+                            check_visual = bool(cfg.get("enable_visual_mount_check", True)) and not exact_catalog_match and not prod_kw.isdigit()
+                            mounted_ok = self._try_mount_kuaishou_product(
+                                page,
+                                prod_kw,
+                                video_path=mp4_path,
+                                video_text=match_text,
+                                verify_visual=check_visual,
+                                explicit=bool(default_kw) or exact_catalog_match,
+                                cfg=cfg,
+                            )
+
+                        if prod_kw and not mounted_ok and auto_click_pub:
+                            publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂")
+                            with self._lock:
+                                self.failed += 1
+                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！（若新号暂不挂车请关闭“一键AI智能匹配小黄车”）")
+                            continue
+                        if prod_kw and not mounted_ok:
+                            self.log(f"✋ [{idx}/{len(items)}] 半自动模式：本条未自动挂上商品，请在浏览器里手动选择【关联商品】后再点发布。")
+
                         if auto_click_pub:
                             if not publish_ledger.mark_submitting(job_id, job_tok):
                                 raise RuntimeError("账本租约已失效，停止重复提交")
+                            # 挂车后表单可能重绘，重新定位【发布】按钮
+                            fresh_btn = page.locator(
+                                'button:text-is("发布"), div[role="button"]:text-is("发布"), div:text-is("发布")'
+                            ).last
+                            if fresh_btn.count() > 0:
+                                pub_btn = fresh_btn
                             try:
                                 pub_btn.scroll_into_view_if_needed(timeout=3000)
                             except Exception:
                                 pass
                             pub_btn.click()
-                            page.wait_for_timeout(4500)
-                            if page.locator('text=/发布成功|已提交|作品管理/').count() > 0 or "publish/video" not in page.url:
+                            accepted = False
+                            for _ in range(15):
+                                page.wait_for_timeout(1000)
+                                try:
+                                    confirm = page.locator('button:has-text("确认发布"), div[role="button"]:has-text("确认发布")').last
+                                    if confirm.count() > 0 and confirm.is_visible():
+                                        confirm.click()
+                                        continue
+                                except Exception:
+                                    pass
+                                # 注意：左侧菜单常驻"作品管理"文字，不能用它判断成功；只认成功提示或跳出发布页
+                                if "publish/video" not in page.url or "manage" in page.url:
+                                    accepted = True
+                                    break
+                                try:
+                                    toast = page.locator('text=/发布成功|已提交审核|作品已提交/').first
+                                    if toast.count() > 0 and toast.is_visible():
+                                        accepted = True
+                                        break
+                                except Exception:
+                                    pass
+                            if accepted:
                                 publish_ledger.mark_state(job_id, "ACCEPTED", "快手页面确认已受理")
                                 with self._lock:
                                     self.completed += 1
@@ -712,6 +753,223 @@ class KuaishouPublisherManager:
             publish_ledger.release_unstarted(items)
             self.log(f"❌ 快手号【{account_name}】发布引擎异常: {str(e)[:180]}")
 
+    # ------------------------------------------------------------------
+    # 2.3V: 快手创作者平台（cp.kuaishou.com）真实挂车链路
+    #   作品设置 →【选择服务类型】下拉 → 选【关联商品】→ 第二个下拉（占位"关联商品获得更多收入"）
+    #   → 列出/搜索本账号【货架】里的商品 → 智能匹配 → 选中 → 校验已选中
+    # 前提：商品必须先加入快手【货架】（手机快手 → 我的 → 快手小店 → 选品 → 加入货架，
+    #       或在选品搜索框粘贴商品链接/口令后加入货架）。货架外的商品网页端无法搜索挂载。
+    # ------------------------------------------------------------------
+    _VISIBLE_DROPDOWN_JS = """() => {
+        const dds = [...document.querySelectorAll('.ant-select-dropdown')].filter(d => {
+            if (d.classList.contains('ant-select-dropdown-hidden')) return false;
+            const st = getComputedStyle(d);
+            if (st.display === 'none' || st.visibility === 'hidden') return false;
+            const r = d.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+        });
+        return dds.length ? dds[dds.length - 1] : null;
+    }"""
+
+    def _ks_collect_dropdown_options(self, page: Any, max_scroll: int = 12) -> List[Dict[str, str]]:
+        """Reads all options of the currently open ant-select dropdown (scrolls the virtual list)."""
+        seen: Dict[str, Dict[str, str]] = {}
+        for _ in range(max_scroll):
+            try:
+                batch = page.evaluate(
+                    "(() => { const getDd = " + self._VISIBLE_DROPDOWN_JS + ";"
+                    """ const dd = getDd(); if (!dd) return {items: [], more: false};
+                        const items = [...dd.querySelectorAll('.ant-select-item-option')].map(o => ({
+                            label: (o.getAttribute('label') || o.getAttribute('title') || o.innerText || '').replace(/\\s+/g, ' ').trim(),
+                            text: (o.innerText || '').replace(/\\s+/g, ' ').trim(),
+                            img: (o.querySelector('img') || {}).src || '',
+                            disabled: o.classList.contains('ant-select-item-option-disabled') ? '1' : ''
+                        }));
+                        const holder = dd.querySelector('.rc-virtual-list-holder') || dd.querySelector('[class*="list"]');
+                        let more = false;
+                        if (holder && holder.scrollHeight - holder.scrollTop - holder.clientHeight > 4) {
+                            holder.scrollTop = holder.scrollTop + Math.max(120, holder.clientHeight - 20);
+                            more = true;
+                        }
+                        return {items, more};
+                    })()"""
+                )
+            except Exception:
+                break
+            for it in (batch or {}).get("items") or []:
+                lab = str(it.get("label") or it.get("text") or "").strip()
+                if lab and lab not in seen:
+                    seen[lab] = {"label": lab, "text": str(it.get("text") or lab), "img": str(it.get("img") or ""),
+                                 "disabled": str(it.get("disabled") or "")}
+            if not (batch or {}).get("more"):
+                break
+            page.wait_for_timeout(350)
+        return [v for v in seen.values() if not v.get("disabled")]
+
+    def _ks_click_option(self, page: Any, label: str) -> bool:
+        """Clicks the option whose label equals `label` in the open dropdown (scrolls virtual list into view)."""
+        for _ in range(14):
+            try:
+                idx = page.evaluate(
+                    "((target) => { const getDd = " + self._VISIBLE_DROPDOWN_JS + ";"
+                    """ const dd = getDd(); if (!dd) return -2;
+                        const opts = [...dd.querySelectorAll('.ant-select-item-option')];
+                        const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
+                        const i = opts.findIndex(o => norm(o.getAttribute('label') || o.getAttribute('title') || o.innerText) === target
+                                                   || norm(o.innerText) === target);
+                        if (i >= 0) { opts[i].scrollIntoView({block: 'nearest'}); return i; }
+                        const holder = dd.querySelector('.rc-virtual-list-holder');
+                        if (holder && holder.scrollHeight - holder.scrollTop - holder.clientHeight > 4) {
+                            holder.scrollTop += Math.max(120, holder.clientHeight - 20); return -1;
+                        }
+                        return -3;
+                    })"""
+                    , label,
+                )
+            except Exception:
+                return False
+            if isinstance(idx, int) and idx >= 0:
+                opt = page.locator(
+                    ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option"
+                ).nth(idx)
+                try:
+                    opt.click(timeout=4000)
+                    return True
+                except Exception:
+                    try:
+                        opt.click(timeout=3000, force=True)
+                        return True
+                    except Exception:
+                        return False
+            if idx in (-2, -3):
+                return False
+            page.wait_for_timeout(300)
+        return False
+
+    @staticmethod
+    def _bigrams(s: str) -> set:
+        s = re.sub(r"[^\w一-鿿]", "", (s or "").lower())
+        return {s[i : i + 2] for i in range(len(s) - 1)} if len(s) >= 2 else ({s} if s else set())
+
+    def _ks_rank_candidates(self, cands: List[Dict[str, str]], prod_kw: str, video_text: str) -> List[tuple]:
+        kw_bg = self._bigrams(prod_kw)
+        vt_bg = self._bigrams(re.sub(r"https?://\S+", " ", video_text or ""))
+        ranked = []
+        for c in cands:
+            lab = c["label"]
+            lb = self._bigrams(lab)
+            score = 0.0
+            if prod_kw and prod_kw.lower() in lab.lower():
+                score += 3.0
+            if kw_bg and lb:
+                score += 2.0 * len(kw_bg & lb) / max(1, len(kw_bg))
+            if vt_bg and lb:
+                score += 1.0 * len(vt_bg & lb) / max(1, min(len(lb), 40))
+            ranked.append((round(score, 3), c))
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        return ranked
+
+    def _ks_llm_pick(self, cands: List[Dict[str, str]], prod_kw: str, video_text: str, cfg: Dict[str, Any]) -> Optional[int]:
+        """Lets Qwen pick which shelf item the video sells. Returns index, -1 for none, None if LLM unavailable."""
+        ali_key = (cfg.get("dashscope_api_key") or "").strip()
+        if not ali_key or not cands:
+            return None
+        try:
+            from openai import OpenAI
+            base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
+            client = OpenAI(api_key=ali_key, base_url=base_url, timeout=12.0)
+            listing = "\n".join(f"{i}. {c['label'][:60]}" for i, c in enumerate(cands[:25]))
+            resp = client.chat.completions.create(
+                model=cfg.get("qwen_model", "qwen3.8-flash"),
+                messages=[{
+                    "role": "user",
+                    "content": (
+                        "下面是一条带货短视频的信息，以及该账号快手货架里的候选商品。"
+                        "请判断视频卖的是哪一个商品，只输出该商品前面的序号数字；如果没有任何一个是同款/同品类，输出 -1。不要解释。\n"
+                        f"视频商品词：{prod_kw}\n视频文案：{(video_text or '')[:200]}\n候选商品：\n{listing}"
+                    ),
+                }],
+                max_tokens=8,
+                temperature=0.0,
+                extra_body={"enable_thinking": False},
+            )
+            m = re.search(r"-?\d+", resp.choices[0].message.content or "")
+            if not m:
+                return None
+            k = int(m.group(0))
+            return k if -1 <= k < min(25, len(cands)) else None
+        except Exception:
+            return None
+
+    def _ks_open_product_select(self, page: Any, wait_sec: int = 45) -> Any:
+        """Reveals the 关联商品 product select. Returns its ElementHandle, 'NO_PERMISSION', or None (UI not found)."""
+        prod_sel_css = 'div.ant-select:has(.ant-select-selection-placeholder:has-text("关联商品"))'
+        svc_sel_css = 'div.ant-select:has(.ant-select-selection-placeholder:has-text("服务类型"))'
+        svc_selected_css = 'div.ant-select:has(.ant-select-selection-item:has-text("关联商品"))'
+        deadline = time.time() + wait_sec
+        tried_svc = 0
+        while time.time() < deadline and not self.stop_requested:
+            # (a) product select already visible
+            ps = page.locator(prod_sel_css)
+            if ps.count() > 0:
+                el = ps.last
+                try:
+                    el.scroll_into_view_if_needed(timeout=3000)
+                except Exception:
+                    pass
+                return el.element_handle()
+            # (b) service type dropdown → choose 关联商品
+            svc = page.locator(svc_sel_css)
+            if svc.count() == 0 and page.locator(svc_selected_css).count() > 0:
+                # service already set to 关联商品, the product select is the next ant-select sibling
+                svc = None
+            if svc is not None and svc.count() > 0 and tried_svc < 4:
+                tried_svc += 1
+                try:
+                    box = svc.first
+                    box.scroll_into_view_if_needed(timeout=3000)
+                    box.locator(".ant-select-selector").first.click(timeout=4000)
+                    page.wait_for_timeout(900)
+                    opts = self._ks_collect_dropdown_options(page, max_scroll=4)
+                    labels = [o["label"] for o in opts]
+                    target = next((l for l in labels if l == "关联商品"), None) or next(
+                        (l for l in labels if "关联商品" in l or "商品" in l), None
+                    )
+                    if target and self._ks_click_option(page, target):
+                        page.wait_for_timeout(1200)
+                        continue
+                    if labels:
+                        page.keyboard.press("Escape")
+                        self.log(
+                            "ℹ️ 快手【选择服务类型】里没有【关联商品】选项（当前可选："
+                            + "、".join(labels[:6])
+                            + "）。说明本账号网页端暂无视频挂车权限：请在手机快手开通达人带货（我的→快手小店→成为达人）并确认已缴/免保证金。"
+                        )
+                        return "NO_PERMISSION"
+                    page.keyboard.press("Escape")
+                except Exception:
+                    pass
+            # (c) after choosing 关联商品 the product select may show without our placeholder (already filled)
+            if page.locator(svc_selected_css).count() > 0:
+                sibling = page.locator(svc_selected_css).last.locator(
+                    "xpath=following::div[contains(@class,'ant-select')][1]"
+                )
+                if sibling.count() > 0:
+                    return sibling.first.element_handle()
+            # (d) not rendered yet: scroll form to bottom to trigger lazy sections
+            try:
+                page.evaluate(
+                    """() => { for (const el of document.querySelectorAll('*')) {
+                        const s = getComputedStyle(el);
+                        if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 40)
+                            el.scrollTop = el.scrollHeight; }
+                        window.scrollTo(0, document.body.scrollHeight); }"""
+                )
+            except Exception:
+                pass
+            page.wait_for_timeout(1500)
+        return None
+
     def _try_mount_kuaishou_product(
         self,
         page: Any,
@@ -719,14 +977,175 @@ class KuaishouPublisherManager:
         video_path: Optional[Path] = None,
         video_text: str = "",
         verify_visual: bool = False,
+        explicit: bool = False,
+        cfg: Optional[Dict[str, Any]] = None,
     ) -> bool:
-        """Clicks Kuaishou's product association entry, searches keyword/ID, optionally verifies visual+spec match, and mounts."""
+        """Mounts a shelf product to the current Kuaishou publish form. Returns True only when verified selected."""
+        cfg = cfg or load_config()
+        try:
+            handle = self._ks_open_product_select(page)
+            if handle == "NO_PERMISSION":
+                return False
+            if handle is None:
+                # Older/other UI variants: modal based "添加商品" flow
+                return self._legacy_modal_mount(page, prod_kw, video_path, video_text, verify_visual)
+
+            def _open_and_type(text: str) -> List[Dict[str, str]]:
+                try:
+                    sel = handle.query_selector(".ant-select-selector") or handle
+                    sel.click()
+                except Exception:
+                    pass
+                page.wait_for_timeout(500)
+                inp = handle.query_selector("input.ant-select-selection-search-input") or handle.query_selector("input")
+                if inp is not None:
+                    try:
+                        inp.fill("")
+                        if text:
+                            inp.type(text, delay=40)
+                    except Exception:
+                        pass
+                # remote search: wait until options or empty-state render
+                for _ in range(10):
+                    page.wait_for_timeout(500)
+                    opts = self._ks_collect_dropdown_options(page)
+                    if opts:
+                        return opts
+                return []
+
+            # 1) search by keyword / exact ID; 2) list whole shelf; 3) shorter core noun
+            queries: List[str] = []
+            if prod_kw:
+                queries.append(prod_kw)
+            queries.append("")
+            core = re.sub(r"^.*?([一-鿿]{2,4})$", r"\1", prod_kw or "")
+            if core and core != prod_kw:
+                queries.append(core)
+
+            cands: List[Dict[str, str]] = []
+            used_q = ""
+            for q in queries:
+                cands = _open_and_type(q)
+                if cands:
+                    used_q = q
+                    break
+            if not cands:
+                page.keyboard.press("Escape")
+                self.log(
+                    "ℹ️ 快手【关联商品】下拉为空：本账号货架里还没有商品。请先在手机快手 → 我的 → 快手小店 → 选品，"
+                    "把要带的商品【加入货架】（可在选品搜索框直接粘贴商品链接/口令），之后网页端即可自动挂车。"
+                )
+                return False
+
+            # Drop shelf items whose spec conflicts with the video (e.g. 500ml vs 800ml) before choosing
+            spec_ok = [c for c in cands if not check_spec_conflict(video_text, c["label"])]
+            if not spec_ok:
+                page.keyboard.press("Escape")
+                self.log(f"🛡️ 防串货：货架候选与视频规格全部冲突（{check_spec_conflict(video_text, cands[0]['label'])}），已拦截。")
+                return False
+            cands = spec_ok
+
+            # Choose which shelf product this video sells
+            ranked = self._ks_rank_candidates(cands, prod_kw, video_text)
+            chosen: Optional[Dict[str, str]] = None
+            reason = ""
+            if prod_kw and prod_kw.isdigit():
+                chosen, reason = ranked[0][1], f"商品ID {prod_kw} 精确搜索"
+            elif explicit and used_q == prod_kw:
+                chosen, reason = ranked[0][1], "指定商品词/货盘SKU 搜索首个结果"
+            else:
+                top_score = ranked[0][0]
+                second = ranked[1][0] if len(ranked) > 1 else 0.0
+                if top_score >= 3.0 and top_score - second >= 0.5:
+                    chosen, reason = ranked[0][1], f"标题包含商品词（得分 {top_score}）"
+                else:
+                    pool = [c for _, c in ranked[:25]]
+                    k = self._ks_llm_pick(pool, prod_kw, video_text, cfg)
+                    if k is not None and k >= 0:
+                        chosen, reason = pool[k], "千问在货架候选中判定为同款"
+                    elif k == -1:
+                        reason = "千问判定货架中没有该视频同款"
+                    elif top_score >= 1.0:
+                        chosen, reason = ranked[0][1], f"文本相似度最高（得分 {top_score}）"
+                    elif len(cands) == 1 and bool(cfg.get("ks_single_shelf_fallback", True)):
+                        chosen, reason = cands[0], "货架仅有 1 个商品，默认挂载"
+                    else:
+                        reason = f"货架 {len(cands)} 个商品与【{prod_kw}】都不相似"
+            if chosen is None:
+                page.keyboard.press("Escape")
+                self.log(f"ℹ️ 未在快手货架找到【{prod_kw}】的同款：{reason}。请把该商品加入货架或在货盘库填写快手商品ID。")
+                return False
+
+            # Anti-mismatch guard: spec conflict (always) + visual similarity (optional)
+            if video_path is not None and verify_visual:
+                img_bytes = None
+                if verify_visual and chosen.get("img", "").startswith("http"):
+                    try:
+                        import httpx
+                        r = httpx.get(chosen["img"], timeout=6.0)
+                        if r.status_code == 200 and len(r.content) > 500:
+                            img_bytes = r.content
+                    except Exception:
+                        img_bytes = None
+                v_res = verify_candidate_match(video_path, video_text, chosen["label"], img_bytes)
+                if not v_res["ok"]:
+                    page.keyboard.press("Escape")
+                    self.log(f"🛡️ 防串货校验拦截【{chosen['label'][:30]}】：{v_res['reason']}")
+                    return False
+
+            # Select it: the chosen option may have scrolled away; narrow the list by typing its title head
+            ok_click = self._ks_click_option(page, chosen["label"])
+            if not ok_click:
+                _open_and_type(re.sub(r"\s+", "", chosen["label"])[:16])
+                ok_click = self._ks_click_option(page, chosen["label"])
+            if not ok_click:
+                page.keyboard.press("Escape")
+                self.log(f"ℹ️ 找到了货架商品【{chosen['label'][:30]}】但点击选中失败，请人工确认。")
+                return False
+            page.wait_for_timeout(1200)
+
+            # Verify the product select now shows a selected item
+            selected_txt = ""
+            try:
+                item = handle.query_selector(".ant-select-selection-item")
+                selected_txt = (item.inner_text() if item else "").strip()
+            except Exception:
+                selected_txt = ""
+            if not selected_txt or selected_txt == "关联商品":
+                # some versions render the picked goods as a card next to the select
+                try:
+                    if page.locator(f'text="{chosen["label"][:12]}"').count() > 0:
+                        selected_txt = chosen["label"]
+                except Exception:
+                    pass
+            if not selected_txt:
+                self.log(f"ℹ️ 已点击货架商品【{chosen['label'][:30]}】但未读到选中状态，按未挂载处理。")
+                return False
+            self.log(f"🛒 已自动挂载快手小黄车：【{selected_txt[:36]}】（{reason}）")
+            return True
+        except Exception as e:
+            self.log(f"ℹ️ 自动挂小黄车异常 ({str(e)[:100]})")
+            return False
+
+    def _legacy_modal_mount(
+        self,
+        page: Any,
+        prod_kw: str,
+        video_path: Optional[Path] = None,
+        video_text: str = "",
+        verify_visual: bool = False,
+    ) -> bool:
+        """Fallback for modal-style product pickers (older cp.kuaishou.com variants)."""
         try:
             add_prod_loc = page.locator(
-                'text=/关联商品|添加商品|挂载商品|小黄车|带货商品|商品链接/'
+                'button:has-text("添加商品"), div[role="button"]:has-text("添加商品"), '
+                'span:text-is("添加商品"), span:text-is("挂载商品"), span:text-is("添加小黄车")'
             ).first
-            if add_prod_loc.count() == 0:
-                self.log("ℹ️ 当前快手页面未显示【关联商品/小黄车】入口（请先在手机快手开通达人带货小黄车权限）。")
+            if add_prod_loc.count() == 0 or not add_prod_loc.is_visible():
+                self.log(
+                    "ℹ️ 快手发布页未找到【选择服务类型→关联商品】入口。请确认：①手机快手已开通达人带货；"
+                    "②货架里已加入商品；③上传完成后表单底部【作品设置】区域是否出现该下拉（快手可能改版，请截图反馈）。"
+                )
                 return False
             add_prod_loc.click()
             page.wait_for_timeout(1800)

@@ -100,6 +100,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "ks_max_publish_count": 20,  # 每次最多上传发布条数（0=全部；默认20防单号触发风控，首次可改1测试）
     "ks_auto_click_publish": False,  # 首次默认半自动核对，测通第1条后再开启全自动点击发布
     "ks_publish_interval_sec": 30,
+    "ks_single_shelf_fallback": True,  # 货架只有1个商品且与视频无法判定时，默认挂这1个（单品批量混剪时很实用）
 
     # Taobao Guanghe (淘宝·光合平台) Auto-Publisher Settings
     "auto_publish_tb_after_remix": False,

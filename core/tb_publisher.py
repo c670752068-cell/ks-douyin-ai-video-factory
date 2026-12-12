@@ -617,8 +617,28 @@ class TaobaoGuanghePublisherManager:
                             except Exception:
                                 pass
                             pub_btn.click()
-                            page.wait_for_timeout(4500)
-                            if page.locator('text=/发布成功|提交成功|作品管理/').count() > 0 or "publish/video" not in page.url:
+                            # 注意：侧边栏常驻"作品管理"文字，不能作为成功依据；只认成功提示或离开发布页
+                            accepted = False
+                            for _ in range(15):
+                                page.wait_for_timeout(1000)
+                                try:
+                                    confirm = page.locator('button:has-text("确认发布"), button:has-text("确定发布")').last
+                                    if confirm.count() > 0 and confirm.is_visible():
+                                        confirm.click()
+                                        continue
+                                except Exception:
+                                    pass
+                                if "publish/video" not in page.url:
+                                    accepted = True
+                                    break
+                                try:
+                                    toast = page.locator('text=/发布成功|提交成功|已提交审核/').first
+                                    if toast.count() > 0 and toast.is_visible():
+                                        accepted = True
+                                        break
+                                except Exception:
+                                    pass
+                            if accepted:
                                 publish_ledger.mark_state(job_id, "ACCEPTED", "淘宝光合页面确认已受理")
                                 with self._lock:
                                     self.completed += 1
