@@ -10,6 +10,7 @@ from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
 from .file_workflow import list_videos, matching_images
+from .product_matcher import product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
@@ -374,8 +375,15 @@ class KuaishouPublisherManager:
                                 except Exception:
                                     pass
 
-                        # Product Yellow-Cart Auto Matching (2.1V Fix F03: Abort auto-publish if mount requested & failed!)
+                        # Product Yellow-Cart Auto Matching (2.2V P1-03: Catalog exact ID > Visual+Spec Anti-Mismatch Guard!)
                         prod_kw = default_kw
+                        exact_catalog_match = False
+                        if not prod_kw:
+                            sku_hit = product_catalog.match_sku_for_platform(f"{mp4_path.stem} {caption_txt}", "kuaishou")
+                            if sku_hit:
+                                prod_kw = sku_hit["matched_id"]
+                                exact_catalog_match = True
+                                self.log(f"📦 命中已认证商品货盘 SKU【{sku_hit['name']}】→ 精确快手ID: {prod_kw}")
                         if not prod_kw and auto_match:
                             prod_kw = extract_product_search_keyword(
                                 filename_stem=mp4_path.stem,
@@ -390,7 +398,14 @@ class KuaishouPublisherManager:
 
                         mounted_ok = True
                         if prod_kw:
-                            mounted_ok = self._try_mount_kuaishou_product(page, prod_kw)
+                            check_visual = bool(cfg.get("enable_visual_mount_check", True)) and not exact_catalog_match and not prod_kw.isdigit()
+                            mounted_ok = self._try_mount_kuaishou_product(
+                                page,
+                                prod_kw,
+                                video_path=mp4_path,
+                                video_text=f"{mp4_path.stem} {caption_txt}",
+                                verify_visual=check_visual,
+                            )
 
                         # Wait for video upload completion (up to 180s)
                         self.log("⏳ 正在等待快手云端转码/上传完成...")
@@ -454,8 +469,15 @@ class KuaishouPublisherManager:
             with self._lock:
                 self.publishing = False
 
-    def _try_mount_kuaishou_product(self, page: Any, prod_kw: str) -> bool:
-        """Clicks Kuaishou's product association entry, searches keyword/ID (shelf & distribution library), and returns True if mounted."""
+    def _try_mount_kuaishou_product(
+        self,
+        page: Any,
+        prod_kw: str,
+        video_path: Optional[Path] = None,
+        video_text: str = "",
+        verify_visual: bool = False,
+    ) -> bool:
+        """Clicks Kuaishou's product association entry, searches keyword/ID, optionally verifies visual+spec match, and mounts."""
         try:
             add_prod_loc = page.locator(
                 'text=/关联商品|添加商品|挂载商品|小黄车|带货商品|商品链接/'
@@ -465,6 +487,30 @@ class KuaishouPublisherManager:
                 return False
             add_prod_loc.click()
             page.wait_for_timeout(1800)
+
+            def _verify_first_candidate_in_modal() -> bool:
+                if not verify_visual or video_path is None:
+                    return True
+                try:
+                    modal = page.locator('.ant-modal, [class*="modal"], [class*="drawer"]').last
+                    cand_title = (modal.inner_text(timeout=2000) or "")[:240]
+                    img_loc = modal.locator("img[src^='http']").first
+                    img_bytes = None
+                    if img_loc.count() > 0:
+                        src_url = img_loc.get_attribute("src") or ""
+                        if src_url.startswith("http"):
+                            import httpx
+                            r = httpx.get(src_url, timeout=6.0)
+                            if r.status_code == 200 and len(r.content) > 500:
+                                img_bytes = r.content
+                    v_res = verify_candidate_match(video_path, video_text, cand_title, img_bytes)
+                    if not v_res["ok"]:
+                        self.log(f"🛡️ 防串货校验拦截【{prod_kw}】：{v_res['reason']}")
+                        return False
+                    self.log(f"🛡️ 防串货校验通过【{prod_kw}】：{v_res['reason']}")
+                except Exception:
+                    pass
+                return True
 
             def _do_search_and_pick(keyword: str) -> bool:
                 search_inp = page.locator(
@@ -489,6 +535,8 @@ class KuaishouPublisherManager:
                     '[class*="modal"] button:has-text("添加"), [class*="drawer"] button:has-text("添加")'
                 ).first
                 if row_add.count() > 0 and row_add.is_enabled():
+                    if not _verify_first_candidate_in_modal():
+                        return False
                     row_add.click()
                     page.wait_for_timeout(800)
                     confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last
@@ -505,6 +553,8 @@ class KuaishouPublisherManager:
                     '[class*="modal"] [class*="checkbox"], [class*="drawer"] input[type="checkbox"]'
                 ).first
                 if item_chk.count() > 0:
+                    if not _verify_first_candidate_in_modal():
+                        return False
                     item_chk.click()
                     page.wait_for_timeout(600)
                     confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last

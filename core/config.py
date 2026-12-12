@@ -78,7 +78,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "shuffle_scenes": True,
     "allow_horizontal_flip": False,
     "enable_bgm": True,
-    "bgm_volume": 0.07,
+    "bgm_volume": 0.06,
+    "enable_smart_cover": True,  # 2.2V P1-01: 智能高清晰度抽帧封面（无原封面或开启重绘时生效）
+    "rebuild_cover_from_video": False,  # True=总是用成品最高清画面重建封面；False=有原封面则干净重编，无原封面则自动抽帧
+    "cover_add_title_banner": False,  # 智能封面上叠加6~10字安全区实证标题条
+    "enable_visual_mount_check": True,  # 2.2V P1-03: 挂品时开启规格冲突+视觉相似度防串货校对
 
     # Subtitle & Publisher Export Formatting
     "burn_subtitles": True,

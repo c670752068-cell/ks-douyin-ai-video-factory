@@ -22,6 +22,7 @@ from core.ffmpeg_utils import check_capabilities
 from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
+from core.product_matcher import product_catalog
 from core.publish_ledger import publish_ledger
 from core.tb_publisher import tb_publisher
 
@@ -67,6 +68,22 @@ class ScraperLoginReq(BaseModel):
 class KsAccountReq(BaseModel):
     account_name: str
     config_updates: Optional[Dict[str, Any]] = None
+
+
+class LedgerActionReq(BaseModel):
+    job_id: Optional[int] = None
+    platform: Optional[str] = None
+    uid: Optional[str] = None
+    action: str = "reset"
+
+
+class CatalogSkuReq(BaseModel):
+    id: Optional[str] = None
+    name: str
+    keywords: Optional[str] = ""
+    ks_item_id: Optional[str] = ""
+    tb_item_id: Optional[str] = ""
+    spec_hint: Optional[str] = ""
 
 
 def _resolve_work_folder(cfg: Optional[Dict[str, Any]] = None) -> Path:
@@ -496,6 +513,50 @@ def api_tb_stop() -> Dict[str, Any]:
 @app.get("/api/tb/status")
 def api_tb_status() -> Dict[str, Any]:
     return tb_publisher.get_status()
+
+
+# --- 2.2V Publish Ledger Review & SKU Product Catalog Endpoints ---
+@app.get("/api/ledger/list")
+def api_ledger_list(platform: str = "kuaishou", uid: str = "默认快手号1") -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "counts": publish_ledger.get_counts(platform, uid),
+        "jobs": publish_ledger.list_jobs(platform, uid, limit=200),
+    }
+
+
+@app.post("/api/ledger/action")
+def api_ledger_action(req: LedgerActionReq) -> Dict[str, Any]:
+    if req.action == "reset" and req.job_id is not None:
+        ok = publish_ledger.reset_job_to_ready(req.job_id)
+        return {"ok": ok}
+    if req.action == "mark_done" and req.job_id is not None:
+        ok = publish_ledger.mark_job_done_manual(req.job_id)
+        return {"ok": ok}
+    if req.action == "clear_pending" and req.platform and req.uid:
+        n = publish_ledger.clear_non_published(req.platform, req.uid)
+        return {"ok": True, "removed": n}
+    return {"ok": False, "error": "无效的账本操作"}
+
+
+@app.get("/api/catalog")
+def api_catalog_list() -> Dict[str, Any]:
+    return {"ok": True, "items": product_catalog.list_skus()}
+
+
+@app.post("/api/catalog")
+def api_catalog_upsert(req: CatalogSkuReq) -> Dict[str, Any]:
+    try:
+        rec = product_catalog.upsert_sku(req.model_dump())
+        return {"ok": True, "item": rec, "items": product_catalog.list_skus()}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+@app.delete("/api/catalog/{sku_id}")
+def api_catalog_delete(sku_id: str) -> Dict[str, Any]:
+    ok = product_catalog.delete_sku(sku_id)
+    return {"ok": ok, "items": product_catalog.list_skus()}
 
 
 @app.post("/api/shutdown")

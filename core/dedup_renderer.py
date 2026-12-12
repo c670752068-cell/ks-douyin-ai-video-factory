@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .cover_builder import pick_best_hook_clip_index
 from .ffmpeg_utils import check_capabilities, ensure_default_bgm, get_ffmpeg_path, probe_media
 
 
@@ -126,13 +127,10 @@ def select_and_order_clips(
                 if col < len(b):
                     ordered_candidates.append(b[col])
     else:
-        # Single-video skeleton reshuffle
+        # Single-video skeleton reshuffle (2.2V P1-01: real sharpness+subject highlight scorer picks opening 0-3s hook!)
         items = list(next(iter(by_video.values())))
         if shuffle_scenes and len(items) >= 3:
-            # Promote a middle highlight shot (25%..75%) as the brand-new golden 3s hook
-            mid_start = max(1, len(items) // 4)
-            mid_end = max(mid_start + 1, (len(items) * 3) // 4)
-            hook_idx = r.randrange(mid_start, min(len(items), mid_end + 1))
+            hook_idx = pick_best_hook_clip_index(items)
             hook_item = items[hook_idx]
             rest = [it for k, it in enumerate(items) if k != hook_idx]
             # Try up to 12 shuffles to minimize adjacent original indices
@@ -374,17 +372,19 @@ def render_dedup_video(
             f"[vcat]" + ",".join(post_chain) + "[vout]"
         )
 
-    # Audio chain: crisp normalized voiceover + subtle low-volume BGM bed
-    bgm_vol = float(cfg.get("bgm_volume", 0.07))
+    # Audio chain (2.2V P1-02): -16 LUFS broadcast-balanced voice + BGM ducked ~16-18dB underneath so specs stay crystal clear
+    bgm_vol = float(cfg.get("bgm_volume", 0.06))
     if bgm_idx is not None:
         filter_parts.append(
-            f"[{voice_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=1.08[avoice];"
+            f"[{voice_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            f"loudnorm=I=-16:TP=-1.5:LRA=11[avoice];"
             f"[{bgm_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={bgm_vol:.3f}[abgm];"
             f"[avoice][abgm]amix=inputs=2:duration=first:dropout_transition=1[aout]"
         )
     else:
         filter_parts.append(
-            f"[{voice_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=1.08[aout]"
+            f"[{voice_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            f"loudnorm=I=-16:TP=-1.5:LRA=11[aout]"
         )
 
     filter_complex = ";".join(filter_parts)

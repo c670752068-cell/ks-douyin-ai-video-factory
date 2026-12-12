@@ -251,7 +251,7 @@
   <div class="flex items-center gap-2 justify-end">
     <div class="px-2.5 py-1 rounded-md bg-secondary-fixed border border-primary/25 flex items-center gap-1.5">
       <span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
-      <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.1V · 按量约¥0.03/条 · 预检/熔断/SQLite防重</span>
+      <span id="topEngineBadge" class="font-label-sm text-label-sm text-on-secondary-fixed-variant">2.2V · 智能封面/字级字幕/防串货 · 今日AI费 ¥0.00</span>
     </div>
     <div class="flex items-center gap-1.5">
       <button onclick="openReportModal()" class="px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1 active:scale-95" type="button">
@@ -415,7 +415,7 @@
         </div>
         <div class="pt-1 flex items-center gap-1.5 text-on-surface-variant">
           <span class="w-1.5 h-1.5 rounded-full bg-primary-container shrink-0"></span>
-          <span id="gpuCapLabel" class="font-label-sm text-label-sm truncate">版本 2.1V · RTX 硬件加速已就绪</span>
+          <span id="gpuCapLabel" class="font-label-sm text-label-sm truncate">版本 2.2V · RTX 硬件加速已就绪</span>
         </div>
       </div>
     </aside>
@@ -781,10 +781,28 @@
                   <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
                 </button>
               </div>
-              <div onclick="clickSwitchById('enable_bgm', false)" class="py-3 flex items-center justify-between cursor-pointer select-none">
-                <span class="font-body-md text-body-md text-on-surface pr-3">混入轻柔背景音乐底噪 + 彻底清空原视频 MD5 / EXIF 元数据</span>
+              <div onclick="clickSwitchById('enable_bgm', false)" class="py-2.5 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">混入轻柔背景音乐底噪 (-16 LUFS 响度均衡) + 清空 MD5 / EXIF</span>
                 <button id="sw-enable_bgm" data-bool-id="enable_bgm" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
                   <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('enable_smart_cover', false)" class="py-2.5 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">智能高清晰度抽帧封面（缺图时从成品挑最清晰主体帧生成 sRGB 封面）</span>
+                <button id="sw-enable_smart_cover" data-bool-id="enable_smart_cover" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('rebuild_cover_from_video', false)" class="py-2.5 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">强制用成品最高清画面重建封面（替换旧封面图，提升全新原创度）</span>
+                <button id="sw-rebuild_cover_from_video" data-bool-id="rebuild_cover_from_video" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('cover_add_title_banner', false)" class="py-2.5 flex items-center justify-between cursor-pointer select-none">
+                <span class="font-body-md text-body-md text-on-surface pr-3">智能封面叠加 6~10 字安全区实证标题条（自动避开平台底部遮挡）</span>
+                <button id="sw-cover_add_title_banner" data-bool-id="cover_add_title_banner" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
                 </button>
               </div>
             </div>
@@ -890,13 +908,21 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button onclick="openKsLogin()" type="button" class="px-3.5 py-2 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="openKsLogin()" type="button" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-1.5">
                 <span class="material-symbols-outlined" style="font-size: 16px;">qr_code_scanner</span>
-                <span>弹出浏览器扫码登录该快手号</span>
+                <span>扫码登录快手号</span>
               </button>
-              <button onclick="openSpecialFolder('ks_accounts')" type="button" class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors">
-                打开账号缓存目录
+              <button onclick="openLedgerModal('kuaishou')" type="button" class="px-3 py-1.5 rounded-lg border border-primary/30 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size: 15px;">fact_check</span>
+                <span>发布账本 / 复核</span>
+              </button>
+              <button onclick="openCatalogModal()" type="button" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size: 15px;">inventory_2</span>
+                <span>商品货盘 SKU</span>
+              </button>
+              <button onclick="openSpecialFolder('ks_accounts')" type="button" class="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+                缓存目录
               </button>
             </div>
 
@@ -919,6 +945,12 @@
               <div onclick="clickSwitchById('ks_auto_match_product', false)" class="p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
                 <span class="font-body-md text-body-md text-on-surface pr-3">一键 AI 智能匹配小黄车（自动从视频标题提取商品名去快手搜同款挂载）</span>
                 <button id="sw-ks_auto_match_product" data-bool-id="ks_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="toggleVisualMountCheck()" class="p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-3">开启商品规格 + 视觉防串货校验（拦截 500ml/800ml 冲突或货不对板）</span>
+                <button id="sw-enable_visual_mount_check" data-bool-id="enable_visual_mount_check" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
                   <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
                 </button>
               </div>
@@ -978,13 +1010,21 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <button onclick="openTbLogin()" type="button" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-1.5">
                 <span class="material-symbols-outlined" style="font-size: 16px;">qr_code_scanner</span>
-                <span>弹出浏览器扫码登录淘宝光合</span>
+                <span>扫码登录淘宝光合</span>
               </button>
-              <button onclick="openSpecialFolder('tb_accounts')" type="button" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
-                打开淘宝账号目录
+              <button onclick="openLedgerModal('taobao')" type="button" class="px-3 py-1.5 rounded-lg border border-primary/30 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size: 15px;">fact_check</span>
+                <span>发布账本 / 复核</span>
+              </button>
+              <button onclick="openCatalogModal()" type="button" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size: 15px;">inventory_2</span>
+                <span>商品货盘 SKU</span>
+              </button>
+              <button onclick="openSpecialFolder('tb_accounts')" type="button" class="px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+                账号目录
               </button>
             </div>
 
@@ -1007,6 +1047,12 @@
               <div onclick="clickSwitchById('tb_auto_match_product', false)" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
                 <span class="font-body-md text-body-md text-on-surface pr-2">一键智能匹配淘宝同款宝贝（自动提取商品名搜淘宝选品库挂载）</span>
                 <button id="sw-tb_auto_match_product" data-bool-id="tb_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="toggleVisualMountCheck()" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-2">开启商品规格 + 视觉防串货校验（防错挂与规格冲突，低分转人工复核）</span>
+                <button id="sw-tb_visual_mount_check" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
                   <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
                 </button>
               </div>
@@ -1247,6 +1293,112 @@
   </div>
 </div>
 
+<!-- MODAL 6: 发布账本与人工复核 (SQLite Publish Ledger) -->
+<div id="ledgerModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-5xl max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">fact_check</span>
+        <h3 id="ledgerModalTitle" class="font-title-md text-title-md text-on-surface">SQLite 发布防重账本与人工复核</h3>
+      </div>
+      <button onclick="closeModal('ledgerModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3">
+      <div id="ledgerCountsBar" class="bg-secondary-fixed/50 border border-primary-container/25 rounded-lg px-3.5 py-2.5 font-body-sm text-body-sm text-on-secondary-fixed flex flex-wrap items-center gap-3">
+        加载账本统计中...
+      </div>
+      <div class="border border-outline-variant/70 rounded-lg overflow-hidden">
+        <table class="w-full text-left border-collapse font-body-sm text-body-sm">
+          <thead>
+            <tr class="bg-surface-container-low/80 border-b border-outline-variant/70 font-label-md text-label-md text-on-surface-variant">
+              <th class="py-2 px-2.5 w-14">ID</th>
+              <th class="py-2 px-2.5 w-24">状态</th>
+              <th class="py-2 px-2.5">视频文件 / 标题</th>
+              <th class="py-2 px-2.5 w-32">商品词 / ID</th>
+              <th class="py-2 px-2.5">回执与拦截原因</th>
+              <th class="py-2 px-2.5 w-36 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerTableBody" class="divide-y divide-outline-variant/50"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between gap-2">
+      <span class="font-body-sm text-body-sm text-on-surface-variant">提示：标为「待复核 / 未知状态」的任务可先去平台核实，确认未发点【放行重发】，确认已发点【标为已发】防止重复上传。</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="refreshLedgerModal()" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container font-label-md text-label-md">刷新</button>
+        <button onclick="clearPendingLedger()" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md">清理未发记录</button>
+        <button onclick="closeModal('ledgerModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 7: 精准挂品商品货盘 SKU 库 -->
+<div id="catalogModal" class="fixed inset-0 z-40 hidden bg-inverse-surface/40 backdrop-blur-[1px] items-center justify-center p-6">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl ambient-card w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-container">inventory_2</span>
+        <h3 class="font-title-md text-title-md text-on-surface">精准商品货盘 SKU 库（关键词 → 精确商品 ID，彻底杜绝货不对板）</h3>
+      </div>
+      <button onclick="closeModal('catalogModal')" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low font-label-md text-label-md">关闭</button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3.5">
+      <div class="bg-surface-container-low border border-outline-variant/70 rounded-lg p-3.5 flex flex-col gap-2.5">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">商品名称 *</label>
+            <input id="cat_name" type="text" placeholder="例：透明波点吸管杯 500ml" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">视频触发关键词（逗号分隔）</label>
+            <input id="cat_keywords" type="text" placeholder="波点杯,吸管杯,透明水杯" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">规格锚点（防规格串货）</label>
+            <input id="cat_spec_hint" type="text" placeholder="例：500ml / 36-37码" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5 items-end">
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">快手小黄车商品 ID</label>
+            <input id="cat_ks_id" type="text" placeholder="快手精确商品数字ID" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">淘宝宝贝商品 ID</label>
+            <input id="cat_tb_id" type="text" placeholder="淘宝精确宝贝数字ID" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <button onclick="saveCatalogSku()" type="button" class="studio-cta py-1.5 px-3 rounded-lg text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+            <span>保存 / 加入货盘库</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="border border-outline-variant/70 rounded-lg overflow-hidden">
+        <table class="w-full text-left border-collapse font-body-sm text-body-sm">
+          <thead>
+            <tr class="bg-surface-container-low/80 border-b border-outline-variant/70 font-label-md text-label-md text-on-surface-variant">
+              <th class="py-2 px-3">商品名称</th>
+              <th class="py-2 px-3">触发关键词</th>
+              <th class="py-2 px-3">规格锚点</th>
+              <th class="py-2 px-3">快手 ID</th>
+              <th class="py-2 px-3">淘宝 ID</th>
+              <th class="py-2 px-3 w-16 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="catalogTableBody" class="divide-y divide-outline-variant/50"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between">
+      <span class="font-body-sm text-body-sm text-on-surface-variant">当视频文件名或文案命中货盘关键词时，快手/淘宝发布器将直接锁定该精准商品 ID，跳过模糊搜索！</span>
+      <button onclick="closeModal('catalogModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">完成</button>
+    </div>
+  </div>
+</div>
+
 <script>
   let currentTrack = "general";
   let lastScanSamples = [];
@@ -1261,7 +1413,8 @@
     "export_excel_manifest", "auto_publish_after_remix", "rename_only_mode",
     "burn_subtitles", "enable_qwen_vl", "enable_smart_layout",
     "enable_bottom_blur_shield", "shuffle_scenes", "allow_horizontal_flip",
-    "enable_bgm", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish",
+    "enable_bgm", "enable_smart_cover", "rebuild_cover_from_video", "cover_add_title_banner",
+    "enable_visual_mount_check", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish",
     "tb_auto_match_product", "tb_upload_cover", "tb_auto_click_publish", "auto_publish_tb_after_remix"
   ];
   const VAL_IDS = [
@@ -1469,9 +1622,27 @@
     }
     renderTrackSelection(cfg.ecommerce_track || "general");
     setStitchSwitch(document.getElementById("sw-multi_pool_mode"), cfg.batch_mode === "multi_pool");
+    setStitchSwitch(document.getElementById("sw-tb_visual_mount_check"), Boolean(cfg.enable_visual_mount_check !== false));
     const qm = cfg.qwen_vl_model || cfg.qwen_model || "qwen3.8-flash";
     const qs = document.getElementById("quick_qwen_model");
     if ([...qs.options].some(o => o.value === qm)) qs.value = qm;
+  }
+
+  function updateBudgetBadge(budgetInfo) {
+    const badge = document.getElementById("topEngineBadge");
+    if (!badge || !budgetInfo) return;
+    const spent = Number(budgetInfo.spent_yuan || 0).toFixed(2);
+    const circuit = budgetInfo.circuit_open ? " · 已熔断" : "";
+    badge.textContent = `2.2V · 智能封面/字级字幕/防串货 · 今日AI费 ¥${spent}${circuit}`;
+  }
+
+  async function toggleVisualMountCheck() {
+    const ksBtn = document.getElementById("sw-enable_visual_mount_check");
+    const tbBtn = document.getElementById("sw-tb_visual_mount_check");
+    const next = !(ksBtn && ksBtn.getAttribute("aria-checked") === "true");
+    setStitchSwitch(ksBtn, next);
+    setStitchSwitch(tbBtn, next);
+    await saveQuickPrefs();
   }
 
   async function initApp() {
@@ -1480,11 +1651,12 @@
       fetch("/api/config").then(r => r.json())
     ]);
     applyConfigToUI(cfgRes);
+    updateBudgetBadge(envRes.budget_today);
 
     const caps = envRes.capabilities || {};
     document.getElementById("gpuCapLabel").textContent = caps.nvenc
-      ? "版本 2.1V · RTX 硬件加速已就绪"
-      : "版本 2.1V · CPU 编码已就绪";
+      ? "版本 2.2V · RTX 硬件加速已就绪"
+      : "版本 2.2V · CPU 编码已就绪";
     document.getElementById("queueCountBtn").textContent = `排队 ${envRes.queue_count || 0}`;
 
     const accSel = document.getElementById("ksAccountSelect");
@@ -1731,6 +1903,7 @@
       }
       if (wasRunning && !isBatchRunning) {
         scanFolder();
+        fetch("/api/env").then(r => r.json()).then(e => updateBudgetBadge(e.budget_today)).catch(() => {});
       }
 
       document.getElementById("queueCountBtn").textContent = `排队 ${st.queue_count || 0}`;
@@ -2013,6 +2186,164 @@
   async function stopTbPublish() {
     await fetch("/api/tb/stop", {method: "POST"});
     showToast("已请求停止后续淘宝光合上传任务");
+  }
+
+  // --- 2.2V Publish Ledger Review Modal ---
+  let _activeLedgerPlatform = "kuaishou";
+  function _getActiveLedgerUid(platform) {
+    if (platform === "taobao") {
+      return (document.getElementById("tb_default_account").value || "默认淘宝逛逛号1").trim();
+    }
+    return (document.getElementById("ks_default_account").value || "默认快手号1").trim();
+  }
+
+  async function openLedgerModal(platform) {
+    _activeLedgerPlatform = platform === "taobao" ? "taobao" : "kuaishou";
+    await refreshLedgerModal();
+    openModal("ledgerModal");
+  }
+
+  async function refreshLedgerModal() {
+    const platform = _activeLedgerPlatform;
+    const uid = _getActiveLedgerUid(platform);
+    const platLabel = platform === "taobao" ? "淘宝光合" : "快手";
+    document.getElementById("ledgerModalTitle").textContent = `SQLite 发布防重账本与人工复核（${platLabel} · ${uid}）`;
+    const res = await fetch(`/api/ledger/list?platform=${encodeURIComponent(platform)}&uid=${encodeURIComponent(uid)}`).then(r => r.json());
+    const counts = res.counts || {};
+    const cBar = document.getElementById("ledgerCountsBar");
+    cBar.innerHTML = [
+      `<span><b>待发布 READY：</b>${counts.READY || 0}</span>`,
+      `<span><b>已受理 ACCEPTED：</b>${counts.ACCEPTED || 0}</span>`,
+      `<span><b>已上线 PUBLISHED：</b>${counts.PUBLISHED || 0}</span>`,
+      `<span><b>半自动等待 WAIT_HUMAN：</b>${counts.WAIT_HUMAN || 0}</span>`,
+      `<span class="text-on-error-container"><b>拦截待复核 REVIEW：</b>${counts.REVIEW || 0}</span>`,
+      `<span class="text-on-error-container"><b>未知待对账 UNKNOWN：</b>${counts.UNKNOWN || 0}</span>`,
+    ].join("");
+
+    const tbody = document.getElementById("ledgerTableBody");
+    const jobs = res.jobs || [];
+    if (!jobs.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-on-surface-variant">该账号当前暂无发布账本记录（点击「一键上传」后将自动登记每条成片的 SHA256 防重指纹）。</td></tr>`;
+      return;
+    }
+    const stateMap = {
+      READY: ["待发", "bg-surface-container text-on-surface-variant"],
+      LEASED: ["执行中", "bg-secondary-fixed text-primary"],
+      SUBMITTING: ["提交中", "bg-secondary-fixed text-primary"],
+      ACCEPTED: ["已受理", "bg-secondary-fixed text-primary"],
+      PUBLISHED: ["已发布", "bg-primary-container text-on-primary"],
+      WAIT_HUMAN: ["待核对", "bg-surface-container-high text-on-surface"],
+      REVIEW: ["待复核", "bg-error-container text-on-error-container"],
+      UNKNOWN: ["未知对账", "bg-error-container text-on-error-container"],
+    };
+    tbody.innerHTML = jobs.map(j => {
+      const [lbl, cls] = stateMap[j.state] || [j.state, "bg-surface-container text-on-surface-variant"];
+      const canReset = ["REVIEW", "UNKNOWN", "WAIT_HUMAN"].includes(j.state);
+      const canMarkDone = !["PUBLISHED"].includes(j.state);
+      return `<tr class="hover:bg-surface-container-low/50">
+        <td class="py-2 px-2.5 tabular-nums">${j.id}</td>
+        <td class="py-2 px-2.5"><span class="px-2 py-0.5 rounded font-label-sm text-label-sm ${cls}">${lbl}</span></td>
+        <td class="py-2 px-2.5 break-all select-text">${escapeHtml(j.filename || j.title || "")}</td>
+        <td class="py-2 px-2.5 break-all select-text text-on-surface-variant">${escapeHtml(j.product_kw || "-")}</td>
+        <td class="py-2 px-2.5 break-all text-on-surface-variant">${escapeHtml(j.reason || (j.remote_id ? "作品ID: " + j.remote_id : "-"))}</td>
+        <td class="py-2 px-2.5 text-right whitespace-nowrap">
+          ${canReset ? `<button onclick="doLedgerAction(${j.id}, 'reset')" class="px-2 py-1 rounded bg-secondary-fixed text-primary font-label-sm text-label-sm mr-1">放行重发</button>` : ""}
+          ${canMarkDone ? `<button onclick="doLedgerAction(${j.id}, 'mark_done')" class="px-2 py-1 rounded border border-outline-variant hover:bg-surface-container font-label-sm text-label-sm">标为已发</button>` : ""}
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  async function doLedgerAction(jobId, action) {
+    const res = await fetch("/api/ledger/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({job_id: jobId, action})
+    }).then(r => r.json());
+    if (res.ok) {
+      showToast(action === "reset" ? `任务 #${jobId} 已放行重发` : `任务 #${jobId} 已标为已发布`);
+      await refreshLedgerModal();
+    } else {
+      showToast(res.error || "操作失败");
+    }
+  }
+
+  async function clearPendingLedger() {
+    const platform = _activeLedgerPlatform;
+    const uid = _getActiveLedgerUid(platform);
+    const res = await fetch("/api/ledger/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({platform, uid, action: "clear_pending"})
+    }).then(r => r.json());
+    if (res.ok) {
+      showToast(`已清理 ${res.removed || 0} 条未发布记录（已发记录永久保留防重）`);
+      await refreshLedgerModal();
+    }
+  }
+
+  // --- 2.2V Verified SKU Product Catalog Modal ---
+  async function openCatalogModal() {
+    await refreshCatalogTable();
+    openModal("catalogModal");
+  }
+
+  async function refreshCatalogTable() {
+    const res = await fetch("/api/catalog").then(r => r.json());
+    const items = res.items || [];
+    const tbody = document.getElementById("catalogTableBody");
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-on-surface-variant">货盘库为空。在上方添加常用爆款商品的精确快手 ID / 淘宝 ID 后，发布时将 100% 精准锁定商品。</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = items.map(it => `
+      <tr class="hover:bg-surface-container-low/50">
+        <td class="py-2 px-3 font-medium text-on-surface">${escapeHtml(it.name)}</td>
+        <td class="py-2 px-3 text-on-surface-variant">${escapeHtml((it.keywords || []).join(", "))}</td>
+        <td class="py-2 px-3 text-on-surface-variant">${escapeHtml(it.spec_hint || "-")}</td>
+        <td class="py-2 px-3 tabular-nums text-primary select-text">${escapeHtml(it.ks_item_id || "-")}</td>
+        <td class="py-2 px-3 tabular-nums text-primary select-text">${escapeHtml(it.tb_item_id || "-")}</td>
+        <td class="py-2 px-3 text-right">
+          <button onclick="deleteCatalogSku('${escapeHtml(it.id)}')" class="px-2 py-1 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">删除</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function saveCatalogSku() {
+    const payload = {
+      name: document.getElementById("cat_name").value.trim(),
+      keywords: document.getElementById("cat_keywords").value.trim(),
+      spec_hint: document.getElementById("cat_spec_hint").value.trim(),
+      ks_item_id: document.getElementById("cat_ks_id").value.trim(),
+      tb_item_id: document.getElementById("cat_tb_id").value.trim(),
+    };
+    if (!payload.name) {
+      showToast("请填写商品名称");
+      return;
+    }
+    const res = await fetch("/api/catalog", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      for (const id of ["cat_name", "cat_keywords", "cat_spec_hint", "cat_ks_id", "cat_tb_id"]) {
+        document.getElementById(id).value = "";
+      }
+      showToast(`已保存商品 SKU：${res.item.name}`);
+      await refreshCatalogTable();
+    } else {
+      showToast(res.error || "保存 SKU 失败");
+    }
+  }
+
+  async function deleteCatalogSku(skuId) {
+    const res = await fetch(`/api/catalog/${encodeURIComponent(skuId)}`, {method: "DELETE"}).then(r => r.json());
+    if (res.ok) {
+      showToast("已删除该 SKU 记录");
+      await refreshCatalogTable();
+    }
   }
 
   function escapeHtml(s) {

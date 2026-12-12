@@ -217,5 +217,66 @@ class PublishLedger:
             ).fetchall()
             return {r["state"]: int(r["cnt"]) for r in rows}
 
+    def list_jobs(self, platform: str, uid: str, limit: int = 200) -> List[Dict[str, Any]]:
+        self.recover()
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                """SELECT id, platform, uid, creative_id, filename, output_path, title, product_kw,
+                          remote_id, reason, state, updated_at
+                   FROM publish_jobs
+                   WHERE platform=? AND uid=?
+                   ORDER BY id DESC LIMIT ?""",
+                (platform, uid, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def reset_job_to_ready(self, job_id: int) -> bool:
+        now = time.time()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.execute(
+                    """UPDATE publish_jobs
+                       SET state='READY', reason='人工复核放行', token=NULL, expires=NULL, updated_at=?
+                       WHERE id=? AND state IN ('REVIEW','UNKNOWN','WAIT_HUMAN')""",
+                    (now, job_id),
+                )
+                db.commit()
+                return cur.rowcount > 0
+            except BaseException:
+                db.rollback()
+                raise
+
+    def mark_job_done_manual(self, job_id: int) -> bool:
+        now = time.time()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.execute(
+                    """UPDATE publish_jobs
+                       SET state='PUBLISHED', reason='人工核对已发布', token=NULL, expires=NULL, updated_at=?
+                       WHERE id=?""",
+                    (now, job_id),
+                )
+                db.commit()
+                return cur.rowcount > 0
+            except BaseException:
+                db.rollback()
+                raise
+
+    def clear_non_published(self, platform: str, uid: str) -> int:
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.execute(
+                    "DELETE FROM publish_jobs WHERE platform=? AND uid=? AND state NOT IN ('ACCEPTED','PUBLISHED')",
+                    (platform, uid),
+                )
+                db.commit()
+                return cur.rowcount
+            except BaseException:
+                db.rollback()
+                raise
+
 
 publish_ledger = PublishLedger()

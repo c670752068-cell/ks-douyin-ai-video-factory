@@ -96,37 +96,64 @@ def _format_ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{int(s):02d}.{cs:02d}"
 
 
-def _split_into_single_line_clauses(line: str, max_chars: int = 14) -> List[str]:
+def _measure_text_px(text: str, font_size: int = 60) -> float:
+    try:
+        from PIL import ImageFont
+        for fp in (r"C:\Windows\Fonts\msyhbd.ttc", r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf"):
+            if Path(fp).is_file():
+                return float(ImageFont.truetype(fp, font_size).getlength(text))
+    except Exception:
+        pass
+    return float(sum(font_size if ord(c) > 127 else font_size * 0.56 for c in text))
+
+
+def _split_by_pixel_width(text: str, font_size: int = 60, max_width_px: float = 840.0) -> List[str]:
+    """2.2V P1-02: Guarantees EVERY subtitle clause fits strictly within 80% of 1080px canvas (0 accidental 2-line wrap!)."""
+    if _measure_text_px(text, font_size) <= max_width_px or len(text) <= 4:
+        return [text]
+    # Split cleanly near balanced pixel midpoint
+    best_cut = max(2, len(text) // 2)
+    left = text[:best_cut].strip()
+    right = text[best_cut:].strip()
+    out: List[str] = []
+    if left:
+        out.extend(_split_by_pixel_width(left, font_size, max_width_px))
+    if right:
+        out.extend(_split_by_pixel_width(right, font_size, max_width_px))
+    return out
+
+
+def _split_into_single_line_clauses(line: str, max_chars: int = 12, font_size: int = 60, max_width_px: float = 840.0) -> List[str]:
     clean = line.strip().rstrip("。，、；,.!！？?～~")
     if not clean:
         return []
-    if len(clean) <= max_chars:
+    if len(clean) <= max_chars and _measure_text_px(clean, font_size) <= max_width_px:
         return [clean]
 
     raw_parts = [p.strip() for p in re.split(r"[，；：,;！？!?]+", clean) if p.strip()]
     clauses: List[str] = []
     for part in raw_parts:
-        if len(part) <= max_chars:
+        if len(part) <= max_chars and _measure_text_px(part, font_size) <= max_width_px:
             clauses.append(part)
         else:
             sub_parts = [sp.strip() for sp in re.split(r"[、\s]+", part) if sp.strip()]
             buf = ""
             for sp in sub_parts:
                 cand = f"{buf}、{sp}" if buf else sp
-                if len(cand) <= max_chars:
+                if len(cand) <= max_chars and _measure_text_px(cand, font_size) <= max_width_px:
                     buf = cand
                 else:
                     if buf:
-                        clauses.append(buf)
-                    if len(sp) <= max_chars:
+                        clauses.extend(_split_by_pixel_width(buf, font_size, max_width_px))
+                    if len(sp) <= max_chars and _measure_text_px(sp, font_size) <= max_width_px:
                         buf = sp
                     else:
-                        mid = len(sp) // 2
-                        clauses.append(sp[:mid])
-                        buf = sp[mid:]
+                        pieces = _split_by_pixel_width(sp, font_size, max_width_px)
+                        clauses.extend(pieces[:-1])
+                        buf = pieces[-1] if pieces else ""
             if buf:
-                clauses.append(buf)
-    return clauses or [clean]
+                clauses.extend(_split_by_pixel_width(buf, font_size, max_width_px))
+    return clauses or _split_by_pixel_width(clean, font_size, max_width_px)
 
 
 def _parse_rate_to_float(rate_str: str) -> float:
@@ -143,10 +170,11 @@ def _synth_qwen3_tts_plus(
     persona_key: str,
     out_audio: Path,
     rng: random.Random,
-) -> None:
+) -> List[Tuple[float, float, str]]:
     """
-    Calls Alibaba flagship `qwen-audio-3.0-tts-plus` with natural-language influencer persona `instruction`.
-    Works directly on the user's `sk-sp-...` Token Plan key for ¥0 extra cost!
+    2.2V P1-02: Calls Alibaba flagship `qwen-audio-3.0-tts-plus`.
+    Tries SSE streaming with `word_timestamp_enabled=True` first to capture exact millisecond word timestamps,
+    seamlessly falling back to standard HTTP synthesis + RMS breath-valley alignment if endpoint returns non-SSE.
     """
     compat_base = resolve_alibaba_base_url(api_key, configured_base_url)
     host_root = compat_base.split("/compatible-mode")[0].rstrip("/")
@@ -159,6 +187,67 @@ def _synth_qwen3_tts_plus(
 
     voice_id, instruction_txt = QWEN3_INFLUENCER_PERSONAS[p_choice]
 
+    # Attempt 1: SSE stream with word-level millisecond timestamps
+    sse_headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "X-DashScope-SSE": "enable",
+    }
+    sse_payload = {
+        "model": "qwen-audio-3.0-tts-plus",
+        "input": {
+            "text": full_text,
+            "voice": voice_id,
+            "instruction": instruction_txt,
+            "word_timestamp_enabled": True,
+        },
+        "parameters": {"format": "wav"},
+    }
+    try:
+        word_events: List[Tuple[float, float, str]] = []
+        audio_chunks: List[bytes] = []
+        final_url = ""
+        with httpx.stream("POST", synth_url, headers=sse_headers, json=sse_payload, timeout=45.0) as r_sse:
+            if r_sse.status_code == 200 and "event-stream" in (r_sse.headers.get("content-type") or "").lower():
+                import json as _json
+                for line in r_sse.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    raw_ev = line[5:].strip()
+                    if not raw_ev or raw_ev == "[DONE]":
+                        continue
+                    try:
+                        ev = _json.loads(raw_ev)
+                    except Exception:
+                        continue
+                    out_obj = ev.get("output") or {}
+                    a_obj = out_obj.get("audio") or {}
+                    if a_obj.get("data"):
+                        try:
+                            audio_chunks.append(base64.b64decode(a_obj["data"]))
+                        except Exception:
+                            pass
+                    if a_obj.get("url"):
+                        final_url = a_obj["url"]
+                    sent = out_obj.get("sentence") or {}
+                    for w in sent.get("words") or []:
+                        bt = float(w.get("begin_time", 0)) / 1000.0
+                        et = float(w.get("end_time", 0)) / 1000.0
+                        wt = str(w.get("text") or "").strip()
+                        if wt and et > bt:
+                            word_events.append((bt, et, wt))
+                if final_url:
+                    dl = httpx.get(final_url, timeout=30.0)
+                    dl.raise_for_status()
+                    out_audio.write_bytes(dl.content)
+                    return word_events
+                if audio_chunks and sum(len(c) for c in audio_chunks) > 4000:
+                    out_audio.write_bytes(b"".join(audio_chunks))
+                    return word_events
+    except Exception:
+        pass
+
+    # Attempt 2: Standard HTTP synthesis (guaranteed compatible with Token Plan & Pay-As-You-Go)
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -186,6 +275,7 @@ def _synth_qwen3_tts_plus(
         out_audio.write_bytes(base64.b64decode(b64_data))
     else:
         raise RuntimeError(f"Qwen3-TTS 未返回音频地址: {resp.text[:200]}")
+    return []
 
 
 def extract_clean_reference_voice(media_path: Path, out_wav: Path, duration_sec: float = 8.5) -> Path:
@@ -529,7 +619,7 @@ def synthesize_script_and_subtitles(
             if resv == "RESERVED":
                 try:
                     raw_audio = work_dir / "voice_full.wav"
-                    _synth_qwen3_tts_plus(
+                    word_events = _synth_qwen3_tts_plus(
                         full_text=full_paragraph,
                         api_key=ali_key,
                         configured_base_url=cfg.get("dashscope_base_url", "auto"),
@@ -624,10 +714,14 @@ def synthesize_script_and_subtitles(
     ffmpeg = get_ffmpeg_path()
     merged_wav = work_dir / "voice_merged.wav"
     af_filters = ["aresample=44100", "aformat=sample_fmts=s16:channel_layouts=mono"]
+    applied_tempo = 1.0
     if actual_provider == "qwen3_tts" and abs(speed_float - 1.0) >= 0.04:
-        gentle_tempo = round(1.0 + (speed_float - 1.0) * 0.55, 3)
-        gentle_tempo = max(0.85, min(1.25, gentle_tempo))
-        af_filters.insert(0, f"atempo={gentle_tempo}")
+        applied_tempo = round(1.0 + (speed_float - 1.0) * 0.55, 3)
+        applied_tempo = max(0.85, min(1.25, applied_tempo))
+        af_filters.insert(0, f"atempo={applied_tempo}")
+
+    if word_events and abs(applied_tempo - 1.0) > 1e-3:
+        word_events = [(bt / applied_tempo, et / applied_tempo, wt) for bt, et, wt in word_events]
 
     res = subprocess.run(
         [

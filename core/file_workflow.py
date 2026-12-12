@@ -225,6 +225,9 @@ class SingleFolderCommitter:
         desired_title: str,
         sidecar_caption: str = "",
         export_txt: bool = False,
+        enable_smart_cover: bool = True,
+        rebuild_cover_from_video: bool = False,
+        cover_add_title_banner: bool = False,
     ) -> Dict[str, str]:
         src = Path(source_video).resolve()
         staged = Path(staged_mp4).resolve()
@@ -245,29 +248,44 @@ class SingleFolderCommitter:
 
             target_mp4 = dest_dir / f"{final_stem}.mp4"
 
-            # Stage cover copies (2.1V: re-encode JPEG/PNG cleanly via Pillow sRGB so covers have fresh bytes & valid decode!)
-            staged_covers: List[Tuple[Path, Path, Path]] = []
-            for idx, cov in enumerate(covers):
-                cov_ext = split_name(cov)[1]
-                tmp_cov = staged.parent / f"_cover_stage_{idx}{cov_ext}"
+            # Stage cover copies (2.2V P1-01: smart high-CTR frame extraction or clean sRGB re-encoding!)
+            staged_covers: List[Tuple[Path, Path, Optional[Path]]] = []
+            if rebuild_cover_from_video or (enable_smart_cover and not covers):
+                tmp_smart_cov = staged.parent / "_smart_cover.jpg"
                 try:
-                    from PIL import Image
-                    with Image.open(cov) as im:
-                        rgb = im.convert("RGB")
-                        # Subtle 1% edge trim + fresh sRGB encode so cover file is clean and verified decodable
-                        w, h = rgb.size
-                        if w >= 200 and h >= 200:
-                            dx, dy = max(2, int(w * 0.01)), max(2, int(h * 0.01))
-                            rgb = rgb.crop((dx, dy, w - dx, h - dy)).resize((w, h), Image.Resampling.LANCZOS)
-                        fmt = "PNG" if cov_ext.lower() == ".png" else "JPEG"
-                        if fmt == "JPEG":
-                            rgb.save(str(tmp_cov), format="JPEG", quality=92, optimize=True)
-                        else:
-                            rgb.save(str(tmp_cov), format="PNG", optimize=True)
+                    from .cover_builder import build_smart_cover
+                    build_smart_cover(
+                        video_path=staged,
+                        out_cover_path=tmp_smart_cov,
+                        title_text=desired_title,
+                        add_title_banner=cover_add_title_banner,
+                    )
+                    orig_ref = covers[0].resolve() if covers else None
+                    staged_covers.append((tmp_smart_cov, dest_dir / f"{final_stem}.jpg", orig_ref))
                 except Exception:
-                    shutil.copy2(cov, tmp_cov)
-                target_cov = dest_dir / f"{final_stem}{cov_ext}"
-                staged_covers.append((tmp_cov, target_cov, cov.resolve()))
+                    pass
+
+            if not staged_covers:
+                for idx, cov in enumerate(covers):
+                    cov_ext = split_name(cov)[1]
+                    tmp_cov = staged.parent / f"_cover_stage_{idx}{cov_ext}"
+                    try:
+                        from PIL import Image
+                        with Image.open(cov) as im:
+                            rgb = im.convert("RGB")
+                            w, h = rgb.size
+                            if w >= 200 and h >= 200:
+                                dx, dy = max(2, int(w * 0.01)), max(2, int(h * 0.01))
+                                rgb = rgb.crop((dx, dy, w - dx, h - dy)).resize((w, h), Image.Resampling.LANCZOS)
+                            fmt = "PNG" if cov_ext.lower() == ".png" else "JPEG"
+                            if fmt == "JPEG":
+                                rgb.save(str(tmp_cov), format="JPEG", quality=92, optimize=True)
+                            else:
+                                rgb.save(str(tmp_cov), format="PNG", optimize=True)
+                    except Exception:
+                        shutil.copy2(cov, tmp_cov)
+                    target_cov = dest_dir / f"{final_stem}{cov_ext}"
+                    staged_covers.append((tmp_cov, target_cov, cov.resolve()))
 
             # Replace/write MP4 and covers atomically (works across C:\ -> B:\ / D:\ / H:\ drives!)
             _atomic_move(staged, target_mp4)
@@ -282,7 +300,7 @@ class SingleFolderCommitter:
                 if src != target_mp4.resolve() and src.exists():
                     src.unlink()
                 for _, target_cov, orig_cov in staged_covers:
-                    if orig_cov != target_cov.resolve() and orig_cov.exists():
+                    if orig_cov is not None and orig_cov != target_cov.resolve() and orig_cov.exists():
                         orig_cov.unlink()
                 if export_txt:
                     old_txt = parent_dir / f"{split_name(src)[0]}.txt"

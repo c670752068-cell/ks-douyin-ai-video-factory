@@ -678,6 +678,9 @@ class BatchJobManager:
                         desired_title=desired_title,
                         sidecar_caption=full_caption,
                         export_txt=export_txt,
+                        enable_smart_cover=bool(cfg.get("enable_smart_cover", True)),
+                        rebuild_cover_from_video=bool(cfg.get("rebuild_cover_from_video", False)),
+                        cover_add_title_banner=bool(cfg.get("cover_add_title_banner", False)),
                     )
 
                 out_path_str = commit_info["output_path"]
