@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from core.asr_llm import test_api_connections
 from core.budget_guard import budget_guard
-from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
+from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
 from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
@@ -25,6 +25,8 @@ from core.pipeline import job_manager
 from core.product_matcher import product_catalog
 from core.publish_ledger import publish_ledger
 from core.tb_publisher import tb_publisher
+from core.dy_publisher import dy_publisher
+from core.jd_publisher import jd_publisher
 
 ensure_dirs()
 app = FastAPI(title="抖音快手 AI 带货视频工作台")
@@ -84,6 +86,8 @@ class CatalogSkuReq(BaseModel):
     keywords: Optional[str] = ""
     ks_item_id: Optional[str] = ""
     tb_item_id: Optional[str] = ""
+    dy_item_id: Optional[str] = ""
+    jd_item_id: Optional[str] = ""
     spec_hint: Optional[str] = ""
 
 
@@ -218,6 +222,8 @@ def api_env() -> Dict[str, Any]:
         "ks_account_details": ks_publisher.list_accounts_info(),
         "tb_accounts": tb_publisher.list_accounts(),
         "tb_account_details": tb_publisher.list_accounts_info(),
+        "dy_account_details": dy_publisher.list_accounts_info(),
+        "jd_account_details": jd_publisher.list_accounts_info(),
         "budget_today": budget_guard.get_today_summary(),
     }
 
@@ -318,6 +324,12 @@ def api_open_folder(req: FolderReq) -> Dict[str, Any]:
         target_path.mkdir(parents=True, exist_ok=True)
     elif req.target == "tb_accounts":
         target_path = TB_ACCOUNTS_DIR
+        target_path.mkdir(parents=True, exist_ok=True)
+    elif req.target == "dy_accounts":
+        target_path = DY_ACCOUNTS_DIR
+        target_path.mkdir(parents=True, exist_ok=True)
+    elif req.target == "jd_accounts":
+        target_path = JD_ACCOUNTS_DIR
         target_path.mkdir(parents=True, exist_ok=True)
     else:
         target_path = _resolve_work_folder(cfg)
@@ -536,6 +548,46 @@ def api_tb_stop() -> Dict[str, Any]:
 @app.get("/api/tb/status")
 def api_tb_status() -> Dict[str, Any]:
     return tb_publisher.get_status()
+
+
+# --- 抖音 / 京东 Multi-Account Login & Auto-Publish Endpoints (/api/dy/*, /api/jd/*) ---
+_EXTRA_PUBLISHERS = {"dy": dy_publisher, "jd": jd_publisher}
+
+
+def _register_publisher_routes(prefix: str, pub: Any) -> None:
+    def _add(req: KsAccountReq) -> Dict[str, Any]:
+        return pub.add_account(req.account_name)
+
+    def _delete(account_name: str) -> Dict[str, Any]:
+        return pub.delete_account(account_name)
+
+    def _login(req: KsAccountReq) -> Dict[str, Any]:
+        if req.config_updates:
+            save_config(req.config_updates)
+        return pub.open_account_login_window(req.account_name)
+
+    def _publish(req: KsAccountReq) -> Dict[str, Any]:
+        if req.config_updates:
+            save_config(req.config_updates)
+        return pub.start_publish_batch(account_name=req.account_name, account_names=req.account_names)
+
+    def _stop() -> Dict[str, Any]:
+        pub.request_stop()
+        return {"ok": True}
+
+    def _status() -> Dict[str, Any]:
+        return pub.get_status()
+
+    app.add_api_route(f"/api/{prefix}/accounts/add", _add, methods=["POST"])
+    app.add_api_route(f"/api/{prefix}/accounts/{{account_name}}", _delete, methods=["DELETE"])
+    app.add_api_route(f"/api/{prefix}/login", _login, methods=["POST"])
+    app.add_api_route(f"/api/{prefix}/publish", _publish, methods=["POST"])
+    app.add_api_route(f"/api/{prefix}/stop", _stop, methods=["POST"])
+    app.add_api_route(f"/api/{prefix}/status", _status, methods=["GET"])
+
+
+for _prefix, _pub in _EXTRA_PUBLISHERS.items():
+    _register_publisher_routes(_prefix, _pub)
 
 
 # --- 2.2V Publish Ledger Review & SKU Product Catalog Endpoints ---

@@ -10,6 +10,8 @@ BGM_DIR = WORKSPACE_DIR / "bgm"
 VOICES_DIR = WORKSPACE_DIR / "voices"
 KS_ACCOUNTS_DIR = WORKSPACE_DIR / "ks_accounts"
 TB_ACCOUNTS_DIR = WORKSPACE_DIR / "tb_accounts"
+DY_ACCOUNTS_DIR = WORKSPACE_DIR / "dy_accounts"
+JD_ACCOUNTS_DIR = WORKSPACE_DIR / "jd_accounts"
 TEMP_DIR = WORKSPACE_DIR / "temp"
 CONFIG_PATH = BASE_DIR / "config.json"
 
@@ -112,6 +114,28 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "tb_max_publish_count": 20,  # 每次最多上传条数（0=全部；首次测试可填 1）
     "tb_auto_click_publish": False,  # 首次默认半自动核对，确认挂载精准后再开全自动
     "tb_publish_interval_sec": 30,
+    # 抖音创作者中心（creator.douyin.com）：网页端挂车只能粘贴商品链接，优先用货盘里的抖音商品ID/链接
+    "auto_publish_dy_after_remix": False,
+    "dy_default_account": "默认抖音号1",
+    "dy_default_product_kw": "",  # 可填固定商品链接/ID；留空按货盘 > 抖音链接.txt > 文件名ID > 橱窗关键词
+    "dy_auto_match_product": True,
+    "dy_upload_cover": True,
+    "dy_max_publish_count": 20,
+    "dy_auto_click_publish": False,
+    "dy_publish_interval_sec": 60,
+    "dy_semi_auto_wait_sec": 180,
+    # 京东达人/内容创作平台
+    "auto_publish_jd_after_remix": False,
+    "jd_default_account": "默认京东号1",
+    "jd_default_product_kw": "",  # 可填固定 SKU/商品链接
+    "jd_auto_match_product": True,
+    "jd_upload_cover": True,
+    "jd_max_publish_count": 20,
+    "jd_auto_click_publish": False,
+    "jd_publish_interval_sec": 60,
+    "jd_semi_auto_wait_sec": 180,
+    "jd_home_url": "https://dr.jd.com/",
+    "jd_publish_url": "",  # 京东发布视频页网址（打开后台“发布视频”页复制地址栏填这里最稳）
 }
 
 
@@ -128,7 +152,7 @@ def resolve_alibaba_base_url(api_key: str, configured_url: str = "auto") -> str:
 
 
 def ensure_dirs() -> None:
-    for d in (WORKSPACE_DIR, INPUT_DIR, OUTPUT_DIR, BGM_DIR, VOICES_DIR, KS_ACCOUNTS_DIR, TB_ACCOUNTS_DIR, TEMP_DIR, BASE_DIR / "bin", BASE_DIR / "logs"):
+    for d in (WORKSPACE_DIR, INPUT_DIR, OUTPUT_DIR, BGM_DIR, VOICES_DIR, KS_ACCOUNTS_DIR, TB_ACCOUNTS_DIR, DY_ACCOUNTS_DIR, JD_ACCOUNTS_DIR, TEMP_DIR, BASE_DIR / "bin", BASE_DIR / "logs"):
         d.mkdir(parents=True, exist_ok=True)
 
 

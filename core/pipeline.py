@@ -381,6 +381,20 @@ class BatchJobManager:
                     records=all_finished_records,
                     account_name=final_cfg.get("tb_default_account"),
                 )
+            if all_finished_records and final_cfg.get("auto_publish_dy_after_remix", False) and not self.stop_requested:
+                from .dy_publisher import dy_publisher
+                self.log("🎵 已开启【完成后自动发布抖音】，正在唤起抖音上传挂车队列...")
+                dy_publisher.start_publish_batch(
+                    records=all_finished_records,
+                    account_name=final_cfg.get("dy_default_account"),
+                )
+            if all_finished_records and final_cfg.get("auto_publish_jd_after_remix", False) and not self.stop_requested:
+                from .jd_publisher import jd_publisher
+                self.log("🐶 已开启【完成后自动发布京东】，正在唤起京东上传挂品队列...")
+                jd_publisher.start_publish_batch(
+                    records=all_finished_records,
+                    account_name=final_cfg.get("jd_default_account"),
+                )
         finally:
             with self._lock:
                 self.running = False

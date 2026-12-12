@@ -393,6 +393,14 @@
             <span class="material-symbols-outlined" style="font-size: 18px;">store</span>
             <span>淘宝光合发布</span>
           </button>
+          <button id="nav-douyin" onclick="switchPage('douyin')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">music_note</span>
+            <span>抖音自动发布</span>
+          </button>
+          <button id="nav-jd" onclick="switchPage('jd')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">shopping_cart</span>
+            <span>京东自动发布</span>
+          </button>
         </nav>
       </div>
 
@@ -991,7 +999,7 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3 flex-1 min-h-0">
-          <!-- Left Card: 淘宝光合多账号矩阵与挂品配置 -->
+          <!-- Left Card: 多账号矩阵与挂品配置 -->
           <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-y-auto">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
@@ -1095,6 +1103,228 @@
               提示：淘宝光合新号 0 粉丝即可直接发视频并挂载同款淘宝商品（先冲到 G2 层级即可解锁 CPS 佣金收益）；淘宝选品库直接覆盖全淘宝商品，非常适合一键自动搜同款挂品！
             </div>
             <pre id="tbLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请先点击左侧【弹出浏览器扫码登录淘宝光合】，用手机淘宝扫码进入光合后台后关闭窗口即可永久免扫码上传。</pre>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- PAGE: 抖音自动发布 -->
+      <div id="page-douyin" class="hidden flex-1 flex flex-col gap-2 overflow-y-auto pr-0.5">
+        <div class="flex items-baseline gap-3 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">抖音自动发布</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">抖音创作者中心（creator.douyin.com）多账号扫码登录、上传视频、自动挂购物车商品（粘贴商品链接）</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 flex-1 min-h-0">
+          <!-- Left Card: 多账号矩阵与挂品配置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h3 class="font-title-md text-title-md text-on-surface">抖音多账号矩阵配置</h3>
+                <span id="dySelectedCountBadge" class="px-2 py-0.5 rounded-md bg-secondary-fixed text-primary font-label-sm text-label-sm tabular-nums">已选 1 个号</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openCatalogModal()" type="button" class="px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">inventory_2</span>
+                  <span>货盘SKU</span>
+                </button>
+                <button onclick="openSpecialFolder('dy_accounts')" type="button" class="px-2 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  目录
+                </button>
+              </div>
+            </div>
+
+            <!-- Add New dy Account Bar -->
+            <div class="flex items-center gap-1.5">
+              <input id="dy_default_account" type="text" placeholder="留空扫码自动识别抖音昵称，或填备注名" class="select-text flex-1 py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none focus:border-primary-container"/>
+              <button onclick="addAndLoginPlatformAccount('dy')" type="button" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1 shrink-0">
+                <span class="material-symbols-outlined" style="font-size: 15px;">qr_code_scanner</span>
+                <span>+ 扫码添加新号</span>
+              </button>
+              <button onclick="toggleAllPlatformAccounts('dy', true)" type="button" class="px-2 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">全选</button>
+              <button onclick="toggleAllPlatformAccounts('dy', false)" type="button" class="px-2 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">反选</button>
+            </div>
+
+            <!-- Multi-Account Matrix List -->
+            <div id="dyAccountListBox" class="shrink-0 min-h-[82px] max-h-[124px] border border-outline-variant/80 rounded-lg bg-surface-container-low/60 overflow-y-auto divide-y divide-outline-variant/50"></div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">商品链接/ID(留空自动)</label>
+                <input id="dy_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空按货盘/抖音链接.txt" class="select-text w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">每号本次最多发(0=全)</label>
+                <input id="dy_max_publish_count" onchange="saveQuickPrefs()" type="number" min="0" max="500" value="20" class="select-text tabular-nums w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">发布间隔（秒）</label>
+                <input id="dy_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="60" class="select-text tabular-nums w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <div onclick="clickSwitchById('dy_auto_match_product', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">自动挂购物车（货盘抖音ID/链接 → 抖音链接.txt → 文件名ID → 橱窗关键词）</span>
+                <button id="sw-dy_auto_match_product" data-bool-id="dy_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('dy_upload_cover', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">自动同步上传同目录同名封面图（.jpg / .png）</span>
+                <button id="sw-dy_upload_cover" data-bool-id="dy_upload_cover" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('dy_auto_click_publish', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">填好标题与商品后全自动点击【发布】（首次建议关闭，半自动核对）</span>
+                <button id="sw-dy_auto_click_publish" data-bool-id="dy_auto_click_publish" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('auto_publish_dy_after_remix', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">AI 批量制作完成后自动接力上传发布到抖音</span>
+                <button id="sw-auto_publish_dy_after_remix" data-bool-id="auto_publish_dy_after_remix" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-auto flex items-center gap-2 pt-0.5">
+              <button id="dyPublishBtn" onclick="startPlatformPublish('dy')" type="button" class="studio-cta px-4 py-1.5 rounded-lg text-on-primary font-label-lg text-label-lg font-semibold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">rocket_launch</span>
+                <span id="dyPublishBtnText">一键上传到已勾选的 1 个抖音号</span>
+              </button>
+              <button onclick="openLedgerModal('douyin')" type="button" class="px-3 py-1.5 rounded-lg border border-primary/30 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md transition-colors">
+                发布账本
+              </button>
+              <button onclick="stopPlatformPublish('dy')" type="button" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md transition-colors">
+                停止
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Card: 抖音发布日志 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">抖音上传挂车实时日志</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
+            </div>
+            <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-secondary-fixed">
+              提示：抖音网页端挂车只能【粘贴商品链接】，不能按关键词全网搜。请在「货盘SKU」里给商品填抖音商品ID/链接，或在视频所在文件夹放「抖音链接.txt」（第一行写精选联盟/橱窗复制的链接）。账号需已开通商品分享/橱窗权限，否则【添加标签】里没有【购物车】。
+            </div>
+            <pre id="dyLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请先点击左侧【+ 扫码添加新号】，用抖音 App 扫码登录创作者中心后关闭窗口即可永久免扫码上传。</pre>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- PAGE: 京东自动发布 -->
+      <div id="page-jd" class="hidden flex-1 flex flex-col gap-2 overflow-y-auto pr-0.5">
+        <div class="flex items-baseline gap-3 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">京东自动发布</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">京东达人/内容创作平台多账号扫码登录、上传视频、按 SKU 或关键词自动挂商品</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 flex-1 min-h-0">
+          <!-- Left Card: 多账号矩阵与挂品配置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h3 class="font-title-md text-title-md text-on-surface">京东多账号矩阵配置</h3>
+                <span id="jdSelectedCountBadge" class="px-2 py-0.5 rounded-md bg-secondary-fixed text-primary font-label-sm text-label-sm tabular-nums">已选 1 个号</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openCatalogModal()" type="button" class="px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">inventory_2</span>
+                  <span>货盘SKU</span>
+                </button>
+                <button onclick="openSpecialFolder('jd_accounts')" type="button" class="px-2 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                  目录
+                </button>
+              </div>
+            </div>
+
+            <!-- Add New jd Account Bar -->
+            <div class="flex items-center gap-1.5">
+              <input id="jd_default_account" type="text" placeholder="留空扫码自动识别京东昵称，或填备注名" class="select-text flex-1 py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none focus:border-primary-container"/>
+              <button onclick="addAndLoginPlatformAccount('jd')" type="button" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1 shrink-0">
+                <span class="material-symbols-outlined" style="font-size: 15px;">qr_code_scanner</span>
+                <span>+ 扫码添加新号</span>
+              </button>
+              <button onclick="toggleAllPlatformAccounts('jd', true)" type="button" class="px-2 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">全选</button>
+              <button onclick="toggleAllPlatformAccounts('jd', false)" type="button" class="px-2 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">反选</button>
+            </div>
+
+            <!-- Multi-Account Matrix List -->
+            <div id="jdAccountListBox" class="shrink-0 min-h-[82px] max-h-[124px] border border-outline-variant/80 rounded-lg bg-surface-container-low/60 overflow-y-auto divide-y divide-outline-variant/50"></div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">SKU/链接/词(留空自动)</label>
+                <input id="jd_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空按货盘/京东链接.txt" class="select-text w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">每号本次最多发(0=全)</label>
+                <input id="jd_max_publish_count" onchange="saveQuickPrefs()" type="number" min="0" max="500" value="20" class="select-text tabular-nums w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-sm text-label-sm text-on-surface-variant">发布间隔（秒）</label>
+                <input id="jd_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="60" class="select-text tabular-nums w-full py-1 px-2 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <div onclick="clickSwitchById('jd_auto_match_product', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">自动挂京东商品（货盘 SKU → 京东链接.txt → AI 关键词搜同款）</span>
+                <button id="sw-jd_auto_match_product" data-bool-id="jd_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('jd_upload_cover', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">自动同步上传同目录同名封面图（.jpg / .png）</span>
+                <button id="sw-jd_upload_cover" data-bool-id="jd_upload_cover" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('jd_auto_click_publish', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">填好标题与商品后全自动点击【发布】（首次建议关闭，半自动核对）</span>
+                <button id="sw-jd_auto_click_publish" data-bool-id="jd_auto_click_publish" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('auto_publish_jd_after_remix', false)" class="px-3 py-1.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-sm text-body-sm text-on-surface pr-2">AI 批量制作完成后自动接力上传发布到京东</span>
+                <button id="sw-auto_publish_jd_after_remix" data-bool-id="auto_publish_jd_after_remix" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-auto flex items-center gap-2 pt-0.5">
+              <button id="jdPublishBtn" onclick="startPlatformPublish('jd')" type="button" class="studio-cta px-4 py-1.5 rounded-lg text-on-primary font-label-lg text-label-lg font-semibold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">rocket_launch</span>
+                <span id="jdPublishBtnText">一键上传到已勾选的 1 个京东号</span>
+              </button>
+              <button onclick="openLedgerModal('jd')" type="button" class="px-3 py-1.5 rounded-lg border border-primary/30 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md transition-colors">
+                发布账本
+              </button>
+              <button onclick="stopPlatformPublish('jd')" type="button" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md transition-colors">
+                停止
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Card: 京东发布日志 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">京东上传挂车实时日志</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
+            </div>
+            <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-secondary-fixed">
+              提示：京东挂品按 SKU 最准（item.jd.com/&lt;SKU&gt;.html 链接会自动解析出 SKU）。京东发布页地址可能随账号类型不同，如果找不到上传入口，请把后台“发布视频”页的网址填到 config.json 的 jd_publish_url。首次请用半自动模式跑 1 条。
+            </div>
+            <pre id="jdLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请先点击左侧【+ 扫码添加新号】，用京东 App 扫码登录内容创作后台后关闭窗口即可永久免扫码上传。</pre>
           </div>
         </div>
       </div>
@@ -1359,7 +1589,7 @@
             <input id="cat_spec_hint" type="text" placeholder="例：500ml / 36-37码" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-2.5 items-end">
+        <div class="grid grid-cols-5 gap-2.5 items-end">
           <div class="flex flex-col gap-1">
             <label class="font-label-sm text-label-sm text-on-surface-variant">快手小黄车商品 ID</label>
             <input id="cat_ks_id" type="text" placeholder="快手精确商品数字ID" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
@@ -1367,6 +1597,14 @@
           <div class="flex flex-col gap-1">
             <label class="font-label-sm text-label-sm text-on-surface-variant">淘宝宝贝商品 ID</label>
             <input id="cat_tb_id" type="text" placeholder="淘宝精确宝贝数字ID" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">抖音商品 ID / 链接</label>
+            <input id="cat_dy_id" type="text" placeholder="精选联盟/橱窗复制的链接或ID" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-label-sm text-label-sm text-on-surface-variant">京东 SKU / 链接</label>
+            <input id="cat_jd_id" type="text" placeholder="item.jd.com/SKU.html 或 SKU" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant text-on-surface font-body-sm text-body-sm outline-none"/>
           </div>
           <button onclick="saveCatalogSku()" type="button" class="studio-cta py-1.5 px-3 rounded-lg text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1">
             <span class="material-symbols-outlined" style="font-size: 16px;">add</span>
@@ -1384,6 +1622,8 @@
               <th class="py-2 px-3">规格锚点</th>
               <th class="py-2 px-3">快手 ID</th>
               <th class="py-2 px-3">淘宝 ID</th>
+              <th class="py-2 px-3">抖音</th>
+              <th class="py-2 px-3">京东</th>
               <th class="py-2 px-3 w-16 text-right">操作</th>
             </tr>
           </thead>
@@ -1392,7 +1632,7 @@
       </div>
     </div>
     <div class="px-5 py-3 border-t border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between">
-      <span class="font-body-sm text-body-sm text-on-surface-variant">当视频文件名或文案命中货盘关键词时，快手/淘宝发布器将直接锁定该精准商品 ID，跳过模糊搜索！</span>
+      <span class="font-body-sm text-body-sm text-on-surface-variant">当视频文件名或文案命中货盘关键词时，快手/淘宝/抖音/京东发布器将直接锁定该精准商品，跳过模糊搜索！</span>
       <button onclick="closeModal('catalogModal')" class="px-4 py-1.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md">完成</button>
     </div>
   </div>
@@ -1414,7 +1654,9 @@
     "enable_bottom_blur_shield", "shuffle_scenes", "allow_horizontal_flip",
     "enable_bgm", "enable_smart_cover", "rebuild_cover_from_video", "cover_add_title_banner",
     "enable_visual_mount_check", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish",
-    "tb_auto_match_product", "tb_upload_cover", "tb_auto_click_publish", "auto_publish_tb_after_remix"
+    "tb_auto_match_product", "tb_upload_cover", "tb_auto_click_publish", "auto_publish_tb_after_remix",
+    "dy_auto_match_product", "dy_upload_cover", "dy_auto_click_publish", "auto_publish_dy_after_remix",
+    "jd_auto_match_product", "jd_upload_cover", "jd_auto_click_publish", "auto_publish_jd_after_remix"
   ];
   const VAL_IDS = [
     "work_folder", "copy_style", "process_qty", "max_workers", "platform_preset",
@@ -1423,6 +1665,8 @@
     "crop_bottom_pct", "color_jitter_strength", "noise_strength",
     "ks_default_product_kw", "ks_max_publish_count", "ks_publish_interval_sec",
     "tb_default_product_kw", "tb_max_publish_count", "tb_publish_interval_sec",
+    "dy_default_product_kw", "dy_max_publish_count", "dy_publish_interval_sec",
+    "jd_default_product_kw", "jd_max_publish_count", "jd_publish_interval_sec",
     "llm_provider", "qwen_model", "dashscope_api_key", "deepseek_api_key",
     "siliconflow_api_key", "doubao_appid", "doubao_access_token",
     "daily_budget_yuan", "per_video_limit_yuan"
@@ -1432,6 +1676,7 @@
     "rotate_max_deg", "crop_bottom_pct", "color_jitter_strength",
     "noise_strength", "ks_max_publish_count", "ks_publish_interval_sec",
     "tb_max_publish_count", "tb_publish_interval_sec",
+    "dy_max_publish_count", "dy_publish_interval_sec", "jd_max_publish_count", "jd_publish_interval_sec",
     "daily_budget_yuan", "per_video_limit_yuan"
   ]);
 
@@ -1553,7 +1798,7 @@
   }
 
   function switchPage(name) {
-    for (const p of ["output", "voice", "visual", "download", "publish", "taobao"]) {
+    for (const p of ["output", "voice", "visual", "download", "publish", "taobao", "douyin", "jd"]) {
       const pageEl = document.getElementById("page-" + p);
       const navEl = document.getElementById("nav-" + p);
       if (p === name) {
@@ -1663,6 +1908,8 @@
 
     const tbInit = envRes.tb_account_details || (envRes.tb_accounts || ["默认淘宝逛逛号1"]).map(n => ({name: n, logged_in: false, published: 0, review: 0}));
     renderAccountMatrix("tb", tbInit, true);
+    renderAccountMatrix("dy", envRes.dy_account_details || [], true);
+    renderAccountMatrix("jd", envRes.jd_account_details || [], true);
 
     await scanFolder();
     pollAllStatuses();
@@ -1930,6 +2177,16 @@
         }
       } catch (e) {}
     }
+    for (const plat of ["dy", "jd"]) {
+      if (document.getElementById("page-" + PLATS[plat].page).classList.contains("hidden")) continue;
+      try {
+        const st = await fetch(`/api/${PLATS[plat].api}/status`).then(r => r.json());
+        if (st.logs && st.logs.length) {
+          document.getElementById(plat + "LogBox").textContent = st.logs.join("\n");
+        }
+        if (st.account_details) renderAccountMatrix(plat, st.account_details, false);
+      } catch (e) {}
+    }
     if (!document.getElementById("page-taobao").classList.contains("hidden")) {
       try {
         const tb = await fetch("/api/tb/status").then(r => r.json());
@@ -2123,17 +2380,25 @@
   }
 
   // --- 2.3V Multi-Account Matrix State & Helpers (Kuaishou + Taobao) ---
-  const _selectedAccounts = { ks: new Set(), tb: new Set() };
-  const _accountMatrixSig = { ks: "", tb: "" };
-  const _knownAccountNames = { ks: new Set(), tb: new Set() };
+  const PLATS = {
+    ks: {api: "ks", ledger: "kuaishou", unit: "快手号", label: "快手号", def: "默认快手号1", page: "publish"},
+    tb: {api: "tb", ledger: "taobao", unit: "淘宝号", label: "淘宝光合号", def: "默认淘宝逛逛号1", page: "taobao"},
+    dy: {api: "dy", ledger: "douyin", unit: "抖音号", label: "抖音号", def: "默认抖音号1", page: "douyin"},
+    jd: {api: "jd", ledger: "jd", unit: "京东号", label: "京东号", def: "默认京东号1", page: "jd"},
+  };
+  const LEDGER_TO_PLAT = {kuaishou: "ks", taobao: "tb", douyin: "dy", jd: "jd"};
+  const LEDGER_LABEL = {kuaishou: "快手", taobao: "淘宝光合", douyin: "抖音", jd: "京东"};
+  const _selectedAccounts = { ks: new Set(), tb: new Set(), dy: new Set(), jd: new Set() };
+  const _accountMatrixSig = { ks: "", tb: "", dy: "", jd: "" };
+  const _knownAccountNames = { ks: new Set(), tb: new Set(), dy: new Set(), jd: new Set() };
 
   function updateSelectedAccountBadges(plat) {
     const cnt = _selectedAccounts[plat].size;
-    const badge = document.getElementById(plat === "ks" ? "ksSelectedCountBadge" : "tbSelectedCountBadge");
+    const badge = document.getElementById(plat + "SelectedCountBadge");
     if (badge) badge.textContent = `已选 ${cnt} 个号`;
-    const btnTxt = document.getElementById(plat === "ks" ? "ksPublishBtnText" : "tbPublishBtnText");
+    const btnTxt = document.getElementById(plat + "PublishBtnText");
     if (btnTxt) {
-      const unit = plat === "ks" ? "快手号" : "淘宝号";
+      const unit = PLATS[plat].unit;
       btnTxt.textContent = cnt > 0 ? `一键上传到已勾选的 ${cnt} 个${unit}` : `请先勾选至少 1 个${unit}`;
     }
   }
@@ -2156,9 +2421,9 @@
     if (sig === _accountMatrixSig[plat]) return;
     _accountMatrixSig[plat] = sig;
 
-    const box = document.getElementById(plat === "ks" ? "ksAccountListBox" : "tbAccountListBox");
+    const box = document.getElementById(plat + "AccountListBox");
     if (!box) return;
-    const ledgerPlat = plat === "ks" ? "kuaishou" : "taobao";
+    const ledgerPlat = PLATS[plat].ledger;
     if (!list.length) {
       box.innerHTML = `<div class="py-4 text-center font-body-sm text-body-sm text-on-surface-variant">暂无账号，点击上方「+ 扫码添加新号」即可扫码并自动识别昵称</div>`;
       updateSelectedAccountBadges(plat);
@@ -2208,15 +2473,15 @@
       });
     }
     _accountMatrixSig[plat] = "";
-    const endpoint = plat === "ks" ? "/api/ks/status" : "/api/tb/status";
+    const endpoint = `/api/${PLATS[plat].api}/status`;
     fetch(endpoint).then(r => r.json()).then(st => {
       if (st.account_details) renderAccountMatrix(plat, st.account_details, false);
     }).catch(() => updateSelectedAccountBadges(plat));
   }
 
   async function openPlatformLogin(plat, accName) {
-    const ep = plat === "ks" ? "/api/ks/login" : "/api/tb/login";
-    const label = plat === "ks" ? "快手号" : "淘宝光合号";
+    const ep = `/api/${PLATS[plat].api}/login`;
+    const label = PLATS[plat].label;
     const res = await fetch(ep, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
@@ -2244,9 +2509,7 @@
   }
 
   async function deletePlatformAccount(plat, accName) {
-    const ep = plat === "ks"
-      ? `/api/ks/accounts/${encodeURIComponent(accName)}`
-      : `/api/tb/accounts/${encodeURIComponent(accName)}`;
+    const ep = `/api/${PLATS[plat].api}/accounts/${encodeURIComponent(accName)}`;
     const res = await fetch(ep, {method: "DELETE"}).then(r => r.json());
     if (!res.ok) {
       showToast(res.error || "删除账号失败");
@@ -2315,19 +2578,46 @@
     showToast("已请求停止后续淘宝光合上传任务");
   }
 
+  // --- 抖音 / 京东 (generic platform actions) ---
+  async function addAndLoginPlatformAccount(plat) {
+    const inp = document.getElementById(plat + "_default_account");
+    const name = ((inp && inp.value) || "").trim();
+    if (inp) inp.value = "";
+    await openPlatformLogin(plat, name);
+  }
+
+  async function startPlatformPublish(plat) {
+    const meta = PLATS[plat];
+    const picked = [..._selectedAccounts[plat]];
+    if (!picked.length) {
+      showToast(`请先在${LEDGER_LABEL[meta.ledger]}账号列表中勾选至少 1 个账号`);
+      return;
+    }
+    const res = await fetch(`/api/${meta.api}/publish`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_name: picked[0], account_names: picked, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (!res.ok) showToast(res.error);
+    else showToast(`已启动${LEDGER_LABEL[meta.ledger]}多账号发布：${(res.accounts || picked).length} 个账号，共 ${res.queued} 条任务`);
+  }
+
+  async function stopPlatformPublish(plat) {
+    await fetch(`/api/${PLATS[plat].api}/stop`, {method: "POST"});
+    showToast(`已请求停止后续${LEDGER_LABEL[PLATS[plat].ledger]}上传任务`);
+  }
+
   // --- 2.2V Publish Ledger Review Modal ---
   let _activeLedgerPlatform = "kuaishou";
   let _activeLedgerUid = "";
   function _getActiveLedgerUid(platform) {
     if (_activeLedgerUid) return _activeLedgerUid;
-    if (platform === "taobao") {
-      return [..._selectedAccounts.tb][0] || [..._knownAccountNames.tb][0] || "默认淘宝逛逛号1";
-    }
-    return [..._selectedAccounts.ks][0] || [..._knownAccountNames.ks][0] || "默认快手号1";
+    const plat = LEDGER_TO_PLAT[platform] || "ks";
+    return [..._selectedAccounts[plat]][0] || [..._knownAccountNames[plat]][0] || PLATS[plat].def;
   }
 
   async function openLedgerModal(platform, explicitUid = "") {
-    _activeLedgerPlatform = platform === "taobao" ? "taobao" : "kuaishou";
+    _activeLedgerPlatform = LEDGER_TO_PLAT[platform] ? platform : "kuaishou";
     _activeLedgerUid = explicitUid || "";
     await refreshLedgerModal();
     openModal("ledgerModal");
@@ -2336,7 +2626,7 @@
   async function refreshLedgerModal() {
     const platform = _activeLedgerPlatform;
     const uid = _getActiveLedgerUid(platform);
-    const platLabel = platform === "taobao" ? "淘宝光合" : "快手";
+    const platLabel = LEDGER_LABEL[platform] || "快手";
     document.getElementById("ledgerModalTitle").textContent = `SQLite 发布防重账本与人工复核（${platLabel} · ${uid}）`;
     const res = await fetch(`/api/ledger/list?platform=${encodeURIComponent(platform)}&uid=${encodeURIComponent(uid)}`).then(r => r.json());
     const counts = res.counts || {};
@@ -2437,7 +2727,7 @@
     const items = res.items || [];
     const tbody = document.getElementById("catalogTableBody");
     if (!items.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-on-surface-variant">货盘库为空。在上方添加常用爆款商品的精确快手 ID / 淘宝 ID 后，发布时将 100% 精准锁定商品。</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-on-surface-variant">货盘库为空。在上方添加常用爆款商品的精确快手 / 淘宝 / 抖音 / 京东商品 ID 后，发布时将 100% 精准锁定商品。</td></tr>`;
       return;
     }
     tbody.innerHTML = items.map(it => `
@@ -2447,6 +2737,8 @@
         <td class="py-2 px-3 text-on-surface-variant">${escapeHtml(it.spec_hint || "-")}</td>
         <td class="py-2 px-3 tabular-nums text-primary select-text">${escapeHtml(it.ks_item_id || "-")}</td>
         <td class="py-2 px-3 tabular-nums text-primary select-text">${escapeHtml(it.tb_item_id || "-")}</td>
+        <td class="py-2 px-3 tabular-nums text-primary select-text max-w-[120px] truncate" title="${escapeHtml(it.dy_item_id || "")}">${escapeHtml(it.dy_item_id || "-")}</td>
+        <td class="py-2 px-3 tabular-nums text-primary select-text max-w-[120px] truncate" title="${escapeHtml(it.jd_item_id || "")}">${escapeHtml(it.jd_item_id || "-")}</td>
         <td class="py-2 px-3 text-right">
           <button onclick="deleteCatalogSku('${escapeHtml(it.id)}')" class="px-2 py-1 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">删除</button>
         </td>
@@ -2461,6 +2753,8 @@
       spec_hint: document.getElementById("cat_spec_hint").value.trim(),
       ks_item_id: document.getElementById("cat_ks_id").value.trim(),
       tb_item_id: document.getElementById("cat_tb_id").value.trim(),
+      dy_item_id: document.getElementById("cat_dy_id").value.trim(),
+      jd_item_id: document.getElementById("cat_jd_id").value.trim(),
     };
     if (!payload.name) {
       showToast("请填写商品名称");
@@ -2472,7 +2766,7 @@
       body: JSON.stringify(payload)
     }).then(r => r.json());
     if (res.ok) {
-      for (const id of ["cat_name", "cat_keywords", "cat_spec_hint", "cat_ks_id", "cat_tb_id"]) {
+      for (const id of ["cat_name", "cat_keywords", "cat_spec_hint", "cat_ks_id", "cat_tb_id", "cat_dy_id", "cat_jd_id"]) {
         document.getElementById(id).value = "";
       }
       showToast(`已保存商品 SKU：${res.item.name}`);

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>mock 抖音/京东 发布页</title>
+<style>
+  body { font-family: sans-serif; padding: 16px; }
+  .row { margin: 10px 0; display: flex; gap: 8px; align-items: center; }
+  .semi-select { border: 1px solid #ccc; padding: 4px 10px; min-width: 120px; cursor: pointer; display: inline-block; }
+  .semi-select-option-list { position: absolute; background: #fff; border: 1px solid #999; z-index: 10; }
+  .semi-select-option { padding: 4px 10px; cursor: pointer; }
+  .mask { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
+  .semi-modal-content, .jd-modal { background: #fff; padding: 16px; min-width: 420px; }
+  .card { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #eee; padding: 6px 0; }
+  .card img { width: 32px; height: 32px; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; top: 8px; left: 40%; background: #333; color: #fff; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const PLAT = q.get("plat") || "dy";
+  const MODE = q.get("mode") || "ok";
+  const IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  window.__published = false;
+</script>
+
+<h3 id="hdr"></h3>
+<div class="row"><input type="file" accept="video/*" id="file"><span id="upstate"></span></div>
+
+<div class="row">
+  <input id="title" placeholder="" maxlength="30" style="width:300px">
+</div>
+<div class="row" id="descRow"></div>
+
+<!-- 抖音：添加标签 -->
+<div id="dyTagRow" class="row hidden">
+  <span>添加标签</span>
+  <div style="position:relative">
+    <div class="semi-select" id="tagSel"><span id="tagVal">位置</span></div>
+    <div class="semi-select-option-list hidden" id="tagList"></div>
+  </div>
+  <div style="position:relative">
+    <div class="semi-select" id="locSel"><span>输入地理位置</span></div>
+    <div class="semi-select-option-list hidden" id="locList">
+      <div class="semi-select-option">杭州市</div><div class="semi-select-option">上海市</div>
+    </div>
+  </div>
+  <span id="cartBox" class="hidden">
+    <input placeholder="粘贴商品链接" id="linkInp" style="width:320px">
+    <span class="cart-mybtn-x" id="addLink" style="cursor:pointer;color:blue">添加链接</span>
+  </span>
+  <span id="mounted"></span>
+</div>
+
+<!-- 京东：添加商品 -->
+<div id="jdRow" class="row hidden">
+  <button id="jdEntry" type="button">+ 添加商品</button>
+  <span id="jdMounted"></span>
+</div>
+
+<div class="row"><button id="pub" type="button" disabled></button></div>
+
+<div id="toastBox"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; $("toastBox").appendChild(d); setTimeout(() => d.remove(), 3000); }
+
+  if (PLAT === "dy") {
+    $("hdr").textContent = "发布视频";
+    $("title").placeholder = "填写作品标题，为作品获得更多流量";
+    $("descRow").innerHTML = '<div class="zone-container" contenteditable="true" style="border:1px solid #ccc;min-height:40px;width:400px"></div>';
+    $("dyTagRow").classList.remove("hidden");
+    $("pub").textContent = "发布";
+  } else {
+    $("hdr").textContent = "京东内容发布";
+    $("title").placeholder = "请输入标题";
+    $("descRow").innerHTML = '<textarea placeholder="请输入内容描述" style="width:400px"></textarea>';
+    if (MODE !== "noentry") $("jdRow").classList.remove("hidden");
+    $("pub").textContent = "发 布";
+  }
+
+  // upload simulation
+  $("file").addEventListener("change", () => {
+    $("upstate").textContent = "上传中 30%";
+    setTimeout(() => {
+      $("upstate").textContent = "重新上传";
+      $("pub").disabled = false;
+    }, 1500);
+  });
+  if (q.get("uploaded") === "1") { $("upstate").textContent = "重新上传"; $("pub").disabled = false; }
+
+  $("pub").addEventListener("click", () => {
+    window.__published = true;
+    window.__title = $("title").value;
+    history.pushState({}, "", location.pathname + "?plat=" + PLAT + "&page=manage");
+  });
+
+  // ---------- 抖音 ----------
+  const tagOpts = MODE === "nocart" ? ["位置", "小程序"] : ["位置", "购物车", "小程序"];
+  $("tagList").innerHTML = tagOpts.map((t, i) => `<div class="semi-select-option" data-code="${t === "购物车" ? -10 : i}">${t}</div>`).join("");
+  $("tagSel").addEventListener("click", () => $("tagList").classList.toggle("hidden"));
+  $("locSel").addEventListener("click", () => $("locList").classList.toggle("hidden"));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("tagList").classList.add("hidden"); $("locList").classList.add("hidden"); } });
+  $("tagList").addEventListener("click", (e) => {
+    const t = e.target.textContent;
+    $("tagVal").textContent = t;
+    $("tagList").classList.add("hidden");
+    $("cartBox").classList.toggle("hidden", t !== "购物车");
+  });
+  $("addLink").addEventListener("click", () => {
+    const v = $("linkInp").value.trim();
+    if (MODE === "badlink" || !/^https?:\/\//.test(v)) { toast("商品链接无效，请重新输入"); return; }
+    const origin = MODE === "spec" ? "304不锈钢真空保温杯 500ml 学生办公" : "透明亚克力小卡展示架 多格桌面收纳";
+    const mask = document.createElement("div");
+    mask.className = "mask"; mask.id = "editMask";
+    mask.innerHTML = `<div class="semi-modal-content" role="dialog">
+        <div class="modal-title-x">编辑商品</div>
+        <div class="item-origin-title-x">${origin}</div>
+        <input placeholder="请输入商品短标题" maxlength="10" id="shortInp">
+        <button class="primary-x" id="doneEdit">完成编辑</button></div>`;
+    document.body.appendChild(mask);
+    $("doneEdit").addEventListener("click", () => {
+      const sv = $("shortInp").value.trim();
+      if (!sv || sv.length > 10) { toast("短标题需 1~10 个字"); return; }
+      window.__dy_link = v; window.__dy_short = sv;
+      $("mounted").textContent = "已添加：" + origin;
+      mask.remove();
+    });
+  });
+
+  // ---------- 京东 ----------
+  const JD_ITEMS = [
+    {sku: "100012043978", title: "透明亚克力小卡展示架 多格桌面收纳 ¥12.9"},
+    {sku: "100000000001", title: "304不锈钢真空保温杯 500ml 便携 ¥39"},
+    {sku: "100000000002", title: "304不锈钢真空保温杯 800ml 大容量 ¥49"},
+    {sku: "100000000003", title: "亚克力懒人手机支架 桌面 ¥9.9"},
+  ];
+  $("jdEntry").addEventListener("click", () => {
+    const mask = document.createElement("div");
+    mask.className = "mask"; mask.id = "jdMask";
+    mask.innerHTML = `<div class="jd-modal" role="dialog">
+        <div>选择商品</div>
+        <div class="row"><input placeholder="请输入SKU或商品关键词" id="jdQ"><button id="jdSearch" type="button">搜 索</button></div>
+        <div id="jdRes"></div>
+        <div class="row"><button id="jdCancel" type="button">取 消</button><button id="jdOk" type="button">确 定</button></div></div>`;
+    document.body.appendChild(mask);
+    let chosen = null;
+    const render = () => {
+      const kw = $("jdQ").value.trim();
+      const hits = kw ? JD_ITEMS.filter(it => it.sku === kw || it.title.includes(kw)) : [];
+      $("jdRes").innerHTML = hits.map(it => `<div class="card"><img src="${IMG}"><div class="t">${it.title}<br>SKU ${it.sku}</div><button type="button" data-sku="${it.sku}">添加</button></div>`).join("");
+      $("jdRes").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { chosen = b.dataset.sku; b.textContent = "已添加"; }));
+    };
+    $("jdSearch").addEventListener("click", render);
+    $("jdQ").addEventListener("keydown", (e) => { if (e.key === "Enter") render(); });
+    $("jdCancel").addEventListener("click", () => mask.remove());
+    $("jdOk").addEventListener("click", () => {
+      if (chosen) { window.__jd_picked = chosen; $("jdMounted").textContent = "已挂 SKU " + chosen; }
+      mask.remove();
+    });
+  });
+</script>
+</body>
+</html>

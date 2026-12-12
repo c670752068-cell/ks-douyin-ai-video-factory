@@ -205,6 +205,8 @@ class ProductCatalog:
             "keywords": [k.strip() for k in str(sku.get("keywords") or "").replace("，", ",").split(",") if k.strip()],
             "ks_item_id": str(sku.get("ks_item_id") or "").strip(),
             "tb_item_id": str(sku.get("tb_item_id") or "").strip(),
+            "dy_item_id": str(sku.get("dy_item_id") or "").strip(),
+            "jd_item_id": str(sku.get("jd_item_id") or "").strip(),
             "spec_hint": str(sku.get("spec_hint") or "").strip(),
         }
         if not rec["name"]:
@@ -229,7 +231,7 @@ class ProductCatalog:
         low = (text or "").lower()
         if not low:
             return None
-        id_key = "ks_item_id" if platform == "kuaishou" else "tb_item_id"
+        id_key = {"kuaishou": "ks_item_id", "taobao": "tb_item_id", "douyin": "dy_item_id", "jd": "jd_item_id"}.get(platform, "tb_item_id")
         best: Optional[Tuple[int, Dict[str, Any]]] = None
         for sku in self.list_skus():
             target_id = str(sku.get(id_key) or "").strip()
