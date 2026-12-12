@@ -568,22 +568,6 @@ class TaobaoGuanghePublisherManager:
                                 verify_visual=check_visual,
                             )
 
-                        # 5. Wait for video upload/transcode completion
-                        self.log("⏳ 正在等待淘宝光合视频上传转码就绪...")
-                        pub_btn = page.locator(
-                            'button:has-text("立即发布"), button:has-text("发布作品"), button:has-text("发布")'
-                        ).last
-                        ready = False
-                        for _ in range(90):
-                            page.wait_for_timeout(2000)
-                            uploading = page.locator('text=/上传中|转码中|取消上传/').count() > 0
-                            if not uploading and pub_btn.count() > 0 and pub_btn.is_enabled():
-                                ready = True
-                                break
-
-                        if not ready:
-                            raise RuntimeError("等待淘宝视频上传就绪超时，请在窗口内检查上传状态。")
-
                         if prod_kw and not mounted_ok and auto_click_pub:
                             publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂载淘宝宝贝[{prod_kw}]，已拦截自动发布")
                             with self._lock:
@@ -591,9 +575,47 @@ class TaobaoGuanghePublisherManager:
                             self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载淘宝宝贝【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！")
                             continue
 
+                        # 5. Wait for video upload/transcode completion (checks stop_requested every 1s!)
+                        self.log("⏳ 正在等待淘宝光合视频上传转码就绪...")
+                        pub_btn = None
+                        ready = False
+                        for _ in range(150):
+                            if self.stop_requested:
+                                publish_ledger.release_unstarted(items[idx - 1 :])
+                                self.log("⏹ 已立即响应停止请求，未发任务已放回待发队列。")
+                                break
+                            page.wait_for_timeout(1000)
+                            uploading = False
+                            try:
+                                up_loc = page.locator('text=/正在上传|上传中|转码中|取消上传/').first
+                                uploading = up_loc.count() > 0 and up_loc.is_visible()
+                            except Exception:
+                                uploading = False
+                            cand_btn = page.locator(
+                                'button:text-is("立即发布"), button:text-is("发布作品"), button:text-is("发布")'
+                            ).last
+                            if not uploading and cand_btn.count() > 0:
+                                try:
+                                    if cand_btn.is_visible() and cand_btn.is_enabled():
+                                        pub_btn = cand_btn
+                                        ready = True
+                                        break
+                                except Exception:
+                                    pass
+
+                        if self.stop_requested:
+                            break
+
+                        if not ready or pub_btn is None:
+                            raise RuntimeError("等待淘宝视频上传就绪超时，请在窗口内检查上传状态。")
+
                         if auto_click_pub:
                             if not publish_ledger.mark_submitting(job_id, job_tok):
                                 raise RuntimeError("账本租约已失效，停止重复提交")
+                            try:
+                                pub_btn.scroll_into_view_if_needed(timeout=3000)
+                            except Exception:
+                                pass
                             pub_btn.click()
                             page.wait_for_timeout(4500)
                             if page.locator('text=/发布成功|提交成功|作品管理/').count() > 0 or "publish/video" not in page.url:

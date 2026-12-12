@@ -623,30 +623,54 @@ class KuaishouPublisherManager:
                                 verify_visual=check_visual,
                             )
 
-                        # Wait for video upload completion (up to 180s)
-                        self.log("⏳ 正在等待快手云端转码/上传完成...")
-                        pub_btn = page.locator('button:has-text("发布"), div[role="button"]:has-text("发布")').last
-                        ready = False
-                        for _ in range(90):
-                            page.wait_for_timeout(2000)
-                            uploading = page.locator('text=/上传中|取消上传/').count() > 0
-                            if not uploading and pub_btn.count() > 0 and pub_btn.is_enabled():
-                                ready = True
-                                break
-
-                        if not ready:
-                            raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
-
                         if prod_kw and not mounted_ok and auto_click_pub:
                             publish_ledger.mark_state(job_id, "REVIEW", f"未确认挂上商品[{prod_kw}]，已拦截自动发布防漏挂")
                             with self._lock:
                                 self.failed += 1
-                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！")
+                            self.log(f"⚠️ [{idx}/{len(items)}] 未能确认挂载商品【{prod_kw}】，已拦截自动发布并转入 REVIEW 人工复核！（若新号暂不挂车请关闭“一键AI智能匹配小黄车”）")
                             continue
+
+                        # Wait for video upload completion (checks stop_requested every 1s!)
+                        self.log("⏳ 正在等待快手云端转码/上传完成...")
+                        pub_btn = None
+                        ready = False
+                        for _ in range(150):
+                            if self.stop_requested:
+                                publish_ledger.release_unstarted(items[idx - 1 :])
+                                self.log("⏹ 已立即响应停止请求，当前与后续未发任务已放回待发队列。")
+                                break
+                            page.wait_for_timeout(1000)
+                            uploading = False
+                            try:
+                                up_loc = page.locator('text=/正在上传|上传中|取消上传/').first
+                                uploading = up_loc.count() > 0 and up_loc.is_visible()
+                            except Exception:
+                                uploading = False
+                            cand_btn = page.locator(
+                                'button:text-is("发布"), div[role="button"]:text-is("发布"), div:text-is("发布")'
+                            ).last
+                            if not uploading and cand_btn.count() > 0:
+                                try:
+                                    if cand_btn.is_visible() and cand_btn.is_enabled():
+                                        pub_btn = cand_btn
+                                        ready = True
+                                        break
+                                except Exception:
+                                    pass
+
+                        if self.stop_requested:
+                            break
+
+                        if not ready or pub_btn is None:
+                            raise RuntimeError("等待视频上传就绪超时，请检查网络或手动在窗口确认。")
 
                         if auto_click_pub:
                             if not publish_ledger.mark_submitting(job_id, job_tok):
                                 raise RuntimeError("账本租约已失效，停止重复提交")
+                            try:
+                                pub_btn.scroll_into_view_if_needed(timeout=3000)
+                            except Exception:
+                                pass
                             pub_btn.click()
                             page.wait_for_timeout(4500)
                             if page.locator('text=/发布成功|已提交|作品管理/').count() > 0 or "publish/video" not in page.url:
@@ -661,12 +685,18 @@ class KuaishouPublisherManager:
                             publish_ledger.mark_state(job_id, "WAIT_HUMAN", "半自动模式已填好表单，等待人工核对点击发布")
                             with self._lock:
                                 self.completed += 1
-                            self.log(f"📝 [{idx}/{len(items)}] 已填好视频/标题/挂车（半自动模式 WAIT_HUMAN，请在浏览器核对后手动点击发布）")
-                            page.wait_for_timeout(10000)
+                            self.log(f"📝 [{idx}/{len(items)}] 已填好视频/标题/封面（半自动模式，请在浏览器核对后手动点击【发布】；10 秒后继续下一条）")
+                            for _ in range(10):
+                                if self.stop_requested:
+                                    break
+                                page.wait_for_timeout(1000)
 
                         if idx < len(items) and not self.stop_requested:
                             self.log(f"🕒 防刷屏间隔等待 {interval_sec} 秒后继续下一条...")
-                            time.sleep(interval_sec)
+                            for _ in range(interval_sec):
+                                if self.stop_requested:
+                                    break
+                                time.sleep(1)
 
                     except Exception as item_err:
                         publish_ledger.mark_state(job_id, "REVIEW", str(item_err)[:180])
