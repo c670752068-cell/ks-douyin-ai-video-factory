@@ -896,22 +896,34 @@
               </button>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-3 gap-2.5">
               <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-on-surface-variant">默认小黄车商品 ID / 关键词</label>
-                <input id="ks_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空则按视频前缀数字ID匹配" class="select-text w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+                <label class="font-label-md text-label-md text-on-surface-variant">指定商品 ID / 词（留空=自动匹配）</label>
+                <input id="ks_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空即按视频自动识别" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
               </div>
               <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-on-surface-variant">每条发布防刷屏间隔（秒）</label>
-                <input id="ks_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="25" class="select-text tabular-nums w-full py-2 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+                <label class="font-label-md text-label-md text-on-surface-variant">本次最多发布条数 (0=全部)</label>
+                <input id="ks_max_publish_count" onchange="saveQuickPrefs()" type="number" min="0" max="500" value="20" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="font-label-md text-label-md text-on-surface-variant">防刷屏间隔（秒）</label>
+                <input id="ks_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="30" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
               </div>
             </div>
 
-            <div onclick="clickSwitchById('ks_auto_click_publish', false)" class="p-3 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
-              <span class="font-body-md text-body-md text-on-surface pr-3">填好标题与小黄车后全自动点击【发布】（关闭为半自动核对）</span>
-              <button id="sw-ks_auto_click_publish" data-bool-id="ks_auto_click_publish" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
-                <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
-              </button>
+            <div class="flex flex-col gap-2">
+              <div onclick="clickSwitchById('ks_auto_match_product', false)" class="p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-3">一键 AI 智能匹配小黄车（自动从视频标题提取商品名去快手搜同款挂载）</span>
+                <button id="sw-ks_auto_match_product" data-bool-id="ks_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('ks_auto_click_publish', false)" class="p-2.5 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-3">填好标题与小黄车后全自动点击【发布】（首次建议关闭半自动核对）</span>
+                <button id="sw-ks_auto_click_publish" data-bool-id="ks_auto_click_publish" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
             </div>
 
             <div class="mt-auto flex items-center gap-2.5">
@@ -1131,21 +1143,21 @@
     "export_excel_manifest", "auto_publish_after_remix", "rename_only_mode",
     "burn_subtitles", "enable_qwen_vl", "enable_smart_layout",
     "enable_bottom_blur_shield", "shuffle_scenes", "allow_horizontal_flip",
-    "enable_bgm", "watch_folder_enabled", "ks_auto_click_publish"
+    "enable_bgm", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish"
   ];
   const VAL_IDS = [
     "work_folder", "copy_style", "process_qty", "max_workers", "platform_preset",
     "variants_per_item", "tts_provider", "qwen3_persona", "tts_rate", "clone_source",
     "subtitle_style", "filename_template", "rotate_min_deg", "rotate_max_deg",
     "crop_bottom_pct", "color_jitter_strength", "noise_strength",
-    "ks_default_account", "ks_default_product_kw", "ks_publish_interval_sec",
+    "ks_default_account", "ks_default_product_kw", "ks_max_publish_count", "ks_publish_interval_sec",
     "llm_provider", "qwen_model", "dashscope_api_key", "deepseek_api_key",
     "siliconflow_api_key", "doubao_appid", "doubao_access_token"
   ];
   const NUM_IDS = new Set([
     "process_qty", "max_workers", "variants_per_item", "rotate_min_deg",
     "rotate_max_deg", "crop_bottom_pct", "color_jitter_strength",
-    "noise_strength", "ks_publish_interval_sec"
+    "noise_strength", "ks_max_publish_count", "ks_publish_interval_sec"
   ]);
 
   function showToast(msg, ms = 3200) {

@@ -89,8 +89,10 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "auto_publish_after_remix": False,
     "ks_default_account": "默认快手号1",
     "ks_default_product_kw": "",  # Optional default Kuaishou product ID / keyword for yellow cart mounting
-    "ks_auto_click_publish": True,
-    "ks_publish_interval_sec": 25,
+    "ks_auto_match_product": True,  # True=留空默认商品词时，自动用AI从每条视频标题/标签提取精准商品名去快手小黄车搜索匹配
+    "ks_max_publish_count": 20,  # 每次最多上传发布条数（0=全部；默认20防单号触发风控，首次可改1测试）
+    "ks_auto_click_publish": False,  # 首次默认半自动核对，测通第1条后再开启全自动点击发布
+    "ks_publish_interval_sec": 30,
 }
 
 

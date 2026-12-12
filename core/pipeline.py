@@ -730,6 +730,25 @@ class BatchJobManager:
                     pass
 
         ordered_records.sort(key=lambda x: x["index"])
+        if ordered_records:
+            # Save lightweight product keyword index so Kuaishou 1-click auto-match knows exact product per video
+            try:
+                import json as _json
+                idx_dir = committer.primary_output_dir
+                idx_path = idx_dir / ".product_index.json"
+                existing_idx: Dict[str, str] = {}
+                if idx_path.is_file():
+                    try:
+                        existing_idx = _json.loads(idx_path.read_text(encoding="utf-8"))
+                    except Exception:
+                        existing_idx = {}
+                for r in ordered_records:
+                    kw = str(r.get("product_kw") or r.get("product") or "").strip()
+                    if kw:
+                        existing_idx[r["filename"]] = kw
+                idx_path.write_text(_json.dumps(existing_idx, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                pass
         if ordered_records and cfg.get("export_excel_manifest", False):
             manifest_dir = committer.primary_output_dir if create_succ else (work_folder / WORK_META_DIR)
             manifest_dir.mkdir(parents=True, exist_ok=True)

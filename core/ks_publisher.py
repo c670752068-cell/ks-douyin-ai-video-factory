@@ -1,3 +1,4 @@
+import json
 import re
 import threading
 import time
@@ -6,9 +7,74 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .asr_llm import sanitize_filename
-from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config
+from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
+
+_GENERIC_TAGS = {
+    "好物分享", "日常好物分享", "平价实用好物", "实用主义好物", "神奇好物",
+    "快手好物", "快手好物推荐", "居家好物", "好物推荐", "种草", "开箱",
+    "平价好物", "宝藏好物", "提升幸福感的好物", "生活好物", "实用好物",
+}
+
+
+def extract_product_search_keyword(
+    filename_stem: str,
+    full_caption: str,
+    cfg: Dict[str, Any],
+    indexed_kw: str = "",
+) -> str:
+    """Extracts a clean 2~10 char Kuaishou e-commerce product search keyword for 1-click yellow-cart matching."""
+    # 1. Numeric Product ID prefix always wins (exact ID search)
+    parts = filename_stem.split("_")
+    if len(parts) >= 2 and parts[0].isdigit() and len(parts[0]) >= 5:
+        return parts[0]
+
+    # 2. Try fast Alibaba Qwen3.8-Flash extraction (~0.4s) for highest accuracy across mixed product folders
+    ali_key = (cfg.get("dashscope_api_key") or "").strip()
+    source_hint = f"文件名:{filename_stem} | 文案:{full_caption} | 备注:{indexed_kw}".strip()[:260]
+    if ali_key and source_hint:
+        try:
+            from openai import OpenAI
+            base_url = resolve_alibaba_base_url(ali_key, cfg.get("dashscope_base_url", "auto"))
+            client = OpenAI(api_key=ali_key, base_url=base_url, timeout=10.0)
+            resp = client.chat.completions.create(
+                model=cfg.get("qwen_model", "qwen3.8-flash"),
+                messages=[
+                    {
+                        "role": "user",
+                        "content": (
+                            "请从下面这条带货视频信息中，提取最适合在快手小黄车/选品库里搜索同款商品的核心商品名称关键词。\n"
+                            "要求：只输出1个2到8字的核心商品词（例如：亚克力收纳架、波点玻璃杯、米菲收纳盒、手机支架、小猪棉拖），"
+                            "不要带价格（如3r/5元）、不要带感叹词、不要带#号、不要解释。\n"
+                            f"{source_hint}"
+                        ),
+                    }
+                ],
+                max_tokens=24,
+                temperature=0.1,
+                extra_body={"enable_thinking": False},
+            )
+            kw = (resp.choices[0].message.content or "").strip()
+            kw = re.sub(r'[#"\'《》【】\[\]\s，。！？,.!?:：]+', "", kw)
+            if 2 <= len(kw) <= 12:
+                return kw
+        except Exception:
+            pass
+
+    # 3. Indexed keyword or specific hashtag fallback
+    if indexed_kw and indexed_kw not in _GENERIC_TAGS:
+        return indexed_kw[:12]
+
+    tags = re.findall(r"#([^\s#，,。！!？?]+)", full_caption or "")
+    for t in tags:
+        clean_t = re.sub(r"[^\w\u4e00-\u9fff]", "", t)
+        if 2 <= len(clean_t) <= 10 and clean_t not in _GENERIC_TAGS:
+            return clean_t
+
+    clean_stem = re.sub(r"^\d+[rRmM元块]+[的!\s]*", "", filename_stem)
+    clean_stem = re.sub(r"[^\w\u4e00-\u9fff]", "", clean_stem)
+    return clean_stem[:8]
 
 
 class KuaishouPublisherManager:
@@ -133,12 +199,20 @@ class KuaishouPublisherManager:
                 target_dir = batches[0]
 
         vids = list_videos(target_dir, include_subfolders=bool(cfg.get("include_subfolders", True)))
+        idx_map: Dict[str, str] = {}
+        idx_file = target_dir / ".product_index.json"
+        if idx_file.is_file():
+            try:
+                idx_map = json.loads(idx_file.read_text(encoding="utf-8"))
+            except Exception:
+                idx_map = {}
+
         records: List[Dict[str, Any]] = []
         for mp4 in vids:
             txt_p = mp4.with_suffix(".txt")
             caption = txt_p.read_text(encoding="utf-8").strip() if txt_p.exists() else mp4.stem
             parts = mp4.stem.split("_")
-            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit()) else ""
+            prod_kw = parts[0] if (len(parts) >= 2 and parts[0].isdigit()) else idx_map.get(mp4.name, "")
             records.append({
                 "output_path": str(mp4),
                 "filename": mp4.name,
@@ -158,6 +232,10 @@ class KuaishouPublisherManager:
         if not items:
             return {"ok": False, "error": "没有找到待上传的成片视频，请先执行一次批量生产。"}
 
+        max_cnt = max(0, int(cfg.get("ks_max_publish_count", 20) or 0))
+        if max_cnt > 0 and len(items) > max_cnt:
+            items = items[:max_cnt]
+
         with self._lock:
             if self.publishing or self.login_open:
                 return {"ok": False, "error": "当前已有快手浏览器任务正在运行中。"}
@@ -176,8 +254,9 @@ class KuaishouPublisherManager:
 
             cfg = load_config()
             default_kw = (cfg.get("ks_default_product_kw") or "").strip()
-            auto_click_pub = bool(cfg.get("ks_auto_click_publish", True))
-            interval_sec = max(5, int(cfg.get("ks_publish_interval_sec", 25)))
+            auto_match = bool(cfg.get("ks_auto_match_product", True))
+            auto_click_pub = bool(cfg.get("ks_auto_click_publish", False))
+            interval_sec = max(5, int(cfg.get("ks_publish_interval_sec", 30)))
 
             profile_dir = KS_ACCOUNTS_DIR / account_name
             profile_dir.mkdir(parents=True, exist_ok=True)
@@ -240,8 +319,20 @@ class KuaishouPublisherManager:
                                 else:
                                     page.keyboard.type(token, delay=15)
 
-                        # Optional Product Yellow-Cart Matching (关联商品)
-                        prod_kw = default_kw or str(rec.get("product_kw") or "").strip()
+                        # Product Yellow-Cart Auto Matching (关联商品 / 一键智能匹配)
+                        prod_kw = default_kw
+                        if not prod_kw and auto_match:
+                            prod_kw = extract_product_search_keyword(
+                                filename_stem=mp4_path.stem,
+                                full_caption=caption_txt,
+                                cfg=cfg,
+                                indexed_kw=str(rec.get("product_kw") or ""),
+                            )
+                            if prod_kw:
+                                self.log(f"🧠 AI 自动识别本条商品搜索词: 【{prod_kw}】")
+                        elif not prod_kw:
+                            prod_kw = str(rec.get("product_kw") or "").strip()
+
                         if prod_kw:
                             self._try_mount_kuaishou_product(page, prod_kw)
 
@@ -292,35 +383,93 @@ class KuaishouPublisherManager:
                 self.publishing = False
 
     def _try_mount_kuaishou_product(self, page: Any, prod_kw: str) -> None:
-        """Attempts to click Kuaishou's product association entry and select matching product in user's shelf."""
+        """Clicks Kuaishou's product association entry, searches keyword/ID (shelf & distribution library), and selects best match."""
         try:
-            add_prod_loc = page.locator('text=/关联商品|添加商品|小黄车|带货商品/').first
+            add_prod_loc = page.locator(
+                'text=/关联商品|添加商品|挂载商品|小黄车|带货商品|商品链接/'
+            ).first
             if add_prod_loc.count() == 0:
-                self.log(f"ℹ️ 当前页面未显示【关联商品】入口（请确认账号已开通快手带货权限），跳过自动挂车。")
+                self.log("ℹ️ 当前快手页面未显示【关联商品/小黄车】入口（请先在手机快手开通达人带货小黄车权限），已跳过挂车。")
                 return
             add_prod_loc.click()
             page.wait_for_timeout(1800)
 
-            search_inp = page.locator('input[placeholder*="商品"], input[placeholder*="搜索"], input[placeholder*="ID"]').last
-            if search_inp.count() > 0:
-                search_inp.fill(prod_kw)
-                page.keyboard.press("Enter")
-                page.wait_for_timeout(2000)
+            def _do_search_and_pick(keyword: str) -> bool:
+                search_inp = page.locator(
+                    'input[placeholder*="商品"], input[placeholder*="搜索"], input[placeholder*="ID"], input[placeholder*="标题"]'
+                ).last
+                if search_inp.count() > 0:
+                    search_inp.click()
+                    page.keyboard.press("Control+A")
+                    page.keyboard.press("Backspace")
+                    search_inp.fill(keyword)
+                    page.keyboard.press("Enter")
+                    # Also click explicit search button if present
+                    sbtn = page.locator('button:has-text("搜索"), button:has-text("查询")').last
+                    if sbtn.count() > 0:
+                        try:
+                            sbtn.click()
+                        except Exception:
+                            pass
+                    page.wait_for_timeout(2000)
 
-            # Select first radio/checkbox inside product modal
-            item_chk = page.locator('.ant-modal input[type="checkbox"], .ant-modal input[type="radio"], [class*="modal"] [class*="checkbox"]').first
-            if item_chk.count() > 0:
-                item_chk.click()
-                page.wait_for_timeout(600)
-                confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last
-                if confirm_btn.count() > 0:
-                    confirm_btn.click()
-                    page.wait_for_timeout(1000)
-                    self.log(f"🛒 已自动搜索并挂载快手小黄车商品: [{prod_kw}]")
-                    return
-            self.log(f"ℹ️ 选品车中未搜到关键词 [{prod_kw}]，已跳过挂车。")
+                # Prefer direct "添加"/"选择"/"关联" action button on first result row, or checkbox/radio
+                row_add = page.locator(
+                    '.ant-modal button:has-text("添加"), .ant-modal button:has-text("选择"), '
+                    '[class*="modal"] button:has-text("添加"), [class*="drawer"] button:has-text("添加")'
+                ).first
+                if row_add.count() > 0 and row_add.is_enabled():
+                    row_add.click()
+                    page.wait_for_timeout(800)
+                    confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last
+                    if confirm_btn.count() > 0 and confirm_btn.is_visible():
+                        try:
+                            confirm_btn.click()
+                            page.wait_for_timeout(800)
+                        except Exception:
+                            pass
+                    return True
+
+                item_chk = page.locator(
+                    '.ant-modal input[type="checkbox"], .ant-modal input[type="radio"], '
+                    '[class*="modal"] [class*="checkbox"], [class*="drawer"] input[type="checkbox"]'
+                ).first
+                if item_chk.count() > 0:
+                    item_chk.click()
+                    page.wait_for_timeout(600)
+                    confirm_btn = page.locator('button:has-text("确定"), button:has-text("确认"), button:has-text("完成")').last
+                    if confirm_btn.count() > 0:
+                        confirm_btn.click()
+                        page.wait_for_timeout(1000)
+                        return True
+                return False
+
+            if _do_search_and_pick(prod_kw):
+                self.log(f"🛒 已一键自动匹配并挂载快手小黄车商品: 【{prod_kw}】")
+                return
+
+            # If shelf didn't have it, try switching to Kuaishou's distribution library tab ("选品库" / "快分销" / "全部商品")
+            dist_tab = page.locator('text=/选品库|快分销|好物联盟|商品库|全部商品/').first
+            if dist_tab.count() > 0:
+                try:
+                    dist_tab.click()
+                    page.wait_for_timeout(1400)
+                    if _do_search_and_pick(prod_kw):
+                        self.log(f"🛒 已从快手选品库一键搜索并挂载商品: 【{prod_kw}】")
+                        return
+                except Exception:
+                    pass
+
+            # Close modal cleanly if nothing matched so video upload can still continue or wait for manual pick
+            close_btn = page.locator('.ant-modal-close, button:has-text("取消")').last
+            if close_btn.count() > 0:
+                try:
+                    close_btn.click()
+                except Exception:
+                    pass
+            self.log(f"ℹ️ 快手橱窗/选品库中未搜到【{prod_kw}】，已跳过自动挂车（建议先把同款商品加入快手橱窗）。")
         except Exception as e:
-            self.log(f"ℹ️ 自动挂小黄车跳过 ({str(e)[:60]})")
+            self.log(f"ℹ️ 自动挂小黄车跳过 ({str(e)[:80]})")
 
 
 ks_publisher = KuaishouPublisherManager()
