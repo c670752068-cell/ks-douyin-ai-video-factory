@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from .account_profile import load_meta, save_meta
 from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
@@ -205,6 +206,8 @@ class KuaishouPublisherManager:
             d = KS_ACCOUNTS_DIR / name
             has_cookie = (d / "Default" / "Network" / "Cookies").is_file() or (d / "Default" / "Cookies").is_file()
             counts = publish_ledger.get_counts("kuaishou", name)
+            meta = load_meta(d)
+            checked = meta.get("checked_at")
             res.append({
                 "name": name,
                 "logged_in": has_cookie,
@@ -212,8 +215,26 @@ class KuaishouPublisherManager:
                 "ready": counts.get("READY", 0),
                 "wait_human": counts.get("WAIT_HUMAN", 0),
                 "review": counts.get("REVIEW", 0) + counts.get("UNKNOWN", 0),
+                "niche": meta.get("niche") or "",
+                "can_sell": True,
+                "level_label": meta.get("level_label") or ("可带货" if has_cookie else "待扫码"),
+                "fans": meta.get("fans"),
+                "checked_at": time.strftime("%m-%d %H:%M", time.localtime(checked)) if checked else "",
             })
         return res
+
+    def set_account_meta(self, account_name: str, niche: Optional[str] = None, sell_override: Optional[str] = None) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        d = KS_ACCOUNTS_DIR / clean
+        if not clean or not d.is_dir():
+            return {"ok": False, "error": f"快手号【{clean}】不存在"}
+        upd: Dict[str, Any] = {"checked_at": time.time()}
+        if niche is not None:
+            upd["niche"] = str(niche).strip()[:12]
+        if sell_override in ("auto", "on", "off"):
+            upd["sell_override"] = sell_override
+        save_meta(d, upd)
+        return {"ok": True, "account_details": self.list_accounts_info()}
 
     def add_account(self, account_name: str) -> Dict[str, Any]:
         clean = sanitize_filename(account_name or "", max_len=28)

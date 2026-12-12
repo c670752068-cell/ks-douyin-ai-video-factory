@@ -19,7 +19,7 @@ from core.budget_guard import budget_guard
 from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
-from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
+from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos, matching_images
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
 from core.product_matcher import product_catalog
@@ -285,23 +285,35 @@ def api_scan(payload: Dict[str, Any]) -> Dict[str, Any]:
         variants_per_item=variants,
         process_qty=qty,
     )
-    samples = [
-        {
+    def _pack_sample(vp: Path, is_finished: bool = False) -> Dict[str, Any]:
+        imgs = matching_images(vp)
+        return {
             "name": vp.name,
+            "stem": vp.stem,
             "folder": vp.parent.name,
             "path": str(vp.resolve()),
             "url": f"/api/media?path={quote(str(vp.resolve()))}",
+            "cover_url": f"/api/media?path={quote(str(imgs[0].resolve()))}" if imgs else "",
+            "is_finished": is_finished,
         }
-        for vp in raw_vids[:24]
-    ]
+
+    samples = [_pack_sample(vp, False) for vp in raw_vids[:24]]
+    finished_samples: list[Dict[str, Any]] = []
+    succ_dir = wf / "制作成功"
+    if succ_dir.is_dir():
+        fin_vids = list_videos(succ_dir, include_subfolders=bool(inc_sub))
+        fin_vids.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
+        finished_samples = [_pack_sample(vp, True) for vp in fin_vids[:18]]
     sub_folders = len({vp.parent for vp in raw_vids})
     return {
         "ok": True,
         "work_folder": str(wf.resolve()),
         "videos": len(raw_vids),
         "tasks": len(units),
+        "finished_count": len(list_videos(succ_dir, include_subfolders=bool(inc_sub))) if succ_dir.is_dir() else 0,
         "folder_spread": sub_folders,
         "sample_files": samples,
+        "finished_samples": finished_samples,
     }
 
 
@@ -443,7 +455,7 @@ def api_media(path: str = Query(..., description="Absolute local path to video o
         p = Path(path).resolve()
     except OSError:
         raise HTTPException(status_code=400, detail="Invalid file path")
-    if not p.is_file() or p.suffix.lower() not in (VIDEO_EXTS | IMAGE_EXTS):
+    if not p.is_file() or p.suffix.lower() not in (VIDEO_EXTS | IMAGE_EXTS | {".mp3", ".wav", ".m4a"}):
         raise HTTPException(status_code=404, detail="Media file not found")
 
     # 2.1V Fix F12: Restrict media streaming strictly to workspace, current work_folder, active folder, or queued folders!
@@ -496,6 +508,11 @@ def api_ks_account_add(req: KsAccountReq) -> Dict[str, Any]:
 @app.delete("/api/ks/accounts/{account_name}")
 def api_ks_account_delete(account_name: str) -> Dict[str, Any]:
     return ks_publisher.delete_account(account_name)
+
+
+@app.post("/api/ks/accounts/{account_name}/meta")
+def api_ks_account_meta(account_name: str, req: AccountMetaReq) -> Dict[str, Any]:
+    return ks_publisher.set_account_meta(account_name, niche=req.niche, sell_override=req.sell_override)
 
 
 @app.post("/api/ks/login")
@@ -620,8 +637,12 @@ def _register_publisher_routes(prefix: str, pub: Any) -> None:
     def _status() -> Dict[str, Any]:
         return pub.get_status()
 
+    def _meta(account_name: str, req: AccountMetaReq) -> Dict[str, Any]:
+        return pub.set_account_meta(account_name, niche=req.niche, sell_override=req.sell_override)
+
     app.add_api_route(f"/api/{prefix}/accounts/add", _add, methods=["POST"])
     app.add_api_route(f"/api/{prefix}/accounts/{{account_name}}", _delete, methods=["DELETE"])
+    app.add_api_route(f"/api/{prefix}/accounts/{{account_name}}/meta", _meta, methods=["POST"])
     app.add_api_route(f"/api/{prefix}/login", _login, methods=["POST"])
     app.add_api_route(f"/api/{prefix}/publish", _publish, methods=["POST"])
     app.add_api_route(f"/api/{prefix}/stop", _stop, methods=["POST"])
@@ -677,6 +698,38 @@ def api_catalog_upsert(req: CatalogSkuReq) -> Dict[str, Any]:
 def api_catalog_delete(sku_id: str) -> Dict[str, Any]:
     ok = product_catalog.delete_sku(sku_id)
     return {"ok": ok, "items": product_catalog.list_skus()}
+
+
+@app.post("/api/preview_voice")
+def api_preview_voice(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from core.config import TEMP_DIR
+    from core.tts_subtitles import synthesize_script_and_subtitles
+
+    cfg = load_config()
+    persona = str(payload.get("qwen3_persona") or cfg.get("qwen3_persona") or "girl_excited").strip()
+    cache_dir = TEMP_DIR / "voice_previews"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cached_wav = cache_dir / f"preview_{persona}.wav"
+    if cached_wav.is_file() and cached_wav.stat().st_size > 4000:
+        return {"ok": True, "url": f"/api/media?path={quote(str(cached_wav.resolve()))}", "cached": True}
+
+    try:
+        preview_cfg = dict(cfg)
+        preview_cfg["qwen3_persona"] = persona
+        work = cache_dir / f"build_{persona}"
+        work.mkdir(parents=True, exist_ok=True)
+        out_wav, _, _, _ = synthesize_script_and_subtitles(
+            script_lines=["姐妹们看过来，十几块钱做到一物多用，真的太实用啦！"],
+            work_dir=work,
+            cfg=preview_cfg,
+        )
+        if out_wav and Path(out_wav).is_file():
+            import shutil as _sh
+            _sh.copy2(str(out_wav), str(cached_wav))
+            return {"ok": True, "url": f"/api/media?path={quote(str(cached_wav.resolve()))}", "cached": False}
+        return {"ok": False, "error": "试听音频生成为空"}
+    except Exception as e:
+        return {"ok": False, "error": f"试听合成失败：{str(e)[:120]}"}
 
 
 @app.post("/api/shutdown")

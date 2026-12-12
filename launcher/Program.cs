@@ -179,26 +179,14 @@ namespace KsVideoFactoryLauncher
             try { File.AppendAllText(path, line + Environment.NewLine); } catch { }
         }
 
-        private static string EnsureDarkUiProfile()
+        private static string EnsureLightUiProfile()
         {
-            string uiProfile = Path.Combine(_baseDir, @"workspace\ui_profile");
-            string defaultDir = Path.Combine(uiProfile, "Default");
-            Directory.CreateDirectory(defaultDir);
-
-            // Seed dark obsidian browser frame preferences (#111319) on first creation so Edge titlebar blends seamlessly!
-            string prefPath = Path.Combine(defaultDir, "Preferences");
-            if (!File.Exists(prefPath))
-            {
-                string darkPrefs =
-                    "{\"browser\":{\"theme\":{\"color_scheme2\":2,\"user_color2\":-15658215,\"is_grayscale2\":false}}," +
-                    "\"extensions\":{\"theme\":{\"use_system\":false}}," +
-                    "\"edge\":{\"dark_mode\":true}}";
-                try { File.WriteAllText(prefPath, darkPrefs, new UTF8Encoding(false)); } catch { }
-            }
+            string uiProfile = Path.Combine(_baseDir, @"workspace\ui_profile_v3");
+            Directory.CreateDirectory(uiProfile);
             return uiProfile;
         }
 
-        private static void ApplyDarkTitleBarAsync(int posX, int posY, int winW, int winH)
+        private static void ApplyLightTitleBarAsync(int posX, int posY, int winW, int winH)
         {
             Thread t = new Thread(() =>
             {
@@ -215,10 +203,10 @@ namespace KsVideoFactoryLauncher
                         string title = sb.ToString();
                         if (title.Contains("带货发财树") || title.Contains("127.0.0.1:7865"))
                         {
-                            int darkMode = 1;
-                            int captionColor = 0x00191311; // COLORREF BGR for #111319 (matches studio-chrome header 1:1!)
-                            int borderColor = 0x003C2E28;  // COLORREF BGR for #282E3C hairline border
-                            int textColor = 0x00F9F5F1;    // COLORREF BGR for #F1F5F9 crisp off-white title text
+                            int darkMode = 0;
+                            int captionColor = 0x00FFFFFF; // COLORREF BGR for #FFFFFF (matches Stitch 3.0 light header!)
+                            int borderColor = 0x00E5E3E0;  // COLORREF BGR for #E0E3E5 subtle light border
+                            int textColor = 0x001E1C19;    // COLORREF BGR for #191C1E crisp dark title text
                             try
                             {
                                 DwmSetWindowAttribute(hWnd, 20, ref darkMode, sizeof(int));      // DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -251,10 +239,10 @@ namespace KsVideoFactoryLauncher
                 @"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
             };
 
-            string uiProfile = EnsureDarkUiProfile();
-            int winW = 1160;
-            int winH = 700;
+            string uiProfile = EnsureLightUiProfile();
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int winW = Math.Min(1280, Math.Max(1100, wa.Width - 40));
+            int winH = Math.Min(760, Math.Max(680, wa.Height - 36));
             int posX = Math.Max(0, wa.Left + (wa.Width - winW) / 2);
             int posY = Math.Max(0, wa.Top + (wa.Height - winH) / 2);
 
@@ -269,12 +257,12 @@ namespace KsVideoFactoryLauncher
                             " --user-data-dir=\"" + uiProfile + "\"" +
                             " --proxy-server=" + DirectProxyUrl +
                             " --force-webrtc-ip-handling-policy=disable_non_proxied_udp" +
-                            " --force-dark-mode --no-first-run --no-default-browser-check" +
+                            " --no-first-run --no-default-browser-check" +
                             " --window-size=" + winW + "," + winH +
                             " --window-position=" + posX + "," + posY,
                         UseShellExecute = true
                     });
-                    ApplyDarkTitleBarAsync(posX, posY, winW, winH);
+                    ApplyLightTitleBarAsync(posX, posY, winW, winH);
                     return;
                 }
             }
