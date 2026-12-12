@@ -15,7 +15,49 @@ _GENERIC_TAGS = {
     "好物分享", "日常好物分享", "平价实用好物", "实用主义好物", "神奇好物",
     "快手好物", "快手好物推荐", "居家好物", "好物推荐", "种草", "开箱",
     "平价好物", "宝藏好物", "提升幸福感的好物", "生活好物", "实用好物",
+    "数码好物", "桌面收纳", "桌面改造", "娃屋改造", "家居好物", "学生党好物",
+    "平价收纳", "收纳分享", "好物安利", "高颜值好物", "女生好物",
 }
+
+_PRODUCT_NOUN_RE = re.compile(
+    r"([\u4e00-\u9fffA-Za-z0-9]{0,5}"
+    r"(?:收纳盒|收纳架|收纳柜|收纳箱|收纳袋|收纳桶|手机支架|支架|手机壳|钢化膜|数据线|充电宝|"
+    r"波点杯|玻璃杯|保温杯|马克杯|水杯|咖啡杯|棉拖|拖鞋|凉鞋|运动鞋|袜子|发夹|发圈|挂件|挂饰|"
+    r"便签本|便签|贴纸|胶带|笔袋|笔记本|手账本|卡册|卡套|痛柜|痛包|谷美|徽章|立牌|摆件|"
+    r"台灯|小夜灯|氛围灯|风扇|加湿器|音响|耳机|键盘|鼠标垫|镜子|化妆镜|化妆刷|粉扑|气垫|"
+    r"收纳|冰箱|鞋架|衣架|垃圾桶|纸巾盒|置物架|挂钩|抹布|洗脸巾|保鲜膜|饭盒|餐具|锅铲|配件))"
+)
+
+
+def _extract_product_local(filename_stem: str, full_caption: str, indexed_kw: str = "") -> str:
+    """Fast 0ms local concrete product-noun extractor (works even offline / when LLM quota resets)."""
+    # Prefer the prefix before '_' (often contains the original source product phrase) + full stem + caption
+    prefix = filename_stem.split("_")[0] if "_" in filename_stem else filename_stem
+    for source_txt in (prefix, filename_stem, indexed_kw, full_caption):
+        if not source_txt:
+            continue
+        cleaned = re.sub(r"https?://\S+", "", source_txt)
+        cleaned = re.sub(r"#\S+", " ", cleaned)
+        cleaned = re.sub(r"\d+(?:\.\d+)?[rRmM元块毛]+", " ", cleaned)
+        cleaned = re.sub(r"(?:挖到了|一个|超清透的|超好用的|太好看了吧|也是给我|全民进入|打开就不想|让我也|的|了|啊|吧)", " ", cleaned)
+        m = _PRODUCT_NOUN_RE.search(cleaned)
+        if m:
+            cand = re.sub(r"[^\w\u4e00-\u9fff]", "", m.group(1)).strip()
+            if 2 <= len(cand) <= 10 and cand not in _GENERIC_TAGS:
+                return cand
+
+    if indexed_kw and indexed_kw not in _GENERIC_TAGS:
+        return indexed_kw[:10]
+
+    tags = re.findall(r"#([^\s#，,。！!？?]+)", full_caption or "")
+    for t in tags:
+        clean_t = re.sub(r"[^\w\u4e00-\u9fff]", "", t)
+        if 2 <= len(clean_t) <= 10 and clean_t not in _GENERIC_TAGS:
+            return clean_t
+
+    clean_stem = re.sub(r"^\d+[rRmM元块]+[的!\s]*", "", prefix)
+    clean_stem = re.sub(r"[^\w\u4e00-\u9fff]", "", clean_stem)
+    return clean_stem[:8]
 
 
 def extract_product_search_keyword(
@@ -62,19 +104,8 @@ def extract_product_search_keyword(
         except Exception:
             pass
 
-    # 3. Indexed keyword or specific hashtag fallback
-    if indexed_kw and indexed_kw not in _GENERIC_TAGS:
-        return indexed_kw[:12]
-
-    tags = re.findall(r"#([^\s#，,。！!？?]+)", full_caption or "")
-    for t in tags:
-        clean_t = re.sub(r"[^\w\u4e00-\u9fff]", "", t)
-        if 2 <= len(clean_t) <= 10 and clean_t not in _GENERIC_TAGS:
-            return clean_t
-
-    clean_stem = re.sub(r"^\d+[rRmM元块]+[的!\s]*", "", filename_stem)
-    clean_stem = re.sub(r"[^\w\u4e00-\u9fff]", "", clean_stem)
-    return clean_stem[:8]
+    # 3. Fast concrete product-noun extractor (0ms local fallback, accurate even when API quota is exhausted!)
+    return _extract_product_local(filename_stem, full_caption, indexed_kw)
 
 
 class KuaishouPublisherManager:
