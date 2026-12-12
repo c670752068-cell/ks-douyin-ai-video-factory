@@ -73,6 +73,15 @@ class KsAccountReq(BaseModel):
     config_updates: Optional[Dict[str, Any]] = None
 
 
+class AccountMetaReq(BaseModel):
+    niche: Optional[str] = None
+    sell_override: Optional[str] = None
+
+
+class NichesReq(BaseModel):
+    niches: list[str]
+
+
 class LedgerActionReq(BaseModel):
     job_id: Optional[int] = None
     platform: Optional[str] = None
@@ -548,6 +557,39 @@ def api_tb_stop() -> Dict[str, Any]:
 @app.get("/api/tb/status")
 def api_tb_status() -> Dict[str, Any]:
     return tb_publisher.get_status()
+
+
+@app.post("/api/tb/accounts/refresh")
+def api_tb_accounts_refresh(req: KsAccountReq) -> Dict[str, Any]:
+    """逐个打开淘宝号光合首页，识别 G 层级 / 粉丝 / 专注领域。"""
+    return tb_publisher.refresh_profiles(req.account_names)
+
+
+@app.post("/api/tb/accounts/{account_name}/meta")
+def api_tb_account_meta(account_name: str, req: AccountMetaReq) -> Dict[str, Any]:
+    """手动设置淘宝号的赛道 / 带货开关（auto=按层级自动, on=强制带货, off=只发作品）。"""
+    return tb_publisher.set_account_meta(account_name, niche=req.niche, sell_override=req.sell_override)
+
+
+@app.get("/api/niches")
+def api_niches_get() -> Dict[str, Any]:
+    from core.account_profile import niche_list
+    cfg = load_config()
+    return {"ok": True, "niches": niche_list(cfg), "publish_niche": cfg.get("publish_niche") or ""}
+
+
+@app.post("/api/niches")
+def api_niches_set(req: NichesReq) -> Dict[str, Any]:
+    from core.account_profile import niche_list
+    clean: list[str] = []
+    for n in req.niches:
+        t = str(n or "").strip()[:12]
+        if t and t not in clean:
+            clean.append(t)
+    if not clean:
+        return {"ok": False, "error": "至少保留 1 个赛道"}
+    save_config({"niches": clean})
+    return {"ok": True, "niches": niche_list(load_config())}
 
 
 # --- 抖音 / 京东 Multi-Account Login & Auto-Publish Endpoints (/api/dy/*, /api/jd/*) ---

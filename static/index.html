@@ -534,6 +534,18 @@
 
             <div class="border-t border-outline-variant/60"></div>
 
+            <!-- 发布赛道：决定这批视频能发到哪些账号 -->
+            <div class="px-3 py-2 rounded-lg border border-primary-container/40 bg-secondary-fixed/20 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label-md text-label-md text-on-surface">本批视频发布赛道（只发给同赛道账号）</span>
+                <button onclick="editNicheList()" type="button" class="px-2 py-0.5 rounded border border-outline-variant hover:bg-surface-container text-on-surface-variant text-[11px] shrink-0">管理赛道</button>
+              </div>
+              <select id="publish_niche" onchange="saveQuickPrefs()" class="w-full py-1 px-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-sm text-body-sm outline-none">
+                <option value="">不指定（按视频所在文件夹名识别，如「宠物」文件夹）</option>
+              </select>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">例如选「宠物」，这批做出来的视频只会发到赛道是「宠物」的账号，不会串到家电号上。</span>
+            </div>
+
             <!-- 2-column grid of category track switches -->
             <div class="grid grid-cols-2 gap-2">
               <div id="track-card-general" onclick="selectTrack('general')" class="track-card p-2.5 rounded-lg border border-primary-container/30 bg-secondary-fixed/30 flex items-center justify-between cursor-pointer select-none transition-colors">
@@ -998,6 +1010,49 @@
           <p class="font-body-sm text-body-sm text-on-surface-variant">支持淘宝逛逛（creator.guanghe.taobao.com）多账号扫码登录、上传视频与封面、自动匹配挂载淘宝同款宝贝</p>
         </div>
 
+        <!-- 淘宝账号总览：带货层级 + 赛道 -->
+        <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-3 ambient-card flex flex-col gap-2 shrink-0">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <h3 class="font-title-md text-title-md text-on-surface">淘宝账号总览</h3>
+              <span id="tbSellCountBadge" class="px-2 py-0.5 rounded-md bg-secondary-fixed text-primary font-label-sm text-label-sm tabular-nums">可带货 0 · 不可带货 0</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="refreshTbProfiles()" type="button" class="px-2.5 py-1 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size: 14px;">badge</span><span>识别账号等级</span>
+              </button>
+              <button onclick="selectTbAccountsBy('sell')" type="button" class="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">只选可带货</button>
+              <button onclick="selectTbAccountsBy('view')" type="button" class="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">只选当前筛选</button>
+              <button onclick="editNicheList()" type="button" class="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">管理赛道</button>
+            </div>
+          </div>
+          <div id="tbFilterChips" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div class="border border-outline-variant/80 rounded-lg overflow-auto max-h-[300px]">
+            <table class="w-full text-left font-body-sm text-body-sm">
+              <thead class="sticky top-0 bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                <tr>
+                  <th class="py-1.5 px-2 w-8">选</th>
+                  <th class="py-1.5 px-2">账号</th>
+                  <th class="py-1.5 px-2">逛逛号</th>
+                  <th class="py-1.5 px-2">赛道</th>
+                  <th class="py-1.5 px-2">层级</th>
+                  <th class="py-1.5 px-2">带货</th>
+                  <th class="py-1.5 px-2 text-right">粉丝</th>
+                  <th class="py-1.5 px-2 text-right">质量分</th>
+                  <th class="py-1.5 px-2">状态</th>
+                  <th class="py-1.5 px-2">已发/待人工/复核</th>
+                  <th class="py-1.5 px-2">识别时间</th>
+                  <th class="py-1.5 px-2">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tbAccountTableBody"></tbody>
+            </table>
+          </div>
+          <div class="font-label-sm text-label-sm text-on-surface-variant">
+            规则：G2 以下（或还没开通 CPS 权限）的号只发作品、不挂车，等升到 G2 再自动开始带货；每个号只发同赛道的视频（赛道默认取光合「专注领域」，可手动改）。
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 flex-1 min-h-0">
           <!-- Left Card: 多账号矩阵与挂品配置 -->
           <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-y-auto">
@@ -1028,8 +1083,7 @@
               <button onclick="toggleAllPlatformAccounts('tb', false)" type="button" class="px-2 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm shrink-0">反选</button>
             </div>
 
-            <!-- Multi-Account Matrix List -->
-            <div id="tbAccountListBox" class="shrink-0 min-h-[82px] max-h-[124px] border border-outline-variant/80 rounded-lg bg-surface-container-low/60 overflow-y-auto divide-y divide-outline-variant/50"></div>
+            <div class="font-label-sm text-label-sm text-on-surface-variant">账号勾选、层级和赛道在上方「淘宝账号总览」里设置。</div>
 
             <div class="grid grid-cols-3 gap-2">
               <div class="flex flex-col gap-1">
@@ -1100,7 +1154,7 @@
               <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
             </div>
             <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-secondary-fixed">
-              提示：淘宝光合新号 0 粉丝即可直接发视频并挂载同款淘宝商品（先冲到 G2 层级即可解锁 CPS 佣金收益）；淘宝选品库直接覆盖全淘宝商品，非常适合一键自动搜同款挂品！
+              提示：淘宝光合要升到 G2 层级并开通 CPS 权限后才能挂商品赚佣金。G2 以下的号软件会只发作品、不挂车，先养号涨粉；到 G2 后再点「识别账号等级」，就会自动开始挂车带货。
             </div>
             <pre id="tbLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请先点击左侧【弹出浏览器扫码登录淘宝光合】，用手机淘宝扫码进入光合后台后关闭窗口即可永久免扫码上传。</pre>
           </div>
@@ -1664,7 +1718,7 @@
     "subtitle_style", "filename_template", "rotate_min_deg", "rotate_max_deg",
     "crop_bottom_pct", "color_jitter_strength", "noise_strength",
     "ks_default_product_kw", "ks_max_publish_count", "ks_publish_interval_sec",
-    "tb_default_product_kw", "tb_max_publish_count", "tb_publish_interval_sec",
+    "tb_default_product_kw", "tb_max_publish_count", "tb_publish_interval_sec", "publish_niche",
     "dy_default_product_kw", "dy_max_publish_count", "dy_publish_interval_sec",
     "jd_default_product_kw", "jd_max_publish_count", "jd_publish_interval_sec",
     "llm_provider", "qwen_model", "dashscope_api_key", "deepseek_api_key",
@@ -1853,6 +1907,7 @@
   }
 
   function applyConfigToUI(cfg) {
+    if (Array.isArray(cfg.niches)) renderNicheOptions(cfg.niches, cfg.publish_niche || "");
     for (const id of BOOL_IDS) {
       if (cfg[id] !== undefined) {
         setStitchSwitch(document.getElementById("sw-" + id), Boolean(cfg[id]));
@@ -2421,6 +2476,11 @@
     if (sig === _accountMatrixSig[plat]) return;
     _accountMatrixSig[plat] = sig;
 
+    if (plat === "tb") {
+      renderTbAccountTable(list);
+      updateSelectedAccountBadges(plat);
+      return;
+    }
     const box = document.getElementById(plat + "AccountListBox");
     if (!box) return;
     const ledgerPlat = PLATS[plat].ledger;
@@ -2547,6 +2607,153 @@
   async function stopKsPublish() {
     await fetch("/api/ks/stop", {method: "POST"});
     showToast("已请求停止后续快手上传任务");
+  }
+
+  // --- 赛道 & 淘宝账号总览（带货层级 / 赛道分组） ---
+  let _niches = [];
+  let _tbFilter = "all";          // all | sell | nosell | niche:<名字> | niche:
+  let _tbLastList = [];
+
+  function renderNicheOptions(niches, current) {
+    _niches = Array.isArray(niches) ? niches.slice() : [];
+    const sel = document.getElementById("publish_niche");
+    if (!sel) return;
+    const cur = current !== undefined ? current : sel.value;
+    sel.innerHTML = `<option value="">不指定（按视频所在文件夹名识别，如「宠物」文件夹）</option>` +
+      _niches.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+    if (cur && !_niches.includes(cur)) sel.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(cur)}">${escapeHtml(cur)}</option>`);
+    sel.value = cur || "";
+  }
+
+  async function editNicheList() {
+    const txt = prompt("编辑赛道列表（用逗号或空格分隔）：", _niches.join("，"));
+    if (txt === null) return;
+    const list = txt.split(/[,，、\s]+/).map(x => x.trim()).filter(Boolean);
+    const res = await fetch("/api/niches", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({niches: list})}).then(r => r.json());
+    if (!res.ok) { showToast(res.error || "保存赛道失败"); return; }
+    renderNicheOptions(res.niches);
+    _accountMatrixSig.tb = "";
+    renderTbAccountTable(_tbLastList);
+    showToast(`已保存 ${res.niches.length} 个赛道`);
+  }
+
+  function _tbVisible(acc) {
+    if (_tbFilter === "sell") return !!acc.can_sell;
+    if (_tbFilter === "nosell") return !acc.can_sell;
+    if (_tbFilter.startsWith("niche:")) return (acc.niche || "") === _tbFilter.slice(6);
+    return true;
+  }
+
+  function setTbFilter(f) {
+    _tbFilter = f;
+    renderTbAccountTable(_tbLastList);
+  }
+
+  function renderTbAccountTable(list) {
+    _tbLastList = Array.isArray(list) ? list : [];
+    const sellN = _tbLastList.filter(a => a.can_sell).length;
+    const badge = document.getElementById("tbSellCountBadge");
+    if (badge) badge.textContent = `可带货 ${sellN} · 不可带货 ${_tbLastList.length - sellN}`;
+
+    // 筛选按钮：全部 / 可带货 / 不可带货 / 各赛道
+    const chips = document.getElementById("tbFilterChips");
+    if (chips) {
+      const nicheCounts = {};
+      for (const a of _tbLastList) nicheCounts[a.niche || ""] = (nicheCounts[a.niche || ""] || 0) + 1;
+      const chip = (key, label, cnt) => {
+        const on = _tbFilter === key;
+        return `<button type="button" onclick="setTbFilter(decodeURIComponent('${encodeURIComponent(key)}'))" class="px-2.5 py-0.5 rounded-full border text-[12px] ${on ? "bg-primary-container text-on-primary-container border-primary-container" : "border-outline-variant text-on-surface-variant hover:bg-surface-container"}">${escapeHtml(label)} ${cnt}</button>`;
+      };
+      let html = chip("all", "全部", _tbLastList.length) + chip("sell", "✅ 可带货", sellN) + chip("nosell", "⛔ 不可带货", _tbLastList.length - sellN);
+      html += `<span class="mx-1 text-outline-variant">|</span>`;
+      const names = [...new Set([..._niches, ...Object.keys(nicheCounts).filter(Boolean)])];
+      for (const n of names) if (nicheCounts[n]) html += chip("niche:" + n, n, nicheCounts[n]);
+      if (nicheCounts[""]) html += chip("niche:", "未设赛道", nicheCounts[""]);
+      chips.innerHTML = html;
+    }
+
+    const body = document.getElementById("tbAccountTableBody");
+    if (!body) return;
+    if (!_tbLastList.length) {
+      body.innerHTML = `<tr><td colspan="12" class="py-6 text-center text-on-surface-variant">暂无账号，在下方点「+ 扫码添加新号」登录后会自动识别层级和赛道</td></tr>`;
+      return;
+    }
+    const nicheOpts = (cur) => {
+      const all = [...new Set([..._niches, cur].filter(Boolean))];
+      return `<option value="">未设赛道</option>` + all.map(n => `<option value="${escapeHtml(n)}" ${n === cur ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
+    };
+    const row = (acc) => {
+      const arg = encodeURIComponent(acc.name);
+      const checked = _selectedAccounts.tb.has(acc.name);
+      const lvCls = acc.level >= 2 ? "text-primary font-semibold" : "text-on-surface-variant";
+      const sellPill = acc.can_sell
+        ? `<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-primary text-[11px] font-medium" title="${escapeHtml(acc.sell_reason || "")}">可带货</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-error-container/70 text-on-error-container text-[11px]" title="${escapeHtml(acc.sell_reason || "")}">只发作品</span>`;
+      const ov = acc.sell_override || "auto";
+      const login = acc.logged_in ? `<span class="text-primary">已登录</span>` : `<span class="text-on-surface-variant">待扫码</span>`;
+      const st = acc.acc_status === "异常" ? `<span class="text-error">异常</span>` : (acc.acc_status ? escapeHtml(acc.acc_status) : "-");
+      return `<tr class="border-t border-outline-variant/50 hover:bg-surface-container/40">
+        <td class="py-1 px-2"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleSingleAccount('tb', decodeURIComponent('${arg}'), this.checked)" class="w-4 h-4 accent-emerald-500 cursor-pointer"/></td>
+        <td class="py-1 px-2 max-w-[140px] truncate" title="${escapeHtml(acc.name)}">${escapeHtml(acc.name)} <span class="text-[11px]">${login}</span></td>
+        <td class="py-1 px-2 tabular-nums select-text">${escapeHtml(acc.gg_id || "-")}</td>
+        <td class="py-1 px-2"><select onchange="setTbAccountMeta(decodeURIComponent('${arg}'), {niche: this.value})" class="py-0.5 px-1 rounded border border-outline-variant bg-surface-container-lowest text-[12px]" title="光合专注领域：${escapeHtml(acc.focus || "未识别")}">${nicheOpts(acc.niche || "")}</select></td>
+        <td class="py-1 px-2 ${lvCls}">${escapeHtml(acc.level_label || "未识别")}</td>
+        <td class="py-1 px-2 whitespace-nowrap">${sellPill}
+          <select onchange="setTbAccountMeta(decodeURIComponent('${arg}'), {sell_override: this.value})" class="ml-1 py-0.5 px-1 rounded border border-outline-variant bg-surface-container-lowest text-[11px]" title="${escapeHtml(acc.sell_reason || "")}">
+            <option value="auto" ${ov === "auto" ? "selected" : ""}>按层级</option>
+            <option value="on" ${ov === "on" ? "selected" : ""}>强制带货</option>
+            <option value="off" ${ov === "off" ? "selected" : ""}>只发作品</option>
+          </select></td>
+        <td class="py-1 px-2 text-right tabular-nums">${acc.fans === null || acc.fans === undefined ? "-" : acc.fans}</td>
+        <td class="py-1 px-2 text-right tabular-nums">${escapeHtml(acc.quality || "-")}</td>
+        <td class="py-1 px-2">${st}</td>
+        <td class="py-1 px-2 tabular-nums">${acc.published || 0} / ${acc.wait_human || 0} / ${acc.review || 0}</td>
+        <td class="py-1 px-2 tabular-nums text-on-surface-variant">${escapeHtml(acc.checked_at || "-")}</td>
+        <td class="py-1 px-2 whitespace-nowrap">
+          <button onclick="openPlatformLogin('tb', decodeURIComponent('${arg}'))" type="button" class="px-1.5 py-0.5 rounded bg-secondary-fixed/80 text-primary text-[11px]">扫码</button>
+          <button onclick="refreshTbProfiles([decodeURIComponent('${arg}')])" type="button" class="px-1.5 py-0.5 rounded border border-outline-variant text-on-surface-variant text-[11px]">识别</button>
+          <button onclick="openLedgerModal('taobao', decodeURIComponent('${arg}'))" type="button" class="px-1.5 py-0.5 rounded border border-outline-variant text-on-surface-variant text-[11px]">账本</button>
+          ${_tbLastList.length > 1 ? `<button onclick="deletePlatformAccount('tb', decodeURIComponent('${arg}'))" type="button" class="px-1.5 py-0.5 rounded bg-error-container/80 text-on-error-container text-[11px]">删</button>` : ""}
+        </td>
+      </tr>`;
+    };
+    const vis = _tbLastList.filter(_tbVisible);
+    const sell = vis.filter(a => a.can_sell), nosell = vis.filter(a => !a.can_sell);
+    const head = (txt, cls) => `<tr><td colspan="12" class="py-1 px-2 font-label-sm text-label-sm ${cls}">${txt}</td></tr>`;
+    let html = "";
+    if (sell.length) html += head(`✅ 可以带货（${sell.length}）`, "bg-secondary-fixed/40 text-primary") + sell.map(row).join("");
+    if (nosell.length) html += head(`⛔ 暂不能带货 · 只发作品（${nosell.length}）`, "bg-error-container/30 text-on-error-container") + nosell.map(row).join("");
+    if (!html) html = `<tr><td colspan="12" class="py-4 text-center text-on-surface-variant">当前筛选下没有账号</td></tr>`;
+    body.innerHTML = html;
+  }
+
+  async function setTbAccountMeta(name, payload) {
+    const res = await fetch(`/api/tb/accounts/${encodeURIComponent(name)}/meta`, {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (!res.ok) { showToast(res.error || "保存失败"); return; }
+    _accountMatrixSig.tb = "";
+    if (res.account_details) renderAccountMatrix("tb", res.account_details, false);
+    showToast(payload.niche !== undefined ? `【${name}】赛道已设为「${payload.niche || "未设赛道"}」` : `【${name}】带货设置已保存`);
+  }
+
+  async function refreshTbProfiles(names) {
+    const res = await fetch("/api/tb/accounts/refresh", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_names: names || []})
+    }).then(r => r.json());
+    if (!res.ok) showToast(res.error || "识别失败");
+    else showToast(`开始识别 ${res.count} 个淘宝号的层级与赛道，进度看右侧日志`, 4200);
+  }
+
+  function selectTbAccountsBy(mode) {
+    _selectedAccounts.tb.clear();
+    for (const a of _tbLastList) {
+      if (mode === "sell" ? a.can_sell : _tbVisible(a)) _selectedAccounts.tb.add(a.name);
+    }
+    _accountMatrixSig.tb = "";
+    renderTbAccountTable(_tbLastList);
+    updateSelectedAccountBadges("tb");
   }
 
   // --- Taobao Guanghe Publisher Actions ---

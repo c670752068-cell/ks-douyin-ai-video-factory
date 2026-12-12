@@ -10,7 +10,7 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Callable, Any, Dict, List, Optional
 
 from .config import WORKSPACE_DIR
 
@@ -128,8 +128,17 @@ class PublishLedger:
             ).fetchone()
             return row is not None
 
-    def claim_batch(self, platform: str, uid: str, limit: int = 20, ttl: int = 600) -> List[Dict[str, Any]]:
-        """Atomically leases up to `limit` READY jobs for `(platform, uid)` in insertion order."""
+    def claim_batch(
+        self,
+        platform: str,
+        uid: str,
+        limit: int = 20,
+        ttl: int = 600,
+        accept: Optional[Callable[[Dict[str, Any]], bool]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Atomically leases up to `limit` READY jobs for `(platform, uid)` in insertion order.
+
+        `accept` (optional) filters rows, e.g. by niche; rejected rows stay READY untouched."""
         self.recover()
         now = time.time()
         cap = limit if limit > 0 else 10_000
@@ -141,8 +150,10 @@ class PublishLedger:
                     """SELECT * FROM publish_jobs
                        WHERE platform=? AND uid=? AND state='READY'
                        ORDER BY id ASC LIMIT ?""",
-                    (platform, uid, cap),
+                    (platform, uid, 100_000 if accept else cap),
                 ).fetchall()
+                if accept is not None:
+                    rows = [r for r in rows if accept(dict(r))][:cap]
                 for r in rows:
                     tok = secrets.token_hex(16)
                     db.execute(

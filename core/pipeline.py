@@ -44,6 +44,7 @@ SNAPSHOT_KEYS = (
     "copy_style",
     "rename_only_mode",
     "ecommerce_track",
+    "publish_niche",
     "batch_mode",
     "variants_per_item",
     "open_after_complete",
@@ -837,6 +838,21 @@ class BatchJobManager:
                 idx_path.write_text(_json.dumps(existing_idx, ensure_ascii=False, indent=2), encoding="utf-8")
             except Exception:
                 pass
+        niche = str(cfg.get("publish_niche") or "").strip()
+        if ordered_records and niche:
+            # 记下本批成片属于哪个赛道，发布时只发给同赛道账号
+            try:
+                from .account_profile import write_niche_index
+                by_dir: Dict[str, List[str]] = {}
+                for r in ordered_records:
+                    op = Path(str(r.get("output_path") or ""))
+                    if op.name:
+                        by_dir.setdefault(str(op.parent), []).append(op.name)
+                for d, names in by_dir.items():
+                    write_niche_index(Path(d), names, niche)
+                self.log(f"🏷️ 本批 {len(ordered_records)} 条成片已标记赛道【{niche}】，发布时只会发到【{niche}】赛道的账号")
+            except Exception as e:
+                self.log(f"⚠️ 写入赛道标记失败: {str(e)[:120]}")
         if ordered_records and cfg.get("export_excel_manifest", False):
             manifest_dir = committer.primary_output_dir if create_succ else (work_folder / WORK_META_DIR)
             manifest_dir.mkdir(parents=True, exist_ok=True)

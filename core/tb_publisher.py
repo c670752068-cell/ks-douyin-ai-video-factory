@@ -7,6 +7,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from .account_profile import (
+    load_meta,
+    niche_allows,
+    niche_list,
+    normalize_niche,
+    parse_guanghe_profile,
+    profile_summary,
+    save_meta,
+    sell_status,
+    video_niche,
+)
 from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, TB_ACCOUNTS_DIR, load_config
 from .file_workflow import list_videos, matching_images
@@ -48,20 +59,144 @@ class TaobaoGuanghePublisherManager:
         return accs
 
     def list_accounts_info(self) -> List[Dict[str, Any]]:
+        cfg = load_config()
+        min_lv = int(cfg.get("tb_min_sell_level", 2) or 2)
         res: List[Dict[str, Any]] = []
         for name in self.list_accounts():
             d = TB_ACCOUNTS_DIR / name
             has_cookie = (d / "Default" / "Network" / "Cookies").is_file() or (d / "Default" / "Cookies").is_file()
             counts = publish_ledger.get_counts("taobao", name)
-            res.append({
+            info = {
                 "name": name,
                 "logged_in": has_cookie,
                 "published": counts.get("PUBLISHED", 0) + counts.get("ACCEPTED", 0),
                 "ready": counts.get("READY", 0),
                 "wait_human": counts.get("WAIT_HUMAN", 0),
                 "review": counts.get("REVIEW", 0) + counts.get("UNKNOWN", 0),
-            })
+            }
+            info.update(profile_summary(load_meta(d), min_lv))
+            res.append(info)
         return res
+
+    # ── 账号档案：层级 / 赛道 ────────────────────────────────────────────
+    def set_account_meta(self, account_name: str, niche: Optional[str] = None, sell_override: Optional[str] = None) -> Dict[str, Any]:
+        clean = sanitize_filename(account_name or "", max_len=28)
+        d = TB_ACCOUNTS_DIR / clean
+        if not clean or not d.is_dir():
+            return {"ok": False, "error": f"淘宝号【{clean}】不存在"}
+        upd: Dict[str, Any] = {}
+        if niche is not None:
+            upd["niche"] = str(niche).strip()[:12]
+            upd["niche_manual"] = True
+        if sell_override is not None:
+            if sell_override not in ("auto", "on", "off"):
+                return {"ok": False, "error": "带货设置只能是 auto / on / off"}
+            upd["sell_override"] = sell_override
+        save_meta(d, upd)
+        return {"ok": True, "account_details": self.list_accounts_info()}
+
+    def _read_profile(self, page: Any) -> Dict[str, Any]:
+        """读光合首页右侧个人卡片（含逛逛号 / 粉丝 / 专注领域 / G 层级）。"""
+        try:
+            data = page.evaluate(
+                """() => {
+                    const all = [...document.querySelectorAll('div, span, p')];
+                    const anchor = all.find(el => el.children.length === 0 && /逛逛号/.test(el.textContent || ''));
+                    let card = anchor || null;
+                    for (let i = 0; card && i < 8; i++) {
+                        const t = card.innerText || '';
+                        if (/粉丝/.test(t) && /(专注领域|质量分|达人)/.test(t) && t.length > 20) break;
+                        card = card.parentElement;
+                    }
+                    return {card: card ? (card.innerText || '') : '', page: (document.body && document.body.innerText || '').slice(0, 20000)};
+                }"""
+            )
+        except Exception:
+            return {}
+        card = str((data or {}).get("card") or "")
+        page_txt = str((data or {}).get("page") or "")
+        if not card and "逛逛号" not in page_txt:
+            return {}
+        return parse_guanghe_profile(card or page_txt, page_txt)
+
+    def _save_profile(self, account_name: str, info: Dict[str, Any], quiet: bool = False) -> Dict[str, Any]:
+        d = TB_ACCOUNTS_DIR / account_name
+        meta = load_meta(d)
+        cfg = load_config()
+        upd = dict(info)
+        upd["checked_at"] = time.time()
+        # 没手动设过赛道时，用光合给的「专注领域」自动归类
+        if info.get("focus") and not meta.get("niche_manual"):
+            upd["niche"] = normalize_niche(info["focus"], niche_list(cfg))
+        meta = save_meta(d, upd)
+        if not quiet:
+            summ = profile_summary(meta, int(cfg.get("tb_min_sell_level", 2) or 2))
+            self.log(
+                f"🪪 淘宝号【{account_name}】：层级 {summ['level_label']} · 粉丝 {summ['fans'] if summ['fans'] is not None else '-'}"
+                f" · 赛道 {summ['niche'] or '未设置'} → {'✅ 可带货' if summ['can_sell'] else '⛔ ' + summ['sell_reason']}"
+            )
+        return meta
+
+    def refresh_profiles(self, account_names: Optional[List[str]] = None) -> Dict[str, Any]:
+        """逐个打开账号的光合首页，识别 G 层级 / 粉丝 / 专注领域（会依次弹出浏览器窗口）。"""
+        names = [sanitize_filename(n, 28) for n in (account_names or []) if str(n or "").strip()] or self.list_accounts()
+        with self._lock:
+            if self.publishing or self.login_open:
+                return {"ok": False, "error": "淘宝浏览器正在使用中（发布/扫码），请稍后再识别。"}
+            self.login_open = True
+
+        def _worker() -> None:
+            try:
+                from playwright.sync_api import sync_playwright
+
+                self.log(f"🔍 开始识别 {len(names)} 个淘宝号的带货层级与赛道（会依次打开浏览器，请勿操作）...")
+                with sync_playwright() as p:
+                    for name in names:
+                        d = TB_ACCOUNTS_DIR / name
+                        if not d.is_dir():
+                            continue
+                        ctx = None
+                        try:
+                            ctx = p.chromium.launch_persistent_context(
+                                user_data_dir=str(d),
+                                channel="msedge",
+                                headless=False,
+                                viewport={"width": 1340, "height": 880},
+                                args=["--disable-blink-features=AutomationControlled"],
+                            )
+                            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                            page.goto(TB_HOME_URL, timeout=60_000)
+                            info: Dict[str, Any] = {}
+                            for _ in range(12):
+                                page.wait_for_timeout(1500)
+                                if "login.taobao.com" in (page.url or ""):
+                                    break
+                                info = self._read_profile(page)
+                                if info.get("gg_id") or "level" in info:
+                                    break
+                            if "login.taobao.com" in (page.url or ""):
+                                self.log(f"⚠️ 淘宝号【{name}】登录已失效，请点「扫码」重新登录后再识别。")
+                            elif info:
+                                self._save_profile(name, info)
+                            else:
+                                self.log(f"⚠️ 淘宝号【{name}】没读到光合个人卡片（页面可能改版），可在列表里手动设置带货/赛道。")
+                        except Exception as e:
+                            self.log(f"❌ 识别淘宝号【{name}】失败: {str(e)[:140]}")
+                        finally:
+                            if ctx is not None:
+                                try:
+                                    ctx.close()
+                                except Exception:
+                                    pass
+                self.log("✅ 淘宝账号等级识别完成，列表已按「可带货 / 不可带货」分组。")
+            except Exception as e:
+                self.log(f"❌ 账号等级识别引擎异常: {str(e)[:160]}")
+            finally:
+                with self._lock:
+                    self.login_open = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return {"ok": True, "count": len(names)}
 
     def add_account(self, account_name: str) -> Dict[str, Any]:
         clean = sanitize_filename(account_name or "", max_len=28)
@@ -200,6 +335,7 @@ class TaobaoGuanghePublisherManager:
 
         def _login_worker() -> None:
             detected_nick = ""
+            detected_profile: Dict[str, Any] = {}
             try:
                 from playwright.sync_api import sync_playwright
 
@@ -229,6 +365,10 @@ class TaobaoGuanghePublisherManager:
                                 if nick:
                                     detected_nick = nick
                                     self.log(f"🏷️ 已自动识别到淘宝光合昵称：【{detected_nick}】（关闭浏览器后自动同步账号名）")
+                            if not detected_profile and ticks >= 3 and ticks % 3 == 0:
+                                info = self._read_profile(cur_page)
+                                if info.get("gg_id") or "level" in info:
+                                    detected_profile = info
                         except Exception:
                             break
                     try:
@@ -241,6 +381,8 @@ class TaobaoGuanghePublisherManager:
                     final_name = self._safe_rename_account_dir(clean_acc, detected_nick)
                     if final_name != clean_acc:
                         self.log(f"✨ 已自动将淘宝账号【{clean_acc}】更名为真实昵称【{final_name}】！")
+                if detected_profile:
+                    self._save_profile(final_name, detected_profile)
                 self.log(f"✅ 淘宝光合账号【{final_name}】浏览器已关闭，登录状态已永久保存至本地独立目录！")
             except Exception as e:
                 self.log(f"❌ 打开淘宝光合登录浏览器失败: {str(e)[:180]}")
@@ -291,6 +433,7 @@ class TaobaoGuanghePublisherManager:
                 "title": mp4.stem.split("_")[-1][:26],
                 "full_caption": caption,
                 "product_kw": prod_kw,
+                "niche": video_niche(mp4, niche_list(cfg)),
             })
         return records
 
@@ -318,11 +461,30 @@ class TaobaoGuanghePublisherManager:
 
         account_batches: List[tuple[str, List[Dict[str, Any]]]] = []
         skipped_notes: List[str] = []
+        niches = niche_list(cfg)
+        _niche_cache: Dict[str, str] = {}
+
+        def _niche_of(path_str: str, rec: Optional[Dict[str, Any]] = None) -> str:
+            if rec is not None and "niche" in rec:
+                return str(rec.get("niche") or "")
+            if path_str not in _niche_cache:
+                _niche_cache[path_str] = video_niche(Path(path_str), niches)
+            return _niche_cache[path_str]
+
         for acc in target_accs:
             if publish_ledger.has_unknown_lock("taobao", acc):
                 skipped_notes.append(f"【{acc}】存在 UNKNOWN 待对账任务已跳过")
                 continue
-            for r in source_recs:
+            acc_niche = str(load_meta(TB_ACCOUNTS_DIR / acc).get("niche") or "")
+            matched = [r for r in source_recs if niche_allows(acc_niche, _niche_of(str(r["output_path"]), r))]
+            off = len(source_recs) - len(matched)
+            if off:
+                other = sorted({_niche_of(str(r["output_path"]), r) or "未标赛道" for r in source_recs} - {acc_niche or "未标赛道"})
+                self.log(
+                    f"🧭 【{acc}·{acc_niche or '未设赛道'}】匹配 {len(matched)} 条，跳过 {off} 条其他赛道视频"
+                    + (f"（{'、'.join(other[:5])}）" if other else "")
+                )
+            for r in matched:
                 publish_ledger.enqueue_if_new(
                     platform="taobao",
                     uid=acc,
@@ -332,11 +494,14 @@ class TaobaoGuanghePublisherManager:
                     product_kw=str(r.get("product_kw") or ""),
                     creative_id=r.get("creative_id"),
                 )
-            claimed = publish_ledger.claim_batch("taobao", acc, limit=max_cnt)
+            claimed = publish_ledger.claim_batch(
+                "taobao", acc, limit=max_cnt,
+                accept=lambda row, _n=acc_niche: niche_allows(_n, _niche_of(str(row.get("output_path") or ""))),
+            )
             if claimed:
                 account_batches.append((acc, claimed))
             else:
-                skipped_notes.append(f"【{acc}】无新待发视频")
+                skipped_notes.append(f"【{acc}·{acc_niche or '未设赛道'}】没有同赛道的新待发视频")
 
         if not account_batches:
             detail = "；".join(skipped_notes) if skipped_notes else "没有找到待发视频"
@@ -457,6 +622,28 @@ class TaobaoGuanghePublisherManager:
                 )
                 page = ctx.pages[0] if ctx.pages else ctx.new_page()
 
+                # 先识别账号层级：G2 以下（或没开通 CPS）只发作品、不挂车
+                can_sell = True
+                if bool(cfg.get("tb_skip_mount_below_level", True)):
+                    try:
+                        page.goto(TB_HOME_URL, timeout=60_000)
+                        info: Dict[str, Any] = {}
+                        for _ in range(8):
+                            page.wait_for_timeout(1500)
+                            if "login.taobao.com" in (page.url or ""):
+                                break
+                            info = self._read_profile(page)
+                            if info.get("gg_id") or "level" in info:
+                                break
+                        if info:
+                            self._save_profile(account_name, info)
+                    except Exception:
+                        pass
+                    st = sell_status(load_meta(profile_dir), int(cfg.get("tb_min_sell_level", 2) or 2))
+                    can_sell = bool(st["can_sell"])
+                    if not can_sell:
+                        self.log(f"🚫 淘宝号【{account_name}】{st['reason']}：本次只发作品、不挂车（到 G2 并开通 CPS 后自动开始带货）")
+
                 for idx, rec in enumerate(items, start=1):
                     if self.stop_requested:
                         publish_ledger.release_unstarted(items[idx - 1 :])
@@ -537,15 +724,19 @@ class TaobaoGuanghePublisherManager:
                                         pass
 
                         # 4. 1-Click Taobao Product Auto-Matching (2.2V P1-03: Catalog exact ID > Visual+Spec Guard!)
-                        prod_kw = default_kw
+                        prod_kw = default_kw if can_sell else ""
                         exact_catalog_match = False
-                        if not prod_kw:
+                        if not can_sell:
+                            pass
+                        elif not prod_kw:
                             sku_hit = product_catalog.match_sku_for_platform(f"{mp4_path.stem} {caption_txt}", "taobao")
                             if sku_hit:
                                 prod_kw = sku_hit["matched_id"]
                                 exact_catalog_match = True
                                 self.log(f"📦 命中已认证商品货盘 SKU【{sku_hit['name']}】→ 精确淘宝ID: {prod_kw}")
-                        if not prod_kw and auto_match:
+                        if not can_sell:
+                            pass
+                        elif not prod_kw and auto_match:
                             prod_kw = extract_product_search_keyword(
                                 filename_stem=mp4_path.stem,
                                 full_caption=caption_txt,
