@@ -15,12 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.asr_llm import test_api_connections
-from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, VOICES_DIR, ensure_dirs, load_config, save_config
+from core.config import BASE_DIR, INPUT_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
 from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
+from core.tb_publisher import tb_publisher
 
 ensure_dirs()
 app = FastAPI(title="抖音快手 AI 带货视频工作台")
@@ -194,6 +195,7 @@ def api_env() -> Dict[str, Any]:
         "detected_tasks": len(units),
         "queue_count": len(job_manager.folder_queue),
         "ks_accounts": ks_publisher.list_accounts(),
+        "tb_accounts": tb_publisher.list_accounts(),
     }
 
 
@@ -290,6 +292,9 @@ def api_open_folder(req: FolderReq) -> Dict[str, Any]:
         target_path.mkdir(parents=True, exist_ok=True)
     elif req.target == "ks_accounts":
         target_path = KS_ACCOUNTS_DIR
+        target_path.mkdir(parents=True, exist_ok=True)
+    elif req.target == "tb_accounts":
+        target_path = TB_ACCOUNTS_DIR
         target_path.mkdir(parents=True, exist_ok=True)
     else:
         target_path = _resolve_work_folder(cfg)
@@ -447,6 +452,32 @@ def api_ks_stop() -> Dict[str, Any]:
 @app.get("/api/ks/status")
 def api_ks_status() -> Dict[str, Any]:
     return ks_publisher.get_status()
+
+
+# --- Taobao Guanghe (淘宝光合平台) Multi-Account Login & Auto-Publish Endpoints ---
+@app.post("/api/tb/login")
+def api_tb_login(req: KsAccountReq) -> Dict[str, Any]:
+    if req.config_updates:
+        save_config(req.config_updates)
+    return tb_publisher.open_account_login_window(req.account_name)
+
+
+@app.post("/api/tb/publish")
+def api_tb_publish(req: KsAccountReq) -> Dict[str, Any]:
+    if req.config_updates:
+        save_config(req.config_updates)
+    return tb_publisher.start_publish_batch(account_name=req.account_name)
+
+
+@app.post("/api/tb/stop")
+def api_tb_stop() -> Dict[str, Any]:
+    tb_publisher.request_stop()
+    return {"ok": True}
+
+
+@app.get("/api/tb/status")
+def api_tb_status() -> Dict[str, Any]:
+    return tb_publisher.get_status()
 
 
 @app.post("/api/shutdown")

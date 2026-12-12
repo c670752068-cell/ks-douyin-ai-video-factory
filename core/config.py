@@ -9,6 +9,7 @@ OUTPUT_DIR = WORKSPACE_DIR / "output"
 BGM_DIR = WORKSPACE_DIR / "bgm"
 VOICES_DIR = WORKSPACE_DIR / "voices"
 KS_ACCOUNTS_DIR = WORKSPACE_DIR / "ks_accounts"
+TB_ACCOUNTS_DIR = WORKSPACE_DIR / "tb_accounts"
 TEMP_DIR = WORKSPACE_DIR / "temp"
 CONFIG_PATH = BASE_DIR / "config.json"
 
@@ -93,6 +94,16 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "ks_max_publish_count": 20,  # 每次最多上传发布条数（0=全部；默认20防单号触发风控，首次可改1测试）
     "ks_auto_click_publish": False,  # 首次默认半自动核对，测通第1条后再开启全自动点击发布
     "ks_publish_interval_sec": 30,
+
+    # Taobao Guanghe (淘宝·光合平台) Auto-Publisher Settings
+    "auto_publish_tb_after_remix": False,
+    "tb_default_account": "默认淘宝逛逛号1",
+    "tb_default_product_kw": "",  # 留空则一键按视频内容自动提取精准商品名去淘宝搜索同款挂载
+    "tb_auto_match_product": True,
+    "tb_upload_cover": True,
+    "tb_max_publish_count": 20,  # 每次最多上传条数（0=全部；首次测试可填 1）
+    "tb_auto_click_publish": False,  # 首次默认半自动核对，确认挂载精准后再开全自动
+    "tb_publish_interval_sec": 30,
 }
 
 
@@ -109,7 +120,7 @@ def resolve_alibaba_base_url(api_key: str, configured_url: str = "auto") -> str:
 
 
 def ensure_dirs() -> None:
-    for d in (WORKSPACE_DIR, INPUT_DIR, OUTPUT_DIR, BGM_DIR, VOICES_DIR, KS_ACCOUNTS_DIR, TEMP_DIR, BASE_DIR / "bin", BASE_DIR / "logs"):
+    for d in (WORKSPACE_DIR, INPUT_DIR, OUTPUT_DIR, BGM_DIR, VOICES_DIR, KS_ACCOUNTS_DIR, TB_ACCOUNTS_DIR, TEMP_DIR, BASE_DIR / "bin", BASE_DIR / "logs"):
         d.mkdir(parents=True, exist_ok=True)
 
 

@@ -13,6 +13,7 @@ from urllib.parse import quote, unquote, urlparse
 import httpx
 
 from .asr_llm import sanitize_filename
+from .network_route import edge_launch_options
 from .config import INPUT_DIR, WORKSPACE_DIR, load_config
 
 DL_SESSIONS_DIR = WORKSPACE_DIR / "dl_sessions"
@@ -176,7 +177,7 @@ def _scrape_douyin_via_playwright(url: str, max_videos: int, log_fn: Callable[[s
         browser = p.chromium.launch(
             channel="msedge",
             headless=True,
-            args=["--no-sandbox", "--disable-blink-features=AutomationControlled", "--disable-infobars"],
+            **edge_launch_options("--no-sandbox", "--disable-blink-features=AutomationControlled", "--disable-infobars"),
         )
         ctx_kwargs: Dict[str, Any] = {"viewport": {"width": 1280, "height": 900}, "locale": "zh-CN"}
         if state_path:
@@ -326,7 +327,7 @@ def _scrape_kuaishou_via_playwright(url: str, max_videos: int, log_fn: Callable[
         browser = p.chromium.launch(
             channel="msedge",
             headless=True,
-            args=["--disable-blink-features=AutomationControlled"],
+            **edge_launch_options("--disable-blink-features=AutomationControlled"),
         )
         ctx_kwargs: Dict[str, Any] = {"viewport": {"width": 1280, "height": 900}, "locale": "zh-CN"}
         if state_path:
@@ -675,7 +676,7 @@ class DownloadAndWatchManager:
                     browser = p.chromium.launch(
                         channel="msedge",
                         headless=False,
-                        args=["--disable-blink-features=AutomationControlled"],
+                        **edge_launch_options("--disable-blink-features=AutomationControlled"),
                     )
                     ctx_kw: Dict[str, Any] = {"viewport": {"width": 1280, "height": 860}, "locale": "zh-CN"}
                     existing = _get_readonly_storage_state(platform)

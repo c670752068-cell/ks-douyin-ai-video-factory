@@ -389,6 +389,10 @@
             <span class="material-symbols-outlined" style="font-size: 18px;">publish</span>
             <span>快手自动发布</span>
           </button>
+          <button id="nav-taobao" onclick="switchPage('taobao')" class="nav-item w-full px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg flex items-center gap-2.5 transition-all" type="button">
+            <span class="material-symbols-outlined" style="font-size: 18px;">store</span>
+            <span>淘宝光合发布</span>
+          </button>
         </nav>
       </div>
 
@@ -948,6 +952,109 @@
         </div>
       </div>
 
+      <!-- PAGE 6: 淘宝光合发布 -->
+      <div id="page-taobao" class="hidden flex-1 flex flex-col gap-2 overflow-y-auto pr-0.5">
+        <div class="flex items-baseline gap-3 px-1 shrink-0">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">淘宝光合发布</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">支持淘宝逛逛（creator.guanghe.taobao.com）多账号扫码登录、上传视频与封面、自动匹配挂载淘宝同款宝贝</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 flex-1 min-h-0">
+          <!-- Left Card: 淘宝光合账号与挂品配置 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-3 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">淘宝光合多账号与一键挂宝贝配置</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">store</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="flex flex-col gap-1">
+                <label class="font-label-md text-label-md text-on-surface-variant">已保存淘宝逛逛号</label>
+                <select id="tbAccountSelect" onchange="document.getElementById('tb_default_account').value=this.value; saveQuickPrefs();" class="w-full py-1.5 pl-2.5 pr-7 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"></select>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-md text-label-md text-on-surface-variant">当前/新建账号名</label>
+                <input id="tb_default_account" onchange="saveQuickPrefs()" type="text" value="默认淘宝逛逛号1" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="openTbLogin()" type="button" class="px-3 py-1.5 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim/70 text-primary font-label-md text-label-md transition-colors flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">qr_code_scanner</span>
+                <span>弹出浏览器扫码登录淘宝光合</span>
+              </button>
+              <button onclick="openSpecialFolder('tb_accounts')" type="button" class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+                打开淘宝账号目录
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col gap-1">
+                <label class="font-label-md text-label-md text-on-surface-variant">宝贝 ID/词(留空自动)</label>
+                <input id="tb_default_product_kw" onchange="saveQuickPrefs()" type="text" placeholder="留空自动搜同款" class="select-text w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-md text-label-md text-on-surface-variant">本次最多发(0=全)</label>
+                <input id="tb_max_publish_count" onchange="saveQuickPrefs()" type="number" min="0" max="500" value="20" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-label-md text-label-md text-on-surface-variant">发布间隔（秒）</label>
+                <input id="tb_publish_interval_sec" onchange="saveQuickPrefs()" type="number" min="5" max="600" value="30" class="select-text tabular-nums w-full py-1.5 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none"/>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <div onclick="clickSwitchById('tb_auto_match_product', false)" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-2">一键智能匹配淘宝同款宝贝（自动提取商品名搜淘宝选品库挂载）</span>
+                <button id="sw-tb_auto_match_product" data-bool-id="tb_auto_match_product" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('tb_upload_cover', false)" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-2">自动同步上传同目录同名封面图（.jpg / .png）</span>
+                <button id="sw-tb_upload_cover" data-bool-id="tb_upload_cover" aria-checked="true" class="w-9 h-5 rounded-full bg-primary-container p-0.5 transition-colors flex items-center justify-end shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-on-primary shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('tb_auto_click_publish', false)" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-2">填好标题与宝贝后全自动点击【发布】（首次建议关闭半自动核对）</span>
+                <button id="sw-tb_auto_click_publish" data-bool-id="tb_auto_click_publish" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+              <div onclick="clickSwitchById('auto_publish_tb_after_remix', false)" class="px-3 py-2 rounded-lg border border-outline-variant/70 bg-surface-container-low/40 flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+                <span class="font-body-md text-body-md text-on-surface pr-2">AI 批量制作完成后自动接力上传发布到淘宝光合</span>
+                <button id="sw-auto_publish_tb_after_remix" data-bool-id="auto_publish_tb_after_remix" aria-checked="false" class="w-9 h-5 rounded-full bg-outline-variant/60 p-0.5 transition-colors flex items-center justify-start shrink-0" role="switch" type="button">
+                  <span class="w-4 h-4 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-auto flex items-center gap-2.5 pt-1">
+              <button onclick="startTbPublish()" type="button" class="studio-cta px-4 py-1.5 rounded-lg text-on-primary font-label-lg text-label-lg font-semibold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-outlined" style="font-size: 16px;">rocket_launch</span>
+                <span>一键上传当前批次成品到淘宝光合</span>
+              </button>
+              <button onclick="stopTbPublish()" type="button" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container font-label-md text-label-md transition-colors">
+                停止上传
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Card: 淘宝光合发布日志 -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 ambient-card flex flex-col gap-2.5 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title-md text-title-md text-on-surface">淘宝光合上传挂品实时日志</h3>
+              <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">receipt_long</span>
+            </div>
+            <div class="bg-secondary-fixed/50 border border-primary-container/20 rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-secondary-fixed">
+              提示：淘宝光合新号 0 粉丝即可直接发视频并挂载同款淘宝商品（先冲到 G2 层级即可解锁 CPS 佣金收益）；淘宝选品库直接覆盖全淘宝商品，非常适合一键自动搜同款挂品！
+            </div>
+            <pre id="tbLogBox" class="select-text flex-1 rounded-lg bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-sm leading-relaxed overflow-y-auto whitespace-pre-wrap">首次使用请先点击左侧【弹出浏览器扫码登录淘宝光合】，用手机淘宝扫码进入光合后台后关闭窗口即可永久免扫码上传。</pre>
+          </div>
+        </div>
+      </div>
+
     </main>
   </div>
 </div>
@@ -1143,7 +1250,8 @@
     "export_excel_manifest", "auto_publish_after_remix", "rename_only_mode",
     "burn_subtitles", "enable_qwen_vl", "enable_smart_layout",
     "enable_bottom_blur_shield", "shuffle_scenes", "allow_horizontal_flip",
-    "enable_bgm", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish"
+    "enable_bgm", "watch_folder_enabled", "ks_auto_match_product", "ks_auto_click_publish",
+    "tb_auto_match_product", "tb_upload_cover", "tb_auto_click_publish", "auto_publish_tb_after_remix"
   ];
   const VAL_IDS = [
     "work_folder", "copy_style", "process_qty", "max_workers", "platform_preset",
@@ -1151,13 +1259,15 @@
     "subtitle_style", "filename_template", "rotate_min_deg", "rotate_max_deg",
     "crop_bottom_pct", "color_jitter_strength", "noise_strength",
     "ks_default_account", "ks_default_product_kw", "ks_max_publish_count", "ks_publish_interval_sec",
+    "tb_default_account", "tb_default_product_kw", "tb_max_publish_count", "tb_publish_interval_sec",
     "llm_provider", "qwen_model", "dashscope_api_key", "deepseek_api_key",
     "siliconflow_api_key", "doubao_appid", "doubao_access_token"
   ];
   const NUM_IDS = new Set([
     "process_qty", "max_workers", "variants_per_item", "rotate_min_deg",
     "rotate_max_deg", "crop_bottom_pct", "color_jitter_strength",
-    "noise_strength", "ks_max_publish_count", "ks_publish_interval_sec"
+    "noise_strength", "ks_max_publish_count", "ks_publish_interval_sec",
+    "tb_max_publish_count", "tb_publish_interval_sec"
   ]);
 
   function showToast(msg, ms = 3200) {
@@ -1278,7 +1388,7 @@
   }
 
   function switchPage(name) {
-    for (const p of ["output", "voice", "visual", "download", "publish"]) {
+    for (const p of ["output", "voice", "visual", "download", "publish", "taobao"]) {
       const pageEl = document.getElementById("page-" + p);
       const navEl = document.getElementById("nav-" + p);
       if (p === name) {
@@ -1374,6 +1484,18 @@
     });
     if (cfgRes.ks_default_account && [...accSel.options].some(o => o.value === cfgRes.ks_default_account)) {
       accSel.value = cfgRes.ks_default_account;
+    }
+
+    const tbSel = document.getElementById("tbAccountSelect");
+    tbSel.innerHTML = "";
+    (envRes.tb_accounts || ["默认淘宝逛逛号1"]).forEach(a => {
+      const opt = document.createElement("option");
+      opt.value = a;
+      opt.textContent = a;
+      tbSel.appendChild(opt);
+    });
+    if (cfgRes.tb_default_account && [...tbSel.options].some(o => o.value === cfgRes.tb_default_account)) {
+      tbSel.value = cfgRes.tb_default_account;
     }
 
     await scanFolder();
@@ -1637,6 +1759,14 @@
         }
       } catch (e) {}
     }
+    if (!document.getElementById("page-taobao").classList.contains("hidden")) {
+      try {
+        const tb = await fetch("/api/tb/status").then(r => r.json());
+        if (tb.logs && tb.logs.length) {
+          document.getElementById("tbLogBox").textContent = tb.logs.join("\n");
+        }
+      } catch (e) {}
+    }
   }
 
   // --- Preview Modal ---
@@ -1842,6 +1972,34 @@
   async function stopKsPublish() {
     await fetch("/api/ks/stop", {method: "POST"});
     showToast("已请求停止后续快手上传任务");
+  }
+
+  // --- Taobao Guanghe Publisher Actions ---
+  async function openTbLogin() {
+    const acc = document.getElementById("tb_default_account").value.trim() || "默认淘宝逛逛号1";
+    const res = await fetch("/api/tb/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (!res.ok) showToast(res.error);
+    else showToast(`已打开淘宝光合号【${acc}】专属浏览器，请用手机淘宝扫码登录`);
+  }
+
+  async function startTbPublish() {
+    const acc = document.getElementById("tb_default_account").value.trim() || "默认淘宝逛逛号1";
+    const res = await fetch("/api/tb/publish", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({account_name: acc, config_updates: collectConfigPayload()})
+    }).then(r => r.json());
+    if (!res.ok) showToast(res.error);
+    else showToast(`已启动淘宝光合号【${acc}】自动上传挂品队列（共 ${res.queued} 条）`);
+  }
+
+  async function stopTbPublish() {
+    await fetch("/api/tb/stop", {method: "POST"});
+    showToast("已请求停止后续淘宝光合上传任务");
   }
 
   function escapeHtml(s) {

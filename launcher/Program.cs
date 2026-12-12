@@ -15,6 +15,7 @@ namespace KsVideoFactoryLauncher
         private static Process _backendProc = null;
         private static NotifyIcon _trayIcon = null;
         private static readonly string AppUrl = "http://127.0.0.1:7865";
+        private const string DirectProxyUrl = "http://127.0.0.1:17897";
         private static string _baseDir = "";
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
@@ -157,6 +158,11 @@ namespace KsVideoFactoryLauncher
                 RedirectStandardError = true
             };
             psi.EnvironmentVariables["NO_BROWSER"] = "1";
+            psi.EnvironmentVariables["KS_FACTORY_DIRECT_PROXY"] = DirectProxyUrl;
+            psi.EnvironmentVariables["HTTP_PROXY"] = DirectProxyUrl;
+            psi.EnvironmentVariables["HTTPS_PROXY"] = DirectProxyUrl;
+            psi.EnvironmentVariables["ALL_PROXY"] = DirectProxyUrl;
+            psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1,::1";
             psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
             _backendProc = new Process { StartInfo = psi };
@@ -261,6 +267,8 @@ namespace KsVideoFactoryLauncher
                         FileName = edge,
                         Arguments = "--app=" + AppUrl +
                             " --user-data-dir=\"" + uiProfile + "\"" +
+                            " --proxy-server=" + DirectProxyUrl +
+                            " --force-webrtc-ip-handling-policy=disable_non_proxied_udp" +
                             " --force-dark-mode --no-first-run --no-default-browser-check" +
                             " --window-size=" + winW + "," + winH +
                             " --window-position=" + posX + "," + posY,

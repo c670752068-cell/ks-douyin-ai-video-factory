@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .asr_llm import sanitize_filename
+from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
@@ -174,7 +175,7 @@ class KuaishouPublisherManager:
                         channel="msedge",
                         headless=False,
                         viewport={"width": 1280, "height": 860},
-                        args=["--disable-blink-features=AutomationControlled"],
+                        **edge_launch_options("--disable-blink-features=AutomationControlled"),
                     )
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()
                     page.goto(KS_PUBLISH_URL, timeout=60_000)
@@ -300,7 +301,7 @@ class KuaishouPublisherManager:
                     channel="msedge",
                     headless=False,
                     viewport={"width": 1320, "height": 880},
-                    args=["--disable-blink-features=AutomationControlled"],
+                    **edge_launch_options("--disable-blink-features=AutomationControlled"),
                 )
                 page = ctx.pages[0] if ctx.pages else ctx.new_page()
 

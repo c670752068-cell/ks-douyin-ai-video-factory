@@ -360,7 +360,7 @@ class BatchJobManager:
             with self._lock:
                 self.last_report = report_obj
 
-            # Auto-publish chaining to Kuaishou if enabled
+            # Auto-publish chaining to Kuaishou / Taobao Guanghe if enabled
             final_cfg = load_config()
             if all_finished_records and final_cfg.get("auto_publish_after_remix", False) and not self.stop_requested:
                 from .ks_publisher import ks_publisher
@@ -368,6 +368,13 @@ class BatchJobManager:
                 ks_publisher.start_publish_batch(
                     records=all_finished_records,
                     account_name=final_cfg.get("ks_default_account"),
+                )
+            if all_finished_records and final_cfg.get("auto_publish_tb_after_remix", False) and not self.stop_requested:
+                from .tb_publisher import tb_publisher
+                self.log("🛍️ 已开启【完成后自动发布淘宝光合】，正在唤起淘宝光合上传挂品队列...")
+                tb_publisher.start_publish_batch(
+                    records=all_finished_records,
+                    account_name=final_cfg.get("tb_default_account"),
                 )
         finally:
             with self._lock:
