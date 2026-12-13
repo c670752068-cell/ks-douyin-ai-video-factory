@@ -20,9 +20,28 @@ CATALOG_PATH = WORKSPACE_DIR / "product_catalog.json"
 _SPEC_PATTERNS = {
     "volume": re.compile(r"(\d+(?:\.\d+)?)\s*(ml|毫升|l|升)(?![a-zA-Z])", re.IGNORECASE),
     "weight": re.compile(r"(\d+(?:\.\d+)?)\s*(kg|千克|公斤|g|克|斤)(?![a-zA-Z])", re.IGNORECASE),
-    "count": re.compile(r"(\d+)\s*(个装|只装|双装|片装|件套|支装|瓶装|包装|盒装|抽)", re.IGNORECASE),
+    "count": re.compile(r"(\d+)\s*(个装|只装|双装|片装|件套|支装|瓶装|包装|盒装|抽|袋装|罐装|桶装)", re.IGNORECASE),
     "size_cm": re.compile(r"(\d+(?:\.\d+)?)\s*(cm|厘米|mm|毫米)(?![a-zA-Z])", re.IGNORECASE),
+    "power": re.compile(r"(\d+(?:\.\d+)?)\s*(kw|千瓦|w|瓦)(?![a-zA-Z])", re.IGNORECASE),
 }
+
+_PET_BOTH_RE = re.compile(r"(猫狗通用|犬猫通用|猫犬通用|狗猫通用|猫狗适用|全宠通用|全宠适用)")
+_PET_CAT_RE = re.compile(r"(猫条|猫粮|猫零食|猫罐头|猫咪专用|猫用|幼猫|成猫|猫草|猫布丁|猫主食)")
+_PET_DOG_RE = re.compile(r"(狗粮|狗零食|狗罐头|狗狗专用|犬用|幼犬|成犬|犬粮|犬零食|宠物狗专用)")
+
+
+def _detect_pet_species(text: str) -> str:
+    """Returns 'cat', 'dog', or '' (universal/unspecified)."""
+    t = text or ""
+    if not t or _PET_BOTH_RE.search(t):
+        return ""
+    has_cat = bool(_PET_CAT_RE.search(t))
+    has_dog = bool(_PET_DOG_RE.search(t))
+    if has_cat and not has_dog:
+        return "cat"
+    if has_dog and not has_cat:
+        return "dog"
+    return ""
 
 
 def _normalize_spec_value(kind: str, val_str: str, unit: str) -> Tuple[float, str]:
@@ -42,6 +61,10 @@ def _normalize_spec_value(kind: str, val_str: str, unit: str) -> Tuple[float, st
         if u in ("cm", "厘米"):
             return v * 10.0, "mm"
         return v, "mm"
+    if kind == "power":
+        if u in ("kw", "千瓦"):
+            return v * 1000.0, "w"
+        return v, "w"
     return v, u
 
 
@@ -62,7 +85,13 @@ def extract_specs(text: str) -> Dict[str, List[Tuple[float, str]]]:
 
 
 def check_spec_conflict(video_text: str, candidate_title: str) -> Optional[str]:
-    """Hard conflict gate: overrides visual similarity when capacity/weight/pack-count contradicts!"""
+    """Hard conflict gate: overrides visual similarity when capacity/weight/power/pack-count or pet species contradicts!"""
+    v_sp = _detect_pet_species(video_text)
+    c_sp = _detect_pet_species(candidate_title)
+    if v_sp and c_sp and v_sp != c_sp:
+        sp_cn = {"cat": "猫用", "dog": "狗用"}
+        return f"宠物物种冲突: 视频[{sp_cn[v_sp]}] vs 商品[{sp_cn[c_sp]}]"
+
     v_specs = extract_specs(video_text)
     c_specs = extract_specs(candidate_title)
     for kind, v_vals in v_specs.items():

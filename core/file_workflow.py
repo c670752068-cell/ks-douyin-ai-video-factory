@@ -303,8 +303,14 @@ class SingleFolderCommitter:
                     if orig_cov is not None and orig_cov != target_cov.resolve() and orig_cov.exists():
                         orig_cov.unlink()
                 if export_txt:
+                    protected_txts = {"项目要点.txt", "项目要点.md", "卖点要点.txt", "商品要点.txt", "提示词.txt", "抖音链接.txt", "京东链接.txt"}
                     old_txt = parent_dir / f"{split_name(src)[0]}.txt"
-                    if split_name(src)[0] and old_txt.exists() and old_txt.resolve() != (dest_dir / f"{final_stem}.txt").resolve():
+                    if (
+                        split_name(src)[0]
+                        and old_txt.name.casefold() not in {x.casefold() for x in protected_txts}
+                        and old_txt.exists()
+                        and old_txt.resolve() != (dest_dir / f"{final_stem}.txt").resolve()
+                    ):
                         try:
                             old_txt.unlink()
                         except OSError:

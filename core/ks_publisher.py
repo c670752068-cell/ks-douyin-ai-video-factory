@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .account_profile import load_meta, save_meta
+from .account_profile import load_meta, niche_allows, niche_list, save_meta, video_niche
 from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_base_url
@@ -31,7 +31,10 @@ _PRODUCT_NOUN_RE = re.compile(
     r"(?:收纳盒|收纳架|收纳柜|收纳箱|收纳袋|收纳桶|手机支架|支架|手机壳|钢化膜|数据线|充电宝|"
     r"波点杯|玻璃杯|保温杯|马克杯|水杯|咖啡杯|棉拖|拖鞋|凉鞋|运动鞋|袜子|发夹|发圈|挂件|挂饰|"
     r"便签本|便签|贴纸|胶带|笔袋|笔记本|手账本|卡册|卡套|痛柜|痛包|谷美|徽章|立牌|摆件|"
-    r"台灯|小夜灯|氛围灯|风扇|加湿器|音响|耳机|键盘|鼠标垫|镜子|化妆镜|化妆刷|粉扑|气垫|"
+    r"台灯|小夜灯|氛围灯|风扇|落地扇|循环扇|加湿器|除湿机|净化器|音响|耳机|键盘|鼠标垫|镜子|化妆镜|化妆刷|粉扑|气垫|"
+    r"空气炸锅|吹风机|电吹风|扫地机|洗地机|吸尘器|除螨仪|挂烫机|电熨斗|电饭煲|电煮锅|破壁机|榨汁机|豆浆机|"
+    r"咖啡机|微波炉|烤箱|电磁炉|暖风机|取暖器|烘干机|干衣机|电水壶|养生壶|剃须刀|电动牙刷|冲牙器|投影仪|绞肉机|"
+    r"猫条|冻干|肉干|鸡肉干|鸭肉干|牛肉粒|肉粒|磨牙棒|洁齿骨|猫罐头|狗罐头|小鱼干|猫粮|狗粮|营养膏|化毛膏|猫砂|宠物碗|猫窝|狗窝|"
     r"收纳|冰箱|鞋架|衣架|垃圾桶|纸巾盒|置物架|挂钩|抹布|洗脸巾|保鲜膜|饭盒|餐具|锅铲|配件))"
 )
 
@@ -517,11 +520,30 @@ class KuaishouPublisherManager:
 
         account_batches: List[tuple[str, List[Dict[str, Any]]]] = []
         skipped_notes: List[str] = []
+        niches = niche_list(cfg)
+        _niche_cache: Dict[str, str] = {}
+
+        def _niche_of(path_str: str, rec: Optional[Dict[str, Any]] = None) -> str:
+            if rec is not None and "niche" in rec:
+                return str(rec.get("niche") or "")
+            if path_str not in _niche_cache:
+                _niche_cache[path_str] = video_niche(Path(path_str), niches)
+            return _niche_cache[path_str]
+
         for acc in target_accs:
             if publish_ledger.has_unknown_lock("kuaishou", acc):
                 skipped_notes.append(f"【{acc}】存在 UNKNOWN 待对账任务已跳过")
                 continue
-            for r in source_recs:
+            acc_niche = str(load_meta(KS_ACCOUNTS_DIR / acc).get("niche") or "")
+            matched = [r for r in source_recs if niche_allows(acc_niche, _niche_of(str(r["output_path"]), r))]
+            off = len(source_recs) - len(matched)
+            if off:
+                other = sorted({_niche_of(str(r["output_path"]), r) or "未标赛道" for r in source_recs} - {acc_niche or "未标赛道"})
+                self.log(
+                    f"🧭 【{acc}·{acc_niche or '未设赛道'}】匹配 {len(matched)} 条，跳过 {off} 条其他赛道视频"
+                    + (f"（{'、'.join(other[:5])}）" if other else "")
+                )
+            for r in matched:
                 publish_ledger.enqueue_if_new(
                     platform="kuaishou",
                     uid=acc,
@@ -531,11 +553,14 @@ class KuaishouPublisherManager:
                     product_kw=str(r.get("product_kw") or ""),
                     creative_id=r.get("creative_id"),
                 )
-            claimed = publish_ledger.claim_batch("kuaishou", acc, limit=max_cnt)
+            claimed = publish_ledger.claim_batch(
+                "kuaishou", acc, limit=max_cnt,
+                accept=lambda row, _n=acc_niche: niche_allows(_n, _niche_of(str(row.get("output_path") or ""))),
+            )
             if claimed:
                 account_batches.append((acc, claimed))
             else:
-                skipped_notes.append(f"【{acc}】无新待发视频")
+                skipped_notes.append(f"【{acc}·{acc_niche or '未设赛道'}】没有同赛道的新待发视频")
 
         if not account_batches:
             detail = "；".join(skipped_notes) if skipped_notes else "没有找到待发视频"

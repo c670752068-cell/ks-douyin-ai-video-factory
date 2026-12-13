@@ -170,6 +170,7 @@ def _synth_qwen3_tts_plus(
     persona_key: str,
     out_audio: Path,
     rng: random.Random,
+    preferred_personas: Optional[List[str]] = None,
 ) -> List[Tuple[float, float, str]]:
     """
     2.2V P1-02: Calls Alibaba flagship `qwen-audio-3.0-tts-plus`.
@@ -181,7 +182,9 @@ def _synth_qwen3_tts_plus(
     synth_url = f"{host_root}/api/v1/services/audio/tts/SpeechSynthesizer"
 
     if persona_key == "auto_match":
-        p_choice = rng.choice(["girl_excited", "crisp_tech", "dongbei_sister", "cozy_vlog"])
+        valid_pref = [p for p in (preferred_personas or []) if p in QWEN3_INFLUENCER_PERSONAS]
+        pool = valid_pref or ["girl_excited", "crisp_tech", "dongbei_sister", "cozy_vlog"]
+        p_choice = rng.choice(pool)
     else:
         p_choice = persona_key if persona_key in QWEN3_INFLUENCER_PERSONAS else "girl_excited"
 
@@ -571,6 +574,7 @@ def synthesize_script_and_subtitles(
     rng: Optional[random.Random] = None,
     margin_v_override: Optional[int] = None,
     source_video_for_clone: Optional[Path] = None,
+    preferred_personas: Optional[List[str]] = None,
 ) -> Tuple[Path, float, Path]:
     r = rng or random.Random()
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -626,6 +630,7 @@ def synthesize_script_and_subtitles(
                         persona_key=cfg.get("qwen3_persona", "girl_excited"),
                         out_audio=raw_audio,
                         rng=r,
+                        preferred_personas=preferred_personas,
                     )
                     budget_guard.settle(tts_req_id, estimate_micro_yuan(0, 0, billed_chars))
                     synth_ok = True

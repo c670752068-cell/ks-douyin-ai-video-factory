@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core.asr_llm import test_api_connections
+from core.asr_llm import build_project_brief_template, scan_folder_project_briefs, test_api_connections
 from core.budget_guard import budget_guard
 from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
 from core.downloader import download_manager
@@ -305,6 +305,7 @@ def api_scan(payload: Dict[str, Any]) -> Dict[str, Any]:
         fin_vids.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
         finished_samples = [_pack_sample(vp, True) for vp in fin_vids[:18]]
     sub_folders = len({vp.parent for vp in raw_vids})
+    project_briefs = scan_folder_project_briefs(wf, include_subfolders=bool(inc_sub))
     return {
         "ok": True,
         "work_folder": str(wf.resolve()),
@@ -314,6 +315,37 @@ def api_scan(payload: Dict[str, Any]) -> Dict[str, Any]:
         "folder_spread": sub_folders,
         "sample_files": samples,
         "finished_samples": finished_samples,
+        "project_briefs": project_briefs,
+    }
+
+
+@app.post("/api/project_brief/init")
+def api_init_project_brief(payload: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = load_config()
+    folder_str = str(payload.get("work_folder") or cfg.get("work_folder") or str(INPUT_DIR)).strip()
+    wf = Path(folder_str).expanduser()
+    if not wf.is_dir():
+        return {"ok": False, "error": f"请先选择有效的工作文件夹（不存在: {wf}）"}
+    niche = str(payload.get("publish_niche") if payload.get("publish_niche") is not None else (cfg.get("publish_niche") or "")).strip()
+    target_txt = wf / "项目要点.txt"
+    created = False
+    if not target_txt.exists():
+        target_txt.write_text(build_project_brief_template(niche), encoding="utf-8")
+        created = True
+    if payload.get("open_file", True):
+        try:
+            if os.name == "nt":
+                os.startfile(str(target_txt))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target_txt)])
+        except Exception:
+            pass
+    info = scan_folder_project_briefs(wf, include_subfolders=bool(cfg.get("include_subfolders", True)))
+    return {
+        "ok": True,
+        "created": created,
+        "path": str(target_txt.resolve()),
+        "project_briefs": info,
     }
 
 

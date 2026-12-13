@@ -49,7 +49,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "doubao_voice": "zh_female_shuangkuaisisi_emo_v2_mars_bigtts",
 
     # Platform & Single-Folder Workflow Settings (2.1V Safe Defaults)
-    "platform_preset": "kuaishou",  # "kuaishou" | "douyin"
+    "platform_preset": "auto_multi",  # "auto_multi"(抖快淘通用) | "douyin" | "kuaishou" | "taobao"
+    "project_brief": "",  # 本批项目专属核心卖点/受众/禁说词（可选，也可在文件夹内放 项目要点.txt 自动读取）
     "work_folder": str(INPUT_DIR),
     "include_subfolders": True,  # 包含子文件夹（一层）
     "create_success_folder": True,  # 2.1V 安全默认=True：输出到 制作成功/ 保留原文件，手动关闭才原地覆盖
@@ -117,7 +118,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "tb_min_sell_level": 2,  # 淘宝光合 G 层级达到几级才挂车带货（低于则只发作品）
     "tb_skip_mount_below_level": True,  # 层级不够时只发作品、不挂车
     # 赛道（账号定位）：制作时给本批视频选赛道，发布时只发到同赛道的账号，防止串赛道
-    "niches": ["宠物", "零食食品", "家居家电", "厨房用品", "服饰鞋包", "美妆个护", "数码3C", "母婴玩具", "运动户外", "文具办公"],
+    "niches": ["宠物", "宠物零食", "零食食品", "家居家电", "家电", "家居日用", "厨房用品", "服饰鞋包", "美妆个护", "数码3C", "母婴玩具", "运动户外", "文具办公"],
     "publish_niche": "",  # 本批制作的视频归属赛道（空=不指定）
     # 抖音创作者中心（creator.douyin.com）：网页端挂车只能粘贴商品链接，优先用货盘里的抖音商品ID/链接
     "auto_publish_dy_after_remix": False,

@@ -42,6 +42,8 @@ SNAPSHOT_KEYS = (
     "process_qty",
     "max_workers",
     "copy_style",
+    "platform_preset",
+    "project_brief",
     "rename_only_mode",
     "ecommerce_track",
     "publish_niche",
@@ -52,6 +54,7 @@ SNAPSHOT_KEYS = (
     "keep_product_id_prefix",
     "export_sidecar_txt",
     "export_excel_manifest",
+    "enable_local_asr",
 )
 
 STYLE_LABELS = {
@@ -73,13 +76,14 @@ TRACK_LABELS = {
 
 def format_mode_label(cfg: Dict[str, Any]) -> str:
     style_txt = STYLE_LABELS.get(str(cfg.get("copy_style", "seed_grass")), "种草安利风")
-    track_txt = TRACK_LABELS.get(str(cfg.get("ecommerce_track", "general")), "通用百货")
+    niche_txt = str(cfg.get("publish_niche") or "").strip()
+    track_txt = niche_txt or TRACK_LABELS.get(str(cfg.get("ecommerce_track", "general")), "自动识别品类")
     out_txt = "输出制作成功" if cfg.get("create_success_folder") else "覆盖原文件"
     if cfg.get("rename_only_mode"):
         return f"仅重命名·{track_txt}·{out_txt}"
     if cfg.get("batch_mode") == "multi_pool":
-        return f"跨片混剪·{style_txt}·输出制作成功"
-    return f"完整重制·{style_txt}·{out_txt}"
+        return f"跨片混剪·{track_txt}·{style_txt}·输出制作成功"
+    return f"完整重制·{track_txt}·{style_txt}·{out_txt}"
 
 
 class BatchJobManager:
@@ -322,8 +326,10 @@ class BatchJobManager:
                 cfg = load_config()
                 if cur_snap:
                     cfg.update(cur_snap)
+                    cfg["work_folder"] = str(cur_folder)
                     save_config({"work_folder": str(cur_folder), **cur_snap})
                 else:
+                    cfg["work_folder"] = str(cur_folder)
                     save_config({"work_folder": str(cur_folder)})
 
                 mode_lbl = format_mode_label(cfg)
@@ -607,6 +613,7 @@ class BatchJobManager:
                     creative_id=creative_id,
                     variant_idx=task_index,
                     rng=rng,
+                    work_folder=work_folder,
                 )
 
                 if self.stop_requested:
@@ -658,6 +665,7 @@ class BatchJobManager:
                         rng=rng,
                         margin_v_override=margin_v_override,
                         source_video_for_clone=src_video,
+                        preferred_personas=copy_data.get("recommended_personas"),
                     )
 
                     if self.stop_requested:
@@ -720,6 +728,9 @@ class BatchJobManager:
                     "encoder": render_stats["encoder"],
                     "clips_used": render_stats["clips_used"],
                     "llm_used": copy_data["llm_used"],
+                    "prompt_profile": copy_data.get("prompt_profile_label", "通用百货"),
+                    "project_brief_source": copy_data.get("project_brief_source", ""),
+                    "platform_preset_label": copy_data.get("platform_preset_label", ""),
                 }
 
                 # 2.1V P0-02: Persist into SQLite publish ledger immediately (never truncated by results[-120:]!)
@@ -747,7 +758,9 @@ class BatchJobManager:
                         "reason": f"{render_stats['duration']}s · {render_stats['encoder']}{cov_note}",
                     })
 
-                self.log(f"✅ [{cur_done}/{cur_tot}] {src_video.name[:22]} → {commit_info['filename']}{cov_note}")
+                prof_note = f" · 提示词:{copy_data.get('prompt_profile_label')}" if copy_data.get("prompt_profile_label") else ""
+                brief_note = f" · 要点:{copy_data.get('project_brief_source')}" if copy_data.get("project_brief_source") else ""
+                self.log(f"✅ [{cur_done}/{cur_tot}] {src_video.name[:22]} → {commit_info['filename']}{cov_note}{prof_note}{brief_note}")
 
             except HardQuotaCircuitError as q_err:
                 with self._lock:

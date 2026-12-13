@@ -315,23 +315,48 @@
               </div>
             </div>
 
-            <!-- Dropdowns Row: 文案风格 & 赛道 -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-3 border-t border-outline-variant/40">
+            <!-- 3-Layer Prompt Row: 赛道底座 + 目标平台调性 + 文案风格 + 项目专属要点 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-3 border-t border-outline-variant/40">
               <div>
-                <label class="block text-label-md text-on-surface-variant mb-1" for="copy_style">文案风格</label>
-                <select id="copy_style" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed focus:outline-none">
-                  <option value="seed_grass">种草安利（亲切真实，适合日用百货）</option>
-                  <option value="pain_point">痛点转化（直击需求，适合功能性产品）</option>
-                  <option value="calm_review">测评对比（客观专业，适合数码家电）</option>
-                  <option value="promo_excited">高能沉浸（节奏紧凑，适合零食美妆）</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-label-md text-on-surface-variant mb-1" for="publish_niche">本批视频赛道（发布时自动匹配同赛道账号，防串号）</label>
+                <label class="block text-label-md text-on-surface-variant mb-1" for="publish_niche">第1层 · 商品赛道底座（提示词 + 防串号）</label>
                 <select id="publish_niche" onchange="onCreateNicheChanged()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed focus:outline-none">
-                  <option value="">不限定赛道（通用百货）</option>
+                  <option value="">不限定赛道（按文件夹名自动识别品类）</option>
                 </select>
               </div>
+              <div>
+                <label class="block text-label-md text-on-surface-variant mb-1" for="platform_preset">第3层 · 目标平台调性</label>
+                <select id="platform_preset" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed focus:outline-none">
+                  <option value="auto_multi">抖快淘通用（一稿多发·无平台引流违禁词）</option>
+                  <option value="douyin">抖音带货（强前2秒钩子·快节奏网感）</option>
+                  <option value="kuaishou">快手老铁（接地气实测·实在性价比）</option>
+                  <option value="taobao">淘宝光合（细节实证·促成交对比）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-label-md text-on-surface-variant mb-1" for="copy_style">口播切入风格</label>
+                <select id="copy_style" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed focus:outline-none">
+                  <option value="seed_grass">种草安利（亲切真实，适合家居/宠物）</option>
+                  <option value="pain_point">痛点转化（直击需求，适合家电/功能品）</option>
+                  <option value="calm_review">测评对比（客观专业，适合数码/大家电）</option>
+                  <option value="promo_excited">高能沉浸（节奏紧凑，适合零食/快消）</option>
+                </select>
+              </div>
+            </div>
+            <p id="publishNichePromptHint" class="mt-1.5 text-[11px] text-on-surface-variant">未指定时将按文件夹/文件名自动启用对应品类提示词与违禁词护栏</p>
+
+            <!-- Layer 2: Per-Project Specific Selling Points & 项目要点.txt -->
+            <div class="mt-3 pt-3 border-t border-outline-variant/40">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label class="text-label-md text-on-surface-variant flex items-center gap-1.5" for="project_brief">
+                  <span class="material-symbols-outlined text-[16px] text-primary">description</span>
+                  <span>第2层 · 本项目专属要点（不同单品/文件夹拥有独立卖点与禁忌）</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <span id="projectBriefFileBadge" class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-[11px]">目录未放 项目要点.txt</span>
+                  <button onclick="initProjectBriefTxt()" type="button" class="px-2.5 py-1 rounded-lg bg-secondary-fixed/75 hover:bg-secondary-fixed text-primary text-label-sm font-medium active:scale-95 transition-all">+ 生成/打开 项目要点.txt</button>
+                </div>
+              </div>
+              <textarea id="project_brief" rows="2" onchange="saveQuickPrefs()" class="select-text w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed focus:outline-none resize-none" placeholder="可选：直接填本批专属卖点/受众/禁说词（如：整块鸡胸肉冻干、挑食猫抢着吃、可泡水骗喝水；禁提价格）。多项目批量排队时，建议在各商品文件夹放「项目要点.txt」，软件会自动优先读取！"></textarea>
             </div>
           </section>
 
@@ -429,6 +454,10 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="chk-watch_folder_enabled" onchange="onCheckboxConfigChanged('watch_folder_enabled', false)" type="checkbox" class="w-4 h-4 rounded accent-emerald-600"/>
                   <span>热目录自动监听制作</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-enable_local_asr" onchange="onCheckboxConfigChanged('enable_local_asr', false)" type="checkbox" class="w-4 h-4 rounded accent-emerald-600"/>
+                  <span>识别原片口播提炼卖点（推荐家电/宠物零食）</span>
                 </label>
               </div>
             </div>
@@ -694,10 +723,11 @@
             <div class="flex items-center gap-2">
               <select id="qwen3_persona" onchange="saveQuickPrefs()" class="flex-1 h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed">
                 <option value="girl_excited">好物种草甜美女声（默认 · 强烈推荐）</option>
-                <option value="crisp_tech">爽快思思干脆测评女声</option>
-                <option value="dongbei_sister">热情接地气北方老铁女声</option>
-                <option value="cozy_vlog">温柔松弛卧室开箱女声</option>
-                <option value="sunny_guy">阳光实在数码测评男声</option>
+                <option value="auto_match">按商品赛道智能匹配最佳音色（家电用测评声 / 宠物家居用种草声）</option>
+                <option value="crisp_tech">爽快思思干脆测评女声（适合家电/数码）</option>
+                <option value="dongbei_sister">热情接地气北方老铁女声（适合百货/厨房）</option>
+                <option value="cozy_vlog">温柔松弛卧室开箱女声（适合家居/宠物）</option>
+                <option value="sunny_guy">阳光实在数码测评男声（适合大家电/3C）</option>
               </select>
               <button id="previewVoiceBtn" onclick="previewVoice()" type="button" class="h-10 px-4 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface text-label-lg flex items-center gap-1.5 active:scale-95 shrink-0">
                 <span class="material-symbols-outlined text-[18px] text-primary">play_circle</span>
@@ -1203,7 +1233,26 @@
     else saveQuickPrefs();
   }
 
+  function updateNichePromptHint() {
+    const sel = document.getElementById("publish_niche");
+    const hint = document.getElementById("publishNichePromptHint");
+    if (!sel || !hint) return;
+    const v = (sel.value || "").trim();
+    if (!v) {
+      hint.textContent = "未指定时将按文件夹/文件名自动识别品类并启用对应千问提示词与违禁词护栏";
+    } else if (v === "宠物零食" || v === "宠物") {
+      hint.textContent = `已启用【${v}】专属提示词：养宠铲屎官口吻、严禁医疗功效词与人吃误述、自动保护地面进食猫狗`;
+    } else if (v === "家电") {
+      hint.textContent = "已启用【家电】专属提示词：实在痛点实测口吻、严禁编造功率/容量/除菌率、自动保护落地家电";
+    } else if (v === "家居日用" || v === "家居家电") {
+      hint.textContent = `已启用【${v}】专属提示词：自动按商品名细分为家电实测或家居收纳话术，并执行合规护栏`;
+    } else {
+      hint.textContent = `已启用【${v}】专属千问提示词与违禁词护栏，发布时自动匹配同赛道账号`;
+    }
+  }
+
   function onCreateNicheChanged() {
+    updateNichePromptHint();
     saveQuickPrefs();
   }
 
@@ -1214,6 +1263,8 @@
       rename_only_mode: createMode === "title_cover",
       batch_mode: createMode === "mix_cut" ? "multi_pool" : "single_fission",
       copy_style: document.getElementById("copy_style").value,
+      platform_preset: document.getElementById("platform_preset").value,
+      project_brief: document.getElementById("project_brief").value.trim(),
       publish_niche: document.getElementById("publish_niche").value,
       auto_publish_after_remix: document.getElementById("sw-auto_publish_after_remix").getAttribute("aria-checked") === "true",
       qwen_model: document.getElementById("qwen_model").value,
@@ -1234,7 +1285,7 @@
     for (const key of [
       "include_subfolders", "create_success_folder", "enable_bgm", "enable_smart_cover",
       "rebuild_cover_from_video", "cover_add_title_banner", "enable_smart_layout",
-      "shuffle_scenes", "keep_product_id_prefix", "export_sidecar_txt", "watch_folder_enabled"
+      "shuffle_scenes", "keep_product_id_prefix", "export_sidecar_txt", "watch_folder_enabled", "enable_local_asr"
     ]) {
       const el = document.getElementById("chk-" + key);
       if (el) payload[key] = el.checked;
@@ -1281,6 +1332,8 @@
       if (el && v !== undefined && v !== null) el.value = v;
     };
     setVal("copy_style", cfg.copy_style || "seed_grass");
+    setVal("platform_preset", cfg.platform_preset || "auto_multi");
+    setVal("project_brief", cfg.project_brief || "");
     setVal("qwen_model", cfg.qwen_model || "qwen3.8-flash");
     setVal("process_qty", cfg.process_qty ?? 0);
     setVal("max_workers", cfg.max_workers ?? 2);
@@ -1296,7 +1349,7 @@
     for (const key of [
       "include_subfolders", "create_success_folder", "enable_bgm", "enable_smart_cover",
       "rebuild_cover_from_video", "cover_add_title_banner", "enable_smart_layout",
-      "shuffle_scenes", "keep_product_id_prefix", "export_sidecar_txt", "watch_folder_enabled"
+      "shuffle_scenes", "keep_product_id_prefix", "export_sidecar_txt", "watch_folder_enabled", "enable_local_asr"
     ]) {
       const el = document.getElementById("chk-" + key);
       if (el && cfg[key] !== undefined) el.checked = Boolean(cfg[key]);
@@ -1359,9 +1412,10 @@
     const curCreateNiche = res.publish_niche || appCfg.publish_niche || "";
 
     const selCreate = document.getElementById("publish_niche");
-    selCreate.innerHTML = '<option value="">不限定赛道（通用百货）</option>' +
+    selCreate.innerHTML = '<option value="">不限定赛道（按文件夹名自动识别品类）</option>' +
       allNiches.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
     selCreate.value = curCreateNiche;
+    updateNichePromptHint();
 
     const selPub = document.getElementById("pubNicheFilter");
     const prevPub = selPub.value;
@@ -1436,9 +1490,42 @@
       document.getElementById("sidebarQueueBadge").textContent = `${res.tasks} 条`;
       lastFinishedSamples = res.finished_samples || [];
       lastSourceSamples = res.sample_files || [];
+      renderProjectBriefBadge(res.project_briefs);
       renderFinishedGrid(res.finished_count || 0);
     } else {
       document.getElementById("scanCountBadge").textContent = "目录不可用";
+    }
+  }
+
+  function renderProjectBriefBadge(info) {
+    const badge = document.getElementById("projectBriefFileBadge");
+    if (!badge) return;
+    const cnt = Number((info && info.count) || 0);
+    if (cnt > 0) {
+      const first = (info.files && info.files[0]) ? info.files[0] : null;
+      badge.className = "px-2.5 py-0.5 rounded-full bg-secondary-fixed text-primary font-medium text-[11px]";
+      badge.textContent = cnt === 1 && first ? `📄 已读取 ${first.rel}` : `📄 已读取 ${cnt} 个项目要点.txt`;
+      badge.title = (info.files || []).map(f => `${f.rel}: ${f.preview}`).join("\n");
+    } else {
+      badge.className = "px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-[11px]";
+      badge.textContent = "目录未放 项目要点.txt";
+      badge.title = "点击右侧按钮可在当前文件夹一键生成 项目要点.txt 模板";
+    }
+  }
+
+  async function initProjectBriefTxt() {
+    const wf = document.getElementById("work_folder").value.trim();
+    const niche = document.getElementById("publish_niche").value;
+    const res = await fetch("/api/project_brief/init", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ work_folder: wf, publish_niche: niche, open_file: true })
+    }).then(r => r.json());
+    if (res.ok) {
+      renderProjectBriefBadge(res.project_briefs);
+      showToast(res.created ? `已生成并打开：${res.path}` : `已打开现有要点文件：${res.path}`);
+    } else {
+      showToast(res.error || "生成 项目要点.txt 失败");
     }
   }
 

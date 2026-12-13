@@ -22,6 +22,33 @@ STYLE_PERSONA_MAP = {
     "calm_review": "【质感品质好物风】温和沉稳有质感，细致讲清做工材质与贴心细节，客观不浮夸",
 }
 
+PLATFORM_TONE_MAP: Dict[str, Tuple[str, str]] = {
+    "auto_multi": (
+        "抖快淘通用",
+        "【抖快淘一稿多发调性】前2秒直接用画面直观亮点或生活痛点抓人，中段紧凑讲清真实核心体验，结尾自然收束种草；严禁出现单一平台引流词（如“老铁双击”“左下角小黄车”“淘宝逛逛同款”），确保成片可同时发抖音、快手和淘宝光合",
+    ),
+    "douyin": (
+        "抖音带货",
+        "【抖音强钩子调性】前2秒必须用强反差痛点或直观结果抓眼球，节奏利落有网感、短句信息密度高，结尾可自然带一句感兴趣去下方购物车看看",
+    ),
+    "kuaishou": (
+        "快手老铁",
+        "【快手实在老铁调性】接地气不端着，像熟人面对面掏心窝分享，重点突出抗造耐用、省心划算，少拽生硬专业词",
+    ),
+    "taobao": (
+        "淘宝光合",
+        "【淘宝光合实证调性】重真实开箱细节、材质做工与多场景实际上手体验，讲清楚解决什么具体问题，帮正在挑货对比的买家快速下决定",
+    ),
+}
+
+PROJECT_BRIEF_FILENAMES: Tuple[str, ...] = (
+    "项目要点.txt",
+    "项目要点.md",
+    "卖点要点.txt",
+    "商品要点.txt",
+    "提示词.txt",
+)
+
 TRACK_HINT_MAP = {
     "general": "日常百货实用好物，突出一物多用、省心顺手、性价比高",
     "footwear": "鞋靴/棉拖/穿搭类，突出上脚轻盈舒服、软乎回弹、百搭耐穿（注意画面底部商品完整性）",
@@ -29,7 +56,447 @@ TRACK_HINT_MAP = {
     "digital": "数码小家电/桌面配件，突出功能设计巧思、稳固耐用、提升桌面幸福感",
     "kitchen": "厨房居家美食工具，突出顺手省力、干净好收纳、居家刚需",
     "clothing": "服装穿搭服饰，突出版型显瘦百搭、面料舒服亲肤、日常好搭",
+    "pet_snack": "宠物零食（猫条/冻干/肉干/罐头/磨牙棒等），突出毛孩子适口性爱吃、肉质冻干质地、配料简单干净、互动喂食奖励场景",
+    "pet_general": "宠物日用好物（猫砂/窝垫/饮水机/玩具等），突出毛孩子用着舒服、铲屎官省心好清理、耐抓耐咬",
+    "appliance": "家电/小家电，突出解决日常痛点、真实实测效果（省力/省时/静音/易清洗/操作傻瓜式）与实用质感",
+    "home": "家居日用收纳好物，突出省空间、提升居家幸福感与氛围感、免打孔好打理、耐用百搭",
+    "food": "人类休闲零食/食品，突出入口口感香气、解馋过瘾、独立包装方便分享",
 }
+
+CATEGORY_PROMPT_PROFILES: Dict[str, Dict[str, Any]] = {
+    "pet_snack": {
+        "key": "pet_snack",
+        "label": "宠物零食",
+        "selling_focus": "突出适口性（毛孩子抢着吃/挑食也爱吃/一开袋就围过来）、看得见的冻干/肉干/肉泥质地、配料表简单干净、训练奖励/互动喂食/磨牙解馋场景",
+        "audience_tone": "必须用养宠口吻（如：铲屎官、家里养猫养狗的、毛孩子、主子），严禁出现“姐妹们自己尝一口/人吃好香/下午茶解馋”等错把宠物零食说成人吃的表述",
+        "compliance_rules": "严禁兽药及医疗功效词（治疗、治病、预防疾病、消炎、治皮肤病、改善肠胃病、根治泪痕、增强免疫力等）；严禁编造包装未展示的配料比例或“100%纯肉/0添加任何成分”等绝对化表述",
+        "hashtag_hints": ["#宠物零食", "#铲屎官好物", "#猫狗零食推荐"],
+        "bottom_subject_hint": True,
+        "recommended_personas": ["girl_excited", "cozy_vlog"],
+    },
+    "pet_general": {
+        "key": "pet_general",
+        "label": "宠物用品",
+        "selling_focus": "突出毛孩子使用舒适度、铲屎官日常省心好清理、除味/防漏/耐抓耐咬等实用体验",
+        "audience_tone": "用养宠铲屎官分享真实体验的口吻（铲屎官、毛孩子、主子），亲切实在",
+        "compliance_rules": "严禁医疗除菌治病等夸大功效词，严禁编造未展示的材质或检测数据",
+        "hashtag_hints": ["#宠物用品", "#养宠好物", "#铲屎官必备"],
+        "bottom_subject_hint": True,
+        "recommended_personas": ["girl_excited", "cozy_vlog"],
+    },
+    "appliance": {
+        "key": "appliance",
+        "label": "家电/小家电",
+        "selling_focus": "突出日常真实使用痛点切入、开机/上手实测效果（省时省力/好清洗/操作简单/静音省心/占地小）、做工细节与居家幸福感",
+        "audience_tone": "偏实在实测/理智种草口吻，讲清楚到底省了什么事、怎么用顺手，避免空洞尖叫式夸张吹嘘",
+        "compliance_rules": "严禁编造画面或原音频未明确展示的功率(W)、容量(L)、续航时长、除菌率99.9%、省电XX%等具体参数；严禁“绝对安全、永不坏、全网第一、国家级”等违禁极限词",
+        "hashtag_hints": ["#实用小家电", "#提升幸福感家电", "#家电实测"],
+        "bottom_subject_hint": True,
+        "recommended_personas": ["crisp_tech", "sunny_guy"],
+    },
+    "home": {
+        "key": "home",
+        "label": "家居日用",
+        "selling_focus": "突出收纳省空间、提升居家整洁度与氛围感、免打孔/好安装/防水防潮好打理、颜值百搭与高性价比",
+        "audience_tone": "居家生活好物分享/整理达人口吻，自然有生活气息",
+        "compliance_rules": "严禁编造画面未证明的承重公斤数、材质标准（未看清不得编造“纯实木/食品级304/100%纯棉”等）与极限词",
+        "hashtag_hints": ["#家居好物", "#居家收纳", "#提升幸福感好物"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["cozy_vlog", "girl_excited"],
+    },
+    "kitchen": {
+        "key": "kitchen",
+        "label": "厨房用品",
+        "selling_focus": "突出做饭备菜顺手省力、干净好清洗、省台面空间、居家高频刚需",
+        "audience_tone": "接地气居家做饭分享口吻，实在不浮夸",
+        "compliance_rules": "严禁编造未展示的材质等级（如304/316不锈钢、0涂层等）和医疗保健词",
+        "hashtag_hints": ["#厨房好物", "#居家实用", "#做饭神器"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["dongbei_sister", "cozy_vlog"],
+    },
+    "food": {
+        "key": "food",
+        "label": "零食食品",
+        "selling_focus": "突出酥脆/软糯/香气等真实口感、追剧办公解馋场景、独立包装方便吃、性价比高",
+        "audience_tone": "吃货安利口吻，活泼有食欲感",
+        "compliance_rules": "严禁减肥瘦身、降糖降脂、养胃治病等保健医疗宣传，严禁编造未展示的配料和产地",
+        "hashtag_hints": ["#解馋零食", "#美食分享", "#吃货安利"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["girl_excited", "dongbei_sister"],
+    },
+    "footwear": {
+        "key": "footwear",
+        "label": "鞋靴穿搭",
+        "selling_focus": "突出上脚轻盈舒服、软乎回弹、防滑耐穿、百搭显脚小",
+        "audience_tone": "日常穿搭试穿分享口吻",
+        "compliance_rules": "严禁编造医疗矫形功效及极限词",
+        "hashtag_hints": ["#鞋靴分享", "#百搭好穿", "#日常穿搭"],
+        "bottom_subject_hint": True,
+        "recommended_personas": ["girl_excited", "cozy_vlog"],
+    },
+    "beauty": {
+        "key": "beauty",
+        "label": "美妆个护",
+        "selling_focus": "突出温和肤感、使用方便、颜值质感与日常打理省心",
+        "audience_tone": "闺蜜日常护肤彩妆安利口吻",
+        "compliance_rules": "严禁医疗/药妆功效词（祛斑、生发、消炎治痘、抗衰老根治等）和极限词",
+        "hashtag_hints": ["#好物分享", "#日常个护", "#高颜值好物"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["girl_excited", "cozy_vlog"],
+    },
+    "digital": {
+        "key": "digital",
+        "label": "数码3C",
+        "selling_focus": "突出结构巧思、稳固耐用、兼容性与桌面效率提升",
+        "audience_tone": "干脆利落的数码测评博主口吻",
+        "compliance_rules": "严禁编造画面未展示的电池容量、快充瓦数、芯片型号等参数和极限词",
+        "hashtag_hints": ["#数码好物", "#桌面搭配", "#实用数码"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["crisp_tech", "sunny_guy"],
+    },
+    "clothing": {
+        "key": "clothing",
+        "label": "服装服饰",
+        "selling_focus": "突出版型显瘦遮肉、面料亲肤舒服、日常百搭耐穿",
+        "audience_tone": "闺蜜试穿穿搭种草口吻",
+        "compliance_rules": "严禁编造未展示的面料成分比例（如100%纯棉/真丝/羊绒）和极限词",
+        "hashtag_hints": ["#日常穿搭", "#显瘦百搭", "#平价好物"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["girl_excited", "cozy_vlog"],
+    },
+    "general": {
+        "key": "general",
+        "label": "通用百货",
+        "selling_focus": "突出一物多用、省心顺手、细节贴心与高性价比",
+        "audience_tone": "像闺蜜/老铁随口安利实用好货，亲切接地气",
+        "compliance_rules": "严禁极限违禁词（全网第一、最便宜、绝对、国家级、顶级、100%）与编造画面未展示的参数",
+        "hashtag_hints": ["#实用好物", "#好物分享", "#居家好物"],
+        "bottom_subject_hint": False,
+        "recommended_personas": ["girl_excited", "dongbei_sister", "cozy_vlog"],
+    },
+}
+
+_PET_SNACK_KWS = (
+    "宠物零食", "猫零食", "狗零食", "猫条", "冻干", "肉干", "鸡肉干", "鸭肉干", "鸡胸肉",
+    "牛肉粒", "肉粒", "磨牙棒", "洁齿骨", "猫罐头", "狗罐头", "主食罐", "零食罐",
+    "小鱼干", "蛋黄冻干", "宠物饼干", "营养膏", "化毛膏", "羊奶粉", "猫布丁", "火腿肠",
+    "猫粮", "狗粮", "犬粮", "拌粮", "肉松",
+)
+_PET_GENERAL_KWS = (
+    "宠物", "猫咪", "狗狗", "猫砂", "猫窝", "狗窝", "猫抓板", "猫爬架", "牵引绳",
+    "宠物碗", "猫碗", "狗碗", "饮水机", "逗猫棒", "铲屎", "航空箱", "宠物包", "尿垫", "猫厕所",
+)
+_APPLIANCE_KWS = (
+    "家电", "小家电", "大家电", "空气炸锅", "吹风机", "电吹风", "扫地机", "洗地机", "吸尘器",
+    "除螨仪", "挂烫机", "电熨斗", "电饭煲", "电煮锅", "电热锅", "破壁机", "豆浆机", "榨汁机",
+    "咖啡机", "微波炉", "电烤箱", "烤箱", "电磁炉", "电陶炉", "加湿器", "除湿机", "净化器",
+    "电风扇", "落地扇", "循环扇", "暖风机", "取暖器", "小太阳", "空调", "冰箱", "洗衣机",
+    "烘干机", "干衣机", "热水器", "电水壶", "烧水壶", "养生壶", "剃须刀", "电动牙刷", "冲牙器",
+    "绞肉机", "酸奶机", "早餐机", "三明治机", "投影仪", "电饼铛", "电压力锅", "电炖锅", "蒸蛋器",
+)
+_HOME_KWS = (
+    "家居", "收纳", "置物架", "衣架", "鞋架", "地毯", "地垫", "窗帘", "四件套", "被套", "枕头",
+    "台灯", "小夜灯", "氛围灯", "垃圾桶", "纸巾盒", "挂钩", "抹布", "拖把", "扫把", "脸盆",
+    "香薰", "抱枕", "坐垫", "防尘罩", "收纳盒", "收纳箱", "收纳袋", "桌面整理",
+)
+_KITCHEN_KWS = ("厨房", "锅铲", "菜板", "砧板", "削皮", "保鲜膜", "饭盒", "碗碟", "餐具", "调料瓶", "油壶", "洗菜篮")
+_FOOTWEAR_KWS = ("鞋", "拖鞋", "棉拖", "凉鞋", "靴", "运动鞋", "帆布鞋", "洞洞鞋")
+_BEAUTY_KWS = ("美妆", "护肤", "个护", "洗面奶", "面霜", "口红", "粉底", "防晒", "洗发水", "沐浴露", "护手霜", "面膜", "化妆刷", "粉扑")
+_DIGITAL_KWS = ("数码", "3c", "耳机", "充电宝", "数据线", "手机壳", "手机支架", "键盘", "鼠标", "音响", "插排", "充电头")
+_CLOTHING_KWS = ("服饰", "服装", "穿搭", "T恤", "卫衣", "外套", "裤子", "连衣裙", "袜子", "内衣", "睡衣")
+_FOOD_KWS = ("零食食品", "零食", "美食", "饼干", "薯片", "辣条", "坚果", "果干", "糖果", "巧克力", "面包", "糕点", "饮品", "奶茶", "螺蛳粉")
+
+
+def _has_any(text: str, keywords: Tuple[str, ...]) -> bool:
+    return any(k in text for k in keywords)
+
+
+def resolve_platform_tone(cfg: Dict[str, Any]) -> Tuple[str, str, str]:
+    """Returns (platform_key, platform_label, tone_instruction) for Layer 3 platform adaptation."""
+    key = str(cfg.get("platform_preset") or "auto_multi").strip().lower()
+    if key not in PLATFORM_TONE_MAP:
+        key = "auto_multi"
+    label, instruction = PLATFORM_TONE_MAP[key]
+    return key, label, instruction
+
+
+def _read_text_auto_encoding(fp: Path, max_chars: int = 600) -> str:
+    """Reads UTF-8 / UTF-8-BOM / Windows GBK/GB18030 text cleanly and strips `#` comment lines."""
+    try:
+        raw = fp.read_bytes()
+    except OSError:
+        return ""
+    text = ""
+    for enc in ("utf-8-sig", "gb18030"):
+        try:
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if not text:
+        text = raw.decode("utf-8", errors="ignore")
+
+    lines: List[str] = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if not s or s.startswith("#") or s.startswith("//"):
+            continue
+        lines.append(s)
+    joined = "；".join(lines)
+    joined = re.sub(r"[；;]{2,}", "；", joined).strip("；; ")
+    return joined[:max_chars]
+
+
+def _find_brief_file_in_dir(folder: Path) -> Optional[Path]:
+    if not folder or not folder.is_dir():
+        return None
+    try:
+        entries = {p.name.casefold(): p for p in folder.iterdir() if p.is_file()}
+    except OSError:
+        return None
+    for target in PROJECT_BRIEF_FILENAMES:
+        hit = entries.get(target.casefold())
+        if hit is not None:
+            return hit
+    return None
+
+
+def load_project_brief_for_video(
+    video_path: Optional[Path],
+    work_folder: Optional[Path] = None,
+) -> Tuple[str, str]:
+    """
+    Layer 2 per-project / per-item brief loader.
+    Search order:
+      1. `<video_stem>.要点.txt` / `<video_stem>.prompt.txt` next to the video
+      2. `项目要点.txt` (or alias) inside `video_path.parent` (product subfolder)
+      3. `项目要点.txt` (or alias) inside `work_folder` (or `video_path.parent.parent`)
+    Returns `(brief_text, source_label)`.
+    """
+    if video_path is not None:
+        vp = Path(video_path)
+        parent = vp.parent
+        if parent.is_dir():
+            for suffix in (".要点.txt", ".prompt.txt"):
+                per_vid = parent / f"{vp.stem}{suffix}"
+                if per_vid.is_file():
+                    txt = _read_text_auto_encoding(per_vid)
+                    if txt:
+                        return txt, per_vid.name
+
+            hit_sub = _find_brief_file_in_dir(parent)
+            if hit_sub is not None:
+                txt = _read_text_auto_encoding(hit_sub)
+                if txt:
+                    rel = f"{parent.name}/{hit_sub.name}" if (work_folder and parent.resolve() != Path(work_folder).resolve()) else hit_sub.name
+                    return txt, rel
+
+        anc_candidates: List[Path] = []
+        if work_folder is not None:
+            anc_candidates.append(Path(work_folder))
+        elif parent.parent and parent.parent != parent:
+            anc_candidates.append(parent.parent)
+        seen_dirs = {parent.resolve()} if parent.exists() else set()
+        for anc in anc_candidates:
+            try:
+                anc_res = anc.resolve()
+            except OSError:
+                continue
+            if anc_res in seen_dirs or not anc.is_dir():
+                continue
+            seen_dirs.add(anc_res)
+            hit_root = _find_brief_file_in_dir(anc)
+            if hit_root is not None:
+                txt = _read_text_auto_encoding(hit_root)
+                if txt:
+                    return txt, hit_root.name
+    elif work_folder is not None:
+        hit = _find_brief_file_in_dir(Path(work_folder))
+        if hit is not None:
+            txt = _read_text_auto_encoding(hit)
+            if txt:
+                return txt, hit.name
+    return "", ""
+
+
+def resolve_project_brief(
+    cfg: Dict[str, Any],
+    video_path: Optional[Path] = None,
+    work_folder: Optional[Path] = None,
+) -> Tuple[str, str]:
+    """Combines folder `项目要点.txt` (product-specific) + UI `project_brief` (batch extra note)."""
+    wf = work_folder
+    if wf is None and cfg.get("work_folder"):
+        try:
+            wf = Path(str(cfg["work_folder"])).expanduser()
+        except OSError:
+            wf = None
+    file_txt, file_src = load_project_brief_for_video(video_path, wf)
+    ui_txt = re.sub(r"\s+", " ", str(cfg.get("project_brief") or "")).strip()[:400]
+
+    if file_txt and ui_txt:
+        if ui_txt in file_txt:
+            return file_txt, file_src
+        return f"{file_txt}；补充要求：{ui_txt}", f"{file_src}+界面要点"
+    if file_txt:
+        return file_txt, file_src
+    if ui_txt:
+        return ui_txt, "界面要点"
+    return "", ""
+
+
+def scan_folder_project_briefs(work_folder: Path, include_subfolders: bool = True) -> Dict[str, Any]:
+    """Scans `work_folder` and 1st-level subfolders for `项目要点.txt` files so UI can display live detection."""
+    root = Path(work_folder).expanduser()
+    if not root.is_dir():
+        return {"count": 0, "files": []}
+    found: List[Dict[str, str]] = []
+    root_hit = _find_brief_file_in_dir(root)
+    if root_hit is not None:
+        txt = _read_text_auto_encoding(root_hit, max_chars=160)
+        if txt:
+            found.append({"rel": root_hit.name, "path": str(root_hit.resolve()), "preview": txt})
+    if include_subfolders:
+        try:
+            names = sorted(os.listdir(root))
+        except OSError:
+            names = []
+        for nm in names:
+            if nm.startswith(".") or nm in ("制作成功", "制作失败"):
+                continue
+            sub = root / nm
+            if sub.is_dir() and not sub.is_symlink():
+                sub_hit = _find_brief_file_in_dir(sub)
+                if sub_hit is not None:
+                    txt = _read_text_auto_encoding(sub_hit, max_chars=160)
+                    if txt:
+                        found.append({"rel": f"{nm}/{sub_hit.name}", "path": str(sub_hit.resolve()), "preview": txt})
+    return {"count": len(found), "files": found[:20]}
+
+
+def build_project_brief_template(niche: str = "") -> str:
+    """Builds a ready-to-edit UTF-8 `项目要点.txt` template tailored to the selected category."""
+    n = (niche or "").strip()
+    header = (
+        "# 项目专属要点配置文件（以 # 开头的说明行会自动忽略，直接修改下方内容并保存即可）\n"
+        "# 放于当前工作文件夹（对整批生效）或某个单品子文件夹内（仅对该单品生效，优先级更高）\n\n"
+    )
+    if "宠物" in n:
+        return header + (
+            "核心商品名称：冻干鸡肉粒（猫狗通用）\n"
+            "主打核心卖点：大块纯肉看得见、挑食毛孩子抢着吃、可直接喂或泡水骗喝水拌粮\n"
+            "目标受众称呼：家里养猫养狗的铲屎官\n"
+            "避坑与禁说项：不要提具体价格和克数；严禁说治病、改善肠胃或人能吃\n"
+        )
+    if "家电" in n and "家居" not in n:
+        return header + (
+            "核心商品名称：家用多功能空气炸锅\n"
+            "主打核心卖点：免翻面受热均匀、少油健康解馋、不粘内胆一冲即净、旋钮操作老人也会用\n"
+            "目标受众称呼：平时爱在家做美食、怕麻烦懒得刷锅的朋友\n"
+            "避坑与禁说项：不要虚构具体功率瓦数或容量升数（除非画面明确拍到）；不要提具体价格\n"
+        )
+    if "家居" in n:
+        return header + (
+            "核心商品名称：可折叠透明收纳箱\n"
+            "主打核心卖点：换季衣服一目了然好找、叠放稳固省衣柜空间、不用时折叠不占地\n"
+            "目标受众称呼：家里衣服多、想做衣柜收纳整理的姐妹\n"
+            "避坑与禁说项：不要编造承重多少斤或材质等级；不要提具体价格\n"
+        )
+    return header + (
+        "核心商品名称：（在这里填真实商品名，如：高速负离子吹风机）\n"
+        "主打核心卖点：（填2~3个最打动买家的核心卖点，AI会重点围绕这些点写口播）\n"
+        "目标受众称呼：（如：长发女生 / 宝妈 / 租房党 / 养猫铲屎官）\n"
+        "避坑与禁说项：（如：不要提价格、不要虚构参数）\n"
+    )
+
+
+def resolve_prompt_profile(
+    cfg: Dict[str, Any],
+    product_meta: Optional[Dict[str, str]] = None,
+    video_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Resolves the most specific Qwen prompt profile from UI publish_niche + folder/filename + legacy ecommerce_track."""
+    niche = str(cfg.get("publish_niche") or "").strip()
+    meta_parts: List[str] = []
+    if product_meta:
+        meta_parts.append(str(product_meta.get("product_name") or ""))
+        meta_parts.append(str(product_meta.get("raw_hint") or ""))
+    if video_path is not None:
+        vp = Path(video_path)
+        meta_parts.append(vp.stem)
+        meta_parts.extend(list(vp.parent.parts)[-4:])
+    signal = " ".join(meta_parts).lower()
+
+    # 1. Explicit UI publish_niche (with smart sub-category refinement for broad niches)
+    if niche:
+        n_low = niche.lower()
+        if "宠物零食" in niche:
+            return dict(CATEGORY_PROMPT_PROFILES["pet_snack"])
+        if "宠物" in niche or "萌宠" in niche:
+            if _has_any(signal, _PET_SNACK_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["pet_snack"])
+            return dict(CATEGORY_PROMPT_PROFILES["pet_general"])
+        if niche in ("家电", "小家电", "大家电") or ("家电" in niche and "家居" not in niche):
+            return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+        if niche in ("家居", "家居日用", "家装") or ("家居" in niche and "家电" not in niche):
+            if _has_any(signal, _APPLIANCE_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+            return dict(CATEGORY_PROMPT_PROFILES["home"])
+        if "家居家电" in niche:
+            if _has_any(signal, _APPLIANCE_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+            return dict(CATEGORY_PROMPT_PROFILES["home"])
+        if "厨房" in niche:
+            if _has_any(signal, _APPLIANCE_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+            return dict(CATEGORY_PROMPT_PROFILES["kitchen"])
+        if "零食" in niche or "食品" in niche or "美食" in niche:
+            if _has_any(signal, _PET_SNACK_KWS) or _has_any(signal, _PET_GENERAL_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["pet_snack"])
+            return dict(CATEGORY_PROMPT_PROFILES["food"])
+        if "鞋" in niche:
+            if _has_any(signal, _FOOTWEAR_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["footwear"])
+            return dict(CATEGORY_PROMPT_PROFILES["clothing"])
+        if "服饰" in niche or "服装" in niche or "穿搭" in niche:
+            if _has_any(signal, _FOOTWEAR_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["footwear"])
+            return dict(CATEGORY_PROMPT_PROFILES["clothing"])
+        if "美妆" in niche or "个护" in niche or "护肤" in niche:
+            return dict(CATEGORY_PROMPT_PROFILES["beauty"])
+        if "数码" in n_low or "3c" in n_low:
+            if _has_any(signal, _APPLIANCE_KWS):
+                return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+            return dict(CATEGORY_PROMPT_PROFILES["digital"])
+
+    # 2. Auto-detect from folder path & product metadata when publish_niche is blank or custom
+    if signal.strip():
+        if _has_any(signal, _PET_SNACK_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["pet_snack"])
+        if _has_any(signal, _PET_GENERAL_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["pet_general"])
+        if _has_any(signal, _APPLIANCE_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["appliance"])
+        if _has_any(signal, _FOOTWEAR_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["footwear"])
+        if _has_any(signal, _KITCHEN_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["kitchen"])
+        if _has_any(signal, _HOME_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["home"])
+        if _has_any(signal, _BEAUTY_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["beauty"])
+        if _has_any(signal, _DIGITAL_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["digital"])
+        if _has_any(signal, _CLOTHING_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["clothing"])
+        if _has_any(signal, _FOOD_KWS):
+            return dict(CATEGORY_PROMPT_PROFILES["food"])
+
+    # 3. Legacy ecommerce_track fallback
+    legacy_track = str(cfg.get("ecommerce_track") or "general").strip()
+    if legacy_track in CATEGORY_PROMPT_PROFILES and legacy_track != "general":
+        return dict(CATEGORY_PROMPT_PROFILES[legacy_track])
+    return dict(CATEGORY_PROMPT_PROFILES["general"])
 
 KUAISHOU_PERSONA_HOOKS = [
     "【省钱平替反问风】开头用性价比反差提问留人，语气像闺蜜淘到便宜好货忍不住分享",
@@ -275,7 +742,7 @@ def analyze_video_with_qwen_vl(
                 '  "summary": "80字内概括商品名称、外观材质特点与展示的真实卖点",\n'
                 '  "has_old_subtitle": true或false(单格画面中下部是否有原视频自带的中文硬字幕),\n'
                 '  "old_subtitle_y_pct": 0.78(单格画面内原字幕中心距离该单格顶部的高度比例0.0~1.0),\n'
-                '  "product_at_bottom": true或false(单格画面底部78%~95%区域是否有核心商品如穿在脚上的鞋子/拖鞋；桌面中上部小摆件填false，鞋子/拖鞋填true)\n'
+                '  "product_at_bottom": true或false(单格画面底部78%~95%区域是否有核心主体：如穿在脚上的鞋子/拖鞋、在地面吃零食的猫狗/宠物碗、落地家电如扫地机/落地扇/垃圾桶、地毯等；桌面中上部小摆件填false，底部有核心主体填true)\n'
                 "}"
             ),
         },
@@ -323,6 +790,8 @@ def generate_kuaishou_copy(
     cfg: Dict[str, Any],
     variant_idx: int = 1,
     rng: Optional[random.Random] = None,
+    video_path: Optional[Path] = None,
+    work_folder: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     Adapts script length seamlessly from 8~10s short videos (3~4 snappy lines)
@@ -334,8 +803,10 @@ def generate_kuaishou_copy(
         persona = STYLE_PERSONA_MAP[style_key]
     else:
         persona = KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
-    track_key = str(cfg.get("ecommerce_track") or "general").strip()
-    track_hint = TRACK_HINT_MAP.get(track_key, TRACK_HINT_MAP["general"])
+    profile = resolve_prompt_profile(cfg, product_meta=product_meta, video_path=video_path)
+    plat_key, plat_label, plat_tone = resolve_platform_tone(cfg)
+    proj_brief, proj_brief_src = resolve_project_brief(cfg, video_path=video_path, work_folder=work_folder)
+    track_hint = f"{profile['label']}：{profile['selling_focus']}"
 
     # Support 7s~42s adaptive duration (e.g. 10s source video -> ~9s punchy 3-line script!)
     target_clamped = max(6.8, min(42.0, target_sec))
@@ -375,9 +846,18 @@ def generate_kuaishou_copy(
             "5. 只输出合法 JSON：\n"
             '{"title": "12到20字吸睛短标题(不含话题和表情)", "hashtags": ["#话题1", "#话题2", "#话题3"], "script_lines": ["连贯口语短句1", "连贯口语短句2"]}'
         )
+        brief_block = (
+            f"【第2层·本项目专属要点（最高优先级，必须围绕此要点展开且严禁违背）】：{proj_brief}\n"
+            if proj_brief
+            else ""
+        )
         user_prompt = (
+            f"【第1层·类目赛道底座】：{track_hint}\n"
+            f"【受众称呼与语气】：{profile['audience_tone']}\n"
+            f"【品类合规红线】：{profile['compliance_rules']}\n"
+            f"{brief_block}"
+            f"【第3层·目标平台调性】：{plat_tone}\n"
             f"【风格角度】：{persona}\n"
-            f"【类目赛道侧重】：{track_hint}\n"
             f"【商品名称与原标题提示】：{product_meta.get('raw_hint') or product_meta.get('product_name')}\n"
             f"【AI视觉看片提取的真实卖点】：{visual_summary or '实物细节展示'}\n"
             f"【原音频参考(严禁照抄原句)】：{orig_transcript or '请依据画面卖点与商品提示创作'}\n"
@@ -405,11 +885,16 @@ def generate_kuaishou_copy(
                 if lines and title:
                     return {
                         "title": title,
-                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#快手好物推荐", "#平价实用好物"],
+                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", *profile["hashtag_hints"][:2]],
                         "script_lines": lines,
                         "llm_used": used_m,
                         "prompt_tokens": p_tok,
                         "completion_tokens": c_tok,
+                        "prompt_profile_key": profile["key"],
+                        "prompt_profile_label": profile["label"],
+                        "project_brief_source": proj_brief_src,
+                        "platform_preset_label": plat_label,
+                        "recommended_personas": list(profile.get("recommended_personas") or []),
                     }
 
     # Offline fallback (adapts line count to short 10s vs long 40s videos!)
@@ -425,9 +910,14 @@ def generate_kuaishou_copy(
     chosen_lines = pool_lines[: max(2, min(len(pool_lines), num_lines))]
     return {
         "title": sanitize_filename(f"颜值高又实用的{pname}入手太值了", max_len=26),
-        "hashtags": [f"#{pname}", "#快手好物推荐", "#日常好物分享"],
+        "hashtags": [f"#{pname}", *profile["hashtag_hints"][:2]],
         "script_lines": chosen_lines,
         "llm_used": "offline-template",
+        "prompt_profile_key": profile["key"],
+        "prompt_profile_label": profile["label"],
+        "project_brief_source": proj_brief_src,
+        "platform_preset_label": plat_label,
+        "recommended_personas": list(profile.get("recommended_personas") or []),
     }
 
 
@@ -442,6 +932,7 @@ def analyze_and_write_copy_once(
     creative_id: str,
     variant_idx: int = 1,
     rng: Optional[random.Random] = None,
+    work_folder: Optional[Path] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
     Combines Qwen-VL 2x2 keyframe visual inspection AND colloquial e-commerce script/title generation
@@ -451,11 +942,15 @@ def analyze_and_write_copy_once(
     dashscope_key = (cfg.get("dashscope_api_key") or "").strip()
     provider = cfg.get("llm_provider", "qwen")
 
+    profile = resolve_prompt_profile(cfg, product_meta=product_meta, video_path=video_path)
+    plat_key, plat_label, plat_tone = resolve_platform_tone(cfg)
+    proj_brief, proj_brief_src = resolve_project_brief(cfg, video_path=video_path, work_folder=work_folder)
+
     default_layout: Dict[str, Any] = {
         "summary": "",
         "has_old_subtitle": True,
         "old_subtitle_y_pct": 0.78,
-        "product_at_bottom": cfg.get("ecommerce_track") == "footwear",
+        "product_at_bottom": bool(cfg.get("ecommerce_track") == "footwear" or profile["key"] == "footwear"),
         "vl_model_used": "",
     }
 
@@ -496,14 +991,23 @@ def analyze_and_write_copy_once(
             num_lines = max(2, min(11, int(round(target_chars / 11.5))))
             style_key = str(cfg.get("copy_style") or "").strip()
             persona = STYLE_PERSONA_MAP.get(style_key) or KUAISHOU_PERSONA_HOOKS[(variant_idx + r.randint(0, 99)) % len(KUAISHOU_PERSONA_HOOKS)]
-            track_hint = TRACK_HINT_MAP.get(str(cfg.get("ecommerce_track") or "general").strip(), TRACK_HINT_MAP["general"])
+            track_hint = f"{profile['label']}：{profile['selling_focus']}"
+            brief_block = (
+                f"【第2层·本项目专属要点（最高优先级，必须围绕以下要点写口播与标题，严禁违背）】：{proj_brief}\n"
+                if proj_brief
+                else ""
+            )
 
             base_url = resolve_alibaba_base_url(dashscope_key, cfg.get("dashscope_base_url", "auto"))
             client = OpenAI(api_key=dashscope_key, base_url=base_url, timeout=24.0)
             prompt_txt = (
                 "这是同一款带货短视频按左上、右上、左下、右下拼接的4张关键帧。请一次完成看片布局分析与爆款口播文案创作，严格只输出合法 JSON：\n"
+                f"【第1层·类目赛道底座】：{track_hint}\n"
+                f"【受众称呼与语气】：{profile['audience_tone']}\n"
+                f"【品类合规红线】：{profile['compliance_rules']}\n"
+                f"{brief_block}"
+                f"【第3层·目标平台调性】：{plat_tone}\n"
                 f"【风格角度】：{persona}\n"
-                f"【类目侧重】：{track_hint}\n"
                 f"【商品提示】：{product_meta.get('raw_hint') or product_meta.get('product_name')}\n"
                 f"【原音频参考(禁照抄)】：{orig_transcript or '依据画面真实细节创作'}\n"
                 f"【时长要求】：目标约 {target_clamped:.1f} 秒，总字数约 {target_chars} 字，按自然说话气口拆成 {num_lines} 句单行短句（每句 8~12 字，口语自然，严禁极限违禁词和编造画面未展示的参数）。\n"
@@ -512,9 +1016,9 @@ def analyze_and_write_copy_once(
                 '  "summary": "60字内概括画面里真实的商品名称与外观细节",\n'
                 '  "has_old_subtitle": true或false,\n'
                 '  "old_subtitle_y_pct": 0.78,\n'
-                '  "product_at_bottom": true或false(底部78%~95%是否有核心商品如穿在脚上的鞋/拖鞋),\n'
+                '  "product_at_bottom": true或false(底部78%~95%是否有核心主体，如鞋/拖鞋、在地面进食的猫狗/宠物碗、落地家电如扫地机/落地扇/垃圾桶、地毯等),\n'
                 '  "title": "8到18字吸睛实证短标题(不含话题和表情)",\n'
-                '  "hashtags": ["#精准商品名", "#实用好物"],\n'
+                f'  "hashtags": {json.dumps(profile["hashtag_hints"][:2], ensure_ascii=False)},\n'
                 '  "script_lines": ["自然口语短句1", "自然口语短句2"]\n'
                 "}"
             )
@@ -554,9 +1058,14 @@ def analyze_and_write_copy_once(
                 if lines and title:
                     return layout, {
                         "title": title,
-                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", "#平价实用好物"],
+                        "hashtags": tags or [f"#{product_meta.get('product_name', '好物')}", *profile["hashtag_hints"][:2]],
                         "script_lines": lines,
                         "llm_used": f"{used_m}(单次合体)",
+                        "prompt_profile_key": profile["key"],
+                        "prompt_profile_label": profile["label"],
+                        "project_brief_source": proj_brief_src,
+                        "platform_preset_label": plat_label,
+                        "recommended_personas": list(profile.get("recommended_personas") or []),
                     }
 
     # Fallback path (e.g. DeepSeek text mode or VL disabled)
@@ -576,6 +1085,8 @@ def analyze_and_write_copy_once(
         cfg=cfg,
         variant_idx=variant_idx,
         rng=r,
+        video_path=video_path,
+        work_folder=work_folder,
     )
     return layout, copy_data
 

@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .account_profile import load_meta, save_meta
+from .account_profile import load_meta, niche_allows, niche_list, save_meta, video_niche
 from .asr_llm import sanitize_filename
 from .config import OUTPUT_DIR, WORKSPACE_DIR, load_config
 from .file_workflow import list_videos, matching_images
@@ -379,11 +379,30 @@ class CreatorPublisherBase:
         max_cnt = max(0, int(self.cfg(cfg, "max_publish_count", 20) or 0))
         account_batches: List[tuple] = []
         notes: List[str] = []
+        niches = niche_list(cfg)
+        _niche_cache: Dict[str, str] = {}
+
+        def _niche_of(path_str: str, rec: Optional[Dict[str, Any]] = None) -> str:
+            if rec is not None and "niche" in rec:
+                return str(rec.get("niche") or "")
+            if path_str not in _niche_cache:
+                _niche_cache[path_str] = video_niche(Path(path_str), niches)
+            return _niche_cache[path_str]
+
         for acc in target_accs:
             if publish_ledger.has_unknown_lock(self.platform, acc):
                 notes.append(f"【{acc}】存在 UNKNOWN 待对账任务已跳过")
                 continue
-            for r in source_recs:
+            acc_niche = str(load_meta(self.accounts_dir / acc).get("niche") or "")
+            matched = [r for r in source_recs if niche_allows(acc_niche, _niche_of(str(r["output_path"]), r))]
+            off = len(source_recs) - len(matched)
+            if off:
+                other = sorted({_niche_of(str(r["output_path"]), r) or "未标赛道" for r in source_recs} - {acc_niche or "未标赛道"})
+                self.log(
+                    f"🧭 【{acc}·{acc_niche or '未设赛道'}】匹配 {len(matched)} 条，跳过 {off} 条其他赛道视频"
+                    + (f"（{'、'.join(other[:5])}）" if other else "")
+                )
+            for r in matched:
                 publish_ledger.enqueue_if_new(
                     platform=self.platform,
                     uid=acc,
@@ -393,11 +412,14 @@ class CreatorPublisherBase:
                     product_kw=str(r.get("product_kw") or ""),
                     creative_id=r.get("creative_id"),
                 )
-            claimed = publish_ledger.claim_batch(self.platform, acc, limit=max_cnt)
+            claimed = publish_ledger.claim_batch(
+                self.platform, acc, limit=max_cnt,
+                accept=lambda row, _n=acc_niche: niche_allows(_n, _niche_of(str(row.get("output_path") or ""))),
+            )
             if claimed:
                 account_batches.append((acc, claimed))
             else:
-                notes.append(f"【{acc}】无新待发视频")
+                notes.append(f"【{acc}·{acc_niche or '未设赛道'}】没有同赛道的新待发视频")
         if not account_batches:
             return {"ok": False, "error": f"未能启动{self.cn}发布：" + ("；".join(notes) if notes else "没有找到待发视频")}
 
