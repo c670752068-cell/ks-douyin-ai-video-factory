@@ -315,6 +315,20 @@
               </div>
             </div>
 
+            <!-- 混剪：谁来看镜头、写口播 -->
+            <div id="directorCard" class="hidden flex-col gap-1.5 mb-4 p-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-low/50">
+              <label class="text-label-md text-on-surface" for="director_provider">混剪由谁挑镜头、写口播</label>
+              <div class="flex items-center gap-2">
+                <select id="director_provider" onchange="onDirectorChange()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none">
+                  <option value="qwen">千问（用 API Key，按量计费）</option>
+                  <option value="antigravity">反重力（用 Google 会员额度）</option>
+                  <option value="off">不用 AI 编排（镜头随机排）</option>
+                </select>
+                <button onclick="openAgySettings()" type="button" class="h-8 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface text-label-md active:scale-95 shrink-0">反重力设置</button>
+              </div>
+              <p id="directorHint" class="text-body-sm text-on-surface-variant"></p>
+            </div>
+
             <!-- 3-Layer Prompt Row: 赛道底座 + 目标平台调性 + 文案风格 + 项目专属要点 -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-3 border-t border-outline-variant/40">
               <div>
@@ -721,7 +735,7 @@
               <p class="text-body-sm text-on-surface-variant">选择视频口播的默认 AI 网红主播声音，支持点击试听真实语调效果。</p>
             </div>
             <div class="flex items-center gap-2">
-              <select id="qwen3_persona" onchange="saveQuickPrefs()" class="flex-1 h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed">
+              <select id="qwen3_persona" onchange="saveQuickPrefs()" class="min-w-0 flex-1 h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed">
                 <option value="girl_excited">好物种草甜美女声（默认 · 强烈推荐）</option>
                 <option value="auto_match">按商品赛道智能匹配最佳音色（家电用测评声 / 宠物家居用种草声）</option>
                 <option value="crisp_tech">爽快思思干脆测评女声（适合家电/数码）</option>
@@ -751,6 +765,28 @@
                   <option value="+20%">高能快节奏 (+20%)</option>
                 </select>
               </div>
+            </div>
+          </section>
+
+          <!-- 反重力 -->
+          <section id="agySettings" class="md:col-span-2 bg-surface-container-lowest rounded-xl border border-outline-variant/50 p-5 shadow-sm flex flex-col gap-3.5">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="material-symbols-outlined text-primary text-[20px]">movie_edit</span>
+                <h2 class="text-headline-sm text-on-surface">反重力（Google Antigravity）</h2>
+              </div>
+              <p class="text-body-sm text-on-surface-variant">用你自己的 Google 会员额度给混剪挑镜头、写口播，登录由官方程序完成。</p>
+            </div>
+            <div id="agyStatusBox" class="select-text px-3 py-2 rounded-lg bg-surface-container-low text-body-sm text-on-surface">点「刷新状态」查看登录和额度</div>
+            <div class="flex items-center gap-2">
+              <label for="antigravity_model" class="text-label-sm text-on-surface-variant shrink-0">模型</label>
+              <select id="antigravity_model" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none">
+                <option value="gemini-helium-low">Gemini Helium (Low)</option>
+                <option value="gemini-helium-medium">Gemini Helium (Medium)</option>
+                <option value="gemini-helium-high">Gemini Helium (High)</option>
+              </select>
+              <button onclick="refreshAgyStatus()" type="button" class="h-8 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface text-label-md active:scale-95 shrink-0">刷新状态</button>
+              <button id="agyLoginBtn" onclick="agyLogin()" type="button" class="h-8 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface text-label-md active:scale-95 shrink-0">登录反重力</button>
             </div>
           </section>
 
@@ -1177,6 +1213,7 @@
     if (mode === "mix_cut") {
       document.getElementById("chk-create_success_folder").checked = true;
     }
+    renderDirectorCard();
     saveAndScan();
   }
 
@@ -1262,6 +1299,8 @@
       work_folder: document.getElementById("work_folder").value.trim(),
       rename_only_mode: createMode === "title_cover",
       batch_mode: createMode === "mix_cut" ? "multi_pool" : "single_fission",
+      director_provider: document.getElementById("director_provider").value,
+      antigravity_model: document.getElementById("antigravity_model").value,
       copy_style: document.getElementById("copy_style").value,
       platform_preset: document.getElementById("platform_preset").value,
       project_brief: document.getElementById("project_brief").value.trim(),
@@ -1331,6 +1370,9 @@
       const el = document.getElementById(id);
       if (el && v !== undefined && v !== null) el.value = v;
     };
+    setVal("director_provider", cfg.director_provider || "qwen");
+    setAgyModel(cfg.antigravity_model);
+    renderDirectorCard();
     setVal("copy_style", cfg.copy_style || "seed_grass");
     setVal("platform_preset", cfg.platform_preset || "auto_multi");
     setVal("project_brief", cfg.project_brief || "");
@@ -2178,6 +2220,82 @@
     const eye = document.getElementById("apiKeyEye");
     if (inp.type === "password") { inp.type = "text"; eye.textContent = "visibility"; }
     else { inp.type = "password"; eye.textContent = "visibility_off"; }
+  }
+
+  // --- 混剪 AI 编排（千问 / 反重力）---
+  const DIRECTOR_HINTS = {
+    qwen: "AI 看完这个商品的全部镜头，再写口播、配镜头。需要先在「设置」页填千问 API Key。",
+    antigravity: "调用本机官方反重力，一个商品最多 8 条视频只用一次额度；用不了时自动改用千问。配音仍用你选的配音引擎。",
+    off: "不看镜头内容，按随机顺序拼接，容易做得很像。",
+  };
+
+  function renderDirectorCard() {
+    const on = createMode === "mix_cut";
+    const card = document.getElementById("directorCard");
+    card.classList.toggle("hidden", !on);
+    card.classList.toggle("flex", on);
+    document.getElementById("directorHint").textContent = DIRECTOR_HINTS[document.getElementById("director_provider").value] || "";
+  }
+
+  async function onDirectorChange() {
+    renderDirectorCard();
+    await saveQuickPrefs();
+    if (document.getElementById("director_provider").value === "antigravity") openAgySettings();
+  }
+
+  function setAgyModel(id, models) {
+    const sel = document.getElementById("antigravity_model");
+    const want = id || sel.value;
+    if (models && models.length) sel.replaceChildren(...models.map(m => new Option(m.name, m.id)));
+    if (want && ![...sel.options].some(o => o.value === want)) sel.add(new Option(want, want));
+    sel.value = want;
+  }
+
+  function openAgySettings() {
+    switchTab("settings");
+    document.getElementById("agySettings").scrollIntoView({block: "center"});
+    refreshAgyStatus();
+  }
+
+  let agySignedIn = false;
+
+  async function refreshAgyStatus() {
+    const box = document.getElementById("agyStatusBox");
+    const btn = document.getElementById("agyLoginBtn");
+    box.textContent = "正在查询反重力状态…";
+    let st;
+    try {
+      st = await fetch("/api/agy/status").then(r => r.json());
+    } catch (e) {
+      box.textContent = "查询失败，请重试";
+      return;
+    }
+    agySignedIn = st.signed_in;
+    btn.textContent = st.signed_in ? "切换账号" : "登录反重力";
+    btn.disabled = !st.installed;
+    btn.classList.toggle("opacity-50", !st.installed);
+    if (!st.installed) {
+      box.innerHTML = `❌ 这台电脑还没装反重力命令行。打开 Windows 的 PowerShell，粘贴运行：<br/><code>${escapeHtml(st.install_cmd)}</code><br/>装好后重启本软件。`;
+      return;
+    }
+    if (!st.signed_in) {
+      box.textContent = "⚠️ 已安装，还没登录。点「登录反重力」，在弹出的网页里登录你的 Google 会员账号。";
+      return;
+    }
+    const names = {weekly: "本周", "5h": "5 小时"};
+    const quota = st.quota.map(q => `${names[q.window] || q.window}剩 ${q.remaining_pct}%`).join("，");
+    box.textContent = `✅ 已登录 ${st.account}` + (quota ? `；Gemini 额度：${quota}` : "") + (st.error ? `；${st.error}` : "");
+    setAgyModel("", st.models);
+  }
+
+  async function agyLogin() {
+    if (agySignedIn && !confirm("切换账号会先退出当前的反重力账号，这台电脑上的反重力软件也会一起退出。继续吗？")) return;
+    const res = await fetch("/api/agy/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({switch_account: agySignedIn})
+    }).then(r => r.json());
+    document.getElementById("agyStatusBox").textContent = res.ok ? "请在弹出的网页里登录 Google 账号，完成后点「刷新状态」。" : (res.error || "打开登录失败");
   }
 
   async function testApiKeys() {

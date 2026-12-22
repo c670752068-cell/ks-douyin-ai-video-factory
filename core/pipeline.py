@@ -22,6 +22,7 @@ from .asr_llm import (
     transcribe_local_whisper,
 )
 from .budget_guard import HardQuotaCircuitError, budget_guard
+from .clip_director import ClipDirector, clips_for_video
 from .config import INPUT_DIR, TEMP_DIR, load_config, save_config
 from .dedup_renderer import render_dedup_video, select_and_order_clips
 from .ffmpeg_utils import detect_scenes, probe_media
@@ -49,6 +50,8 @@ SNAPSHOT_KEYS = (
     "publish_niche",
     "batch_mode",
     "variants_per_item",
+    "director_provider",
+    "antigravity_model",
     "open_after_complete",
     "move_failed_to_subfolder",
     "keep_product_id_prefix",
@@ -82,7 +85,8 @@ def format_mode_label(cfg: Dict[str, Any]) -> str:
     if cfg.get("rename_only_mode"):
         return f"仅重命名·{track_txt}·{out_txt}"
     if cfg.get("batch_mode") == "multi_pool":
-        return f"跨片混剪·{track_txt}·{style_txt}·输出制作成功"
+        ai_txt = {"qwen": "千问编排·", "antigravity": "反重力编排·"}.get(str(cfg.get("director_provider")), "")
+        return f"跨片混剪·{ai_txt}{track_txt}·{style_txt}·输出制作成功"
     return f"完整重制·{track_txt}·{style_txt}·{out_txt}"
 
 
@@ -478,6 +482,31 @@ class BatchJobManager:
         ordered_records: List[Dict[str, Any]] = []
         item_lock = threading.Lock()
 
+        # AI 剪辑导演：只用于同款混剪，每个商品文件夹共用一份编排
+        directors: Dict[Path, ClipDirector] = {}
+        director_lock = threading.Lock()
+        director_ready = {
+            "qwen": bool((cfg.get("dashscope_api_key") or "").strip()),
+            "antigravity": True,
+        }.get(str(cfg.get("director_provider") or "off"), False)
+        use_director = batch_mode == "multi_pool" and not rename_only and director_ready
+
+        def get_director(unit: Dict[str, Any], clip_pool: List[Tuple[Path, float, float]], product: str, target_sec: float) -> ClipDirector:
+            key = unit["primary_video"].parent
+            with director_lock:
+                if key not in directors:
+                    directors[key] = ClipDirector(
+                        clip_pool=clip_pool,
+                        product=product,
+                        total_videos=sum(1 for u in units if u["primary_video"].parent == key),
+                        target_sec=target_sec,
+                        work_dir=TEMP_DIR / f"director_{batch_stamp}_{uuid.uuid4().hex[:6]}",
+                        cfg=cfg,
+                        log=self.log,
+                        work_folder=work_folder,
+                    )
+                return directors[key]
+
         def prepare_context(videos: List[Path], group_name: Optional[str], work_tmp: Path) -> Tuple[List[Tuple[Path, float, float]], Dict[str, str], Dict[str, Any], str, float]:
             cache_key = "|".join(str(v) for v in videos[:15]) + f"::{group_name or ''}::ro={rename_only}"
             with cache_lock:
@@ -602,19 +631,37 @@ class BatchJobManager:
                 if self.stop_requested:
                     raise InterruptedError("用户请求停止")
 
-                # 2.1V P0-06: Single-call merged Vision + Copywriting with micro-yuan budget & circuit breaker!
-                layout_info, copy_data = analyze_and_write_copy_once(
-                    video_path=src_video,
-                    work_dir=job_tmp,
-                    product_meta=p_meta,
-                    orig_transcript=orig_txt,
-                    target_sec=target_sec,
-                    cfg=cfg,
-                    creative_id=creative_id,
-                    variant_idx=task_index,
-                    rng=rng,
-                    work_folder=work_folder,
-                )
+                directed: Optional[Dict[str, Any]] = None
+                if use_director:
+                    director = get_director(unit, clip_pool, group_name or p_meta["product_name"], target_sec)
+                    directed, plan = director.get(unit["variant_idx"] - 1)
+                    layout_info = {
+                        "summary": "",
+                        "has_old_subtitle": plan["has_old_subtitle"],
+                        "old_subtitle_y_pct": 0.78,
+                        "product_at_bottom": False,
+                        "vl_model_used": director.used_model,
+                    }
+                    copy_data = {
+                        "title": directed["title"],
+                        "hashtags": directed["hashtags"] or [f"#{p_meta['product_name']}"],
+                        "script_lines": [ln["text"] for ln in directed["lines"]],
+                        "llm_used": f"{director.used_model}(AI 编排)",
+                    }
+                else:
+                    # 2.1V P0-06: Single-call merged Vision + Copywriting with micro-yuan budget & circuit breaker!
+                    layout_info, copy_data = analyze_and_write_copy_once(
+                        video_path=src_video,
+                        work_dir=job_tmp,
+                        product_meta=p_meta,
+                        orig_transcript=orig_txt,
+                        target_sec=target_sec,
+                        cfg=cfg,
+                        creative_id=creative_id,
+                        variant_idx=task_index,
+                        rng=rng,
+                        work_folder=work_folder,
+                    )
 
                 if self.stop_requested:
                     raise InterruptedError("用户请求停止")
@@ -671,13 +718,24 @@ class BatchJobManager:
                     if self.stop_requested:
                         raise InterruptedError("用户请求停止")
 
-                    chosen_clips = select_and_order_clips(
-                        clip_pool=clip_pool,
-                        target_duration=voice_dur + 0.35,
-                        shuffle_scenes=bool(cfg.get("shuffle_scenes", True)),
-                        cross_video_priority=(unit["mode"] == "multi_pool"),
-                        rng=rng,
-                    )
+                    render_cfg = cfg
+                    if directed is not None:
+                        chosen_clips = clips_for_video(directed, plan, director.shots, voice_dur + 0.35)
+                        # AI 编排靠真实镜头做出不同视频，画面保持原样：不旋转、不加噪点、不翻转、不偏色
+                        render_cfg = dict(
+                            cfg, rotate_min_deg=0, rotate_max_deg=0, noise_strength=0, color_jitter_strength=0,
+                            allow_horizontal_flip=False, platform_preset="kuaishou",
+                        )
+                        if not plan["has_old_subtitle"]:
+                            render_cfg.update(crop_bottom_pct=0.0, enable_bottom_blur_shield=False)
+                    else:
+                        chosen_clips = select_and_order_clips(
+                            clip_pool=clip_pool,
+                            target_duration=voice_dur + 0.35,
+                            shuffle_scenes=bool(cfg.get("shuffle_scenes", True)),
+                            cross_video_priority=(unit["mode"] == "multi_pool"),
+                            rng=rng,
+                        )
 
                     staged_mp4 = job_tmp / "staged_output.mp4"
                     render_stats = render_dedup_video(
@@ -687,7 +745,7 @@ class BatchJobManager:
                         ass_subtitle_path=ass_path,
                         output_mp4_path=staged_mp4,
                         work_dir=job_tmp,
-                        cfg=cfg,
+                        cfg=render_cfg,
                         rng=rng,
                         layout_info=layout_info,
                     )
@@ -805,7 +863,10 @@ class BatchJobManager:
                         self.failed_tasks += 1
                     moved_path = None
                     try:
-                        moved_path = committer.handle_failed(src_video, move_to_failed_dir=move_failed)
+                        moved_path = committer.handle_failed(
+                            # 混剪素材是多条视频共用的，一条失败不能把素材挪走
+                            src_video, move_to_failed_dir=move_failed and unit["mode"] != "multi_pool"
+                        )
                     except Exception:
                         pass
                     move_tip = f"（已移入 制作失败/{moved_path.name}）" if moved_path else "（原视频和同名封面保持原位不动）"
@@ -830,6 +891,9 @@ class BatchJobManager:
                     fut.result()
                 except Exception:
                     pass
+
+        for d in directors.values():
+            shutil.rmtree(d.work_dir, ignore_errors=True)
 
         ordered_records.sort(key=lambda x: x["index"])
         if ordered_records:

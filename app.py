@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from core import antigravity_cli
 from core.asr_llm import build_project_brief_template, scan_folder_project_briefs, test_api_connections
 from core.budget_guard import budget_guard
 from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
@@ -38,6 +39,10 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 class FolderReq(BaseModel):
     path: Optional[str] = None
     target: Optional[str] = "work"
+
+
+class AgyLoginReq(BaseModel):
+    switch_account: bool = False
 
 
 class QueueAddReq(BaseModel):
@@ -261,6 +266,16 @@ def api_test_keys(payload: Dict[str, Any]) -> Dict[str, Any]:
     cfg = save_config(payload)
     res = test_api_connections(cfg)
     return {"ok": True, "results": res}
+
+
+@app.get("/api/agy/status")
+def api_agy_status() -> Dict[str, Any]:
+    return {"ok": True, **antigravity_cli.get_status()}
+
+
+@app.post("/api/agy/login")
+def api_agy_login(req: AgyLoginReq) -> Dict[str, Any]:
+    return antigravity_cli.open_login(switch_account=req.switch_account)
 
 
 @app.post("/api/scan")
