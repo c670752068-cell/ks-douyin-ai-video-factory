@@ -65,6 +65,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "per_video_limit_yuan": 0.30,  # 2.1V 单条视频AI调用软上限(元，硬顶<1元)
     "batch_mode": "single_fission",  # "single_fission" (1对1单文件夹模式) | "multi_pool" (同款跨片混剪到制作成功)
     "variants_per_item": 1,
+    "mix_target_sec": 30,  # 混剪每条成片的目标秒数；0 = 按素材平均时长
     # 同款混剪由谁看镜头编排："qwen"(千问，需 API Key) | "antigravity"(反重力会员额度，调用本机官方 agy) | "off"(按原来的方式随机排镜头)
     "director_provider": "qwen",
     "antigravity_model": "gemini-helium-medium",

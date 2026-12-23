@@ -146,7 +146,7 @@ def build_prompt(product: str, n_videos: int, target_sec: float, cfg: Dict[str, 
         "PLATFORM": resolve_platform_tone(cfg)[2],
         "BRIEF": f"【本商品专属要点（最高优先级，口播和标题必须围绕它写）】{brief}" if brief else "",
         "TARGET_SEC": f"{target_sec:.0f}",
-        "TARGET_CHARS": str(max(24, int(round(target_sec * 3.9)))),
+        "TARGET_CHARS": str(max(24, int(round(target_sec * 4.6)))),
         "USED_HOOKS": "【已经用过的开头，不要重复】" + "；".join(used_hooks) if used_hooks else "",
     }
     text = PROMPT_PATH.read_text(encoding="utf-8")
@@ -157,8 +157,15 @@ def build_prompt(product: str, n_videos: int, target_sec: float, cfg: Dict[str, 
 
 def _ask_antigravity(prompt: str, sheets: List[Path], cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
     model = str(cfg.get("antigravity_model") or antigravity_cli.DEFAULT_MODEL)
-    task = f"先打开并看完当前文件夹里的这些图片：{'、'.join(p.name for p in sheets)}。不要修改文件，不要运行命令。\n\n{prompt}"
-    return antigravity_cli.run_json_task(task, PLAN_SCHEMA, sheets[0].parent, model=model), f"反重力 {model}"
+    task = f"先打开并看完当前文件夹里的这些图片：{'、'.join(p.name for p in sheets)}。只用查看图片的工具，不要修改文件，不要运行命令，不要调用 MCP 或其他外部工具。\n\n{prompt}"
+    for attempt in (1, 2):
+        try:
+            return antigravity_cli.run_json_task(task, PLAN_SCHEMA, sheets[0].parent, model=model), f"反重力 {model}"
+        except antigravity_cli.AntigravityError as e:
+            # 偶尔会去调用没授权的工具而被 agy 拦下，再问一次通常就好；没登录、没额度这类重试没用
+            if e.kind != "failed" or attempt == 2:
+                raise
+    raise AssertionError("unreachable")
 
 
 def _ask_qwen(prompt: str, sheets: List[Path], cfg: Dict[str, Any], n_videos: int) -> Tuple[Dict[str, Any], str]:

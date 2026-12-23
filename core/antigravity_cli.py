@@ -169,4 +169,6 @@ def run_json_task(prompt: str, schema: Dict[str, Any], work_dir: Path, model: st
         return data
     raw = f"{env.get('error') or ''} {res.stderr or ''}".strip()
     kind = _classify(raw)
+    if kind == "failed" and "auto-denied" in raw:
+        raise AntigravityError(kind, "反重力想用没授权的工具，被它自己的安全限制拦下了，请重试")
     raise AntigravityError(kind, _KIND_TEXT.get(kind) or f"反重力没有返回可用结果：{raw[-200:] or '空输出'}")

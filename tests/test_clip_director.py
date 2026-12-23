@@ -40,6 +40,8 @@ if mode == "signed_out":
     print("Error: authentication required", file=sys.stderr); sys.exit(1)
 if mode == "quota":
     print(json.dumps({"status": "ERROR", "response": "", "error": "RESOURCE_EXHAUSTED: quota exceeded"})); sys.exit(1)
+if mode == "flaky" and sum('"-p"' in x for x in open(os.environ["FAKE_AGY_LOG"], encoding="utf-8")) %% 2:
+    print(json.dumps({"status": "ERROR", "error": "tool was auto-denied"})); sys.exit(1)
 assert Path("sheet_1.jpg").is_file() and json.loads(Path(a[a.index("--json-schema") + 1]).read_text(encoding="utf-8"))
 def video(n, ids):
     return {"title": f"白色陶瓷马克杯第{n}款拍法", "hashtags": ["马克杯", "#好物"], "lines": [{"text": f"第{n}条开头看这个杯子", "shots": [ids[0], "S013"]}, {"text": "放在桌面刚刚好", "shots": [ids[1], "S999"]}, {"text": "全网最低快来买", "shots": []}, {"text": "喜欢就点购物车看看", "shots": [ids[2]]}]}
@@ -111,6 +113,13 @@ def main():
         check("额度用完且有千问 Key 时改用千问", not isinstance(r, Exception) and r[0]["title"] == "备用编排" and any("改用千问" in x for x in logs), r)
         cd._ask_qwen = real_qwen
 
+        before = len(calls())
+        if before % 2:
+            log.write_text(log.read_text(encoding="utf-8") + json.dumps(["-p"]) + "\n", encoding="utf-8")
+            before += 1
+        r, _ = fails("flaky")
+        check("反重力偶发失败时自动重试一次", not isinstance(r, Exception) and len(calls()) - before == 2, r)
+
         # 编排清洗和镜头分配
         os.environ["FAKE_AGY"] = "ok"
         d = cd.ClipDirector(pool, "陶瓷杯", 3, 8, tmp / "w_ok", cfg, lambda m: None)
@@ -138,6 +147,9 @@ def main():
         pipeline.synthesize_script_and_subtitles = fake_voice
         pipeline.publish_ledger.enqueue_if_new = lambda *a, **k: None
         mgr = pipeline.BatchJobManager()
+        run_logs = []
+        mgr.log = run_logs.append
+        pipeline.check_capabilities = lambda: {"libass": False}
         seen = {}
         real_render = pipeline.render_dedup_video
 
@@ -146,13 +158,16 @@ def main():
             return real_render(**kw)
 
         pipeline.render_dedup_video = render
-        run_cfg = dict(cfg, batch_mode="multi_pool", variants_per_item=3, max_workers=2, target_width=270, target_height=480, move_failed_to_subfolder=True, enable_bgm=False)
+        run_cfg = dict(cfg, batch_mode="multi_pool", variants_per_item=3, mix_target_sec=15, max_workers=2, target_width=270, target_height=480, move_failed_to_subfolder=True, enable_bgm=False)
         before = len(calls())
         report, recs = mgr._process_single_folder(tmp / "工作", run_cfg, "测试")
         outs = [Path(r["output_path"]) for r in recs]
         check("流程：做出 2 条，第 3 条因素材不够跳过", report["completed"] == 2 and report["failed"] == 1 and "素材只够做 2 条" in str(report["items"]), report)
+        check("流程：ffmpeg 缺字幕组件时有提示", any("没有字幕" in x for x in run_logs), run_logs)
         check("流程：只调用一次 AI", len(calls()) - before == 1)
         check("流程：成片可播放", all(p.is_file() and abs(probe_media(p)["duration"] - 8.35) < 0.4 for p in outs), [probe_media(p)["duration"] for p in outs])
+        prompt = calls()[-1]["prompt"] if isinstance(calls()[-1], dict) and "prompt" in calls()[-1] else str(calls()[-1])
+        check("流程：按设置的秒数编排", "约 15 秒" in prompt, prompt[:200])
         check("流程：画面保持原样", seen["rotate_max_deg"] == 0 and seen["noise_strength"] == 0 and seen["crop_bottom_pct"] == 0.0)
         check("流程：素材原地未动", len(list(src.glob("*.mp4"))) == 3)
         check("流程：口播来自 AI 编排", any("开头看这个杯子" in s[0] for s in fake_voice.scripts))

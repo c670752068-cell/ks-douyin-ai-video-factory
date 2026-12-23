@@ -25,7 +25,7 @@ from .budget_guard import HardQuotaCircuitError, budget_guard
 from .clip_director import ClipDirector, clips_for_video
 from .config import INPUT_DIR, TEMP_DIR, load_config, save_config
 from .dedup_renderer import render_dedup_video, select_and_order_clips
-from .ffmpeg_utils import detect_scenes, probe_media
+from .ffmpeg_utils import check_capabilities, detect_scenes, probe_media
 from .file_workflow import (
     SUCCESS_DIR_NAME,
     WORK_META_DIR,
@@ -50,6 +50,7 @@ SNAPSHOT_KEYS = (
     "publish_niche",
     "batch_mode",
     "variants_per_item",
+    "mix_target_sec",
     "director_provider",
     "antigravity_model",
     "open_after_complete",
@@ -458,6 +459,8 @@ class BatchJobManager:
             + (f"（分布在 {involved_folders} 个文件夹）" if involved_folders > 1 else "")
             + f" | {mode_lbl} | {out_rule_desc}"
         )
+        if not cfg.get("rename_only_mode") and cfg.get("burn_subtitles", True) and not check_capabilities()["libass"]:
+            self.log("⚠️ 这台电脑的 ffmpeg 不带字幕组件（libass），做出来的视频会没有字幕，请换成完整版 ffmpeg（gyan.dev 的 full 或 essentials 版）")
 
         committer = SingleFolderCommitter(
             root=work_folder,
@@ -620,6 +623,10 @@ class BatchJobManager:
                     avg_dur = float(pf.get("seconds") or probe_media(src_video)["duration"])
 
                 target_sec = max(6.8, min(42.0, avg_dur * 0.90))
+                want_sec = float(cfg.get("mix_target_sec") or 0)
+                if unit["mode"] == "multi_pool" and clip_pool and want_sec > 0:
+                    # 素材总长不够时按素材来，不硬凑
+                    target_sec = max(6.8, min(42.0, want_sec, sum(e - s for _, s, e in clip_pool) * 0.90))
                 p_meta = parse_product_meta_from_filename(src_video, group_name)
                 orig_txt = ""
                 if not rename_only and cfg.get("enable_local_asr", False) and pf.get("has_audio_stream", True):

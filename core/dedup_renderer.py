@@ -379,7 +379,7 @@ def render_dedup_video(
             f"[{voice_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
             f"loudnorm=I=-16:TP=-1.5:LRA=11[avoice];"
             f"[{bgm_idx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={bgm_vol:.3f}[abgm];"
-            f"[avoice][abgm]amix=inputs=2:duration=first:dropout_transition=1[aout]"
+            f"[avoice][abgm]amix=inputs=2:duration=first:dropout_transition=1:normalize=0[aout]"
         )
     else:
         filter_parts.append(

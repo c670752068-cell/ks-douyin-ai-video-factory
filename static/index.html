@@ -324,6 +324,14 @@
                   <option value="antigravity">反重力（用 Google 会员额度）</option>
                   <option value="off">不用 AI 编排（镜头随机排）</option>
                 </select>
+                <label class="text-label-md text-on-surface-variant shrink-0" for="mix_target_sec">每条约</label>
+                <select id="mix_target_sec" onchange="saveQuickPrefs()" class="shrink-0 h-9 rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-8 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none">
+                  <option value="15">15 秒</option>
+                  <option value="20">20 秒</option>
+                  <option value="30">30 秒</option>
+                  <option value="40">40 秒</option>
+                  <option value="0">按素材长度</option>
+                </select>
                 <button onclick="openAgySettings()" type="button" class="h-8 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface text-label-md active:scale-95 shrink-0">反重力设置</button>
               </div>
               <p id="directorHint" class="text-body-sm text-on-surface-variant"></p>
@@ -1300,6 +1308,7 @@
       rename_only_mode: createMode === "title_cover",
       batch_mode: createMode === "mix_cut" ? "multi_pool" : "single_fission",
       director_provider: document.getElementById("director_provider").value,
+      mix_target_sec: Number(document.getElementById("mix_target_sec").value),
       antigravity_model: document.getElementById("antigravity_model").value,
       copy_style: document.getElementById("copy_style").value,
       platform_preset: document.getElementById("platform_preset").value,
@@ -1371,6 +1380,7 @@
       if (el && v !== undefined && v !== null) el.value = v;
     };
     setVal("director_provider", cfg.director_provider || "qwen");
+    setVal("mix_target_sec", cfg.mix_target_sec ?? 30);
     setAgyModel(cfg.antigravity_model);
     renderDirectorCard();
     setVal("copy_style", cfg.copy_style || "seed_grass");
