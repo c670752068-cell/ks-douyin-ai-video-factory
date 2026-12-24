@@ -171,6 +171,20 @@ def main():
         check("流程：画面保持原样", seen["rotate_max_deg"] == 0 and seen["noise_strength"] == 0 and seen["crop_bottom_pct"] == 0.0)
         check("流程：素材原地未动", len(list(src.glob("*.mp4"))) == 3)
         check("流程：口播来自 AI 编排", any("开头看这个杯子" in s[0] for s in fake_voice.scripts))
+
+        # 单条视频二次创作：一条做一条，不覆盖原视频
+        import shutil as _sh
+        own = tmp / "自己的视频"
+        own.mkdir()
+        for n in ("杯子A", "杯子B"):
+            _sh.copy(src / "01.mp4", own / f"{n}.mp4")
+        sizes = {p.name: p.stat().st_size for p in own.glob("*.mp4")}
+        before = len(calls())
+        report, recs = mgr._process_single_folder(own, dict(run_cfg, batch_mode="single_fission", variants_per_item=1, create_success_folder=False), "测试")
+        check("单条：两条视频各做出一条", report["completed"] == 2 and len({r["output_path"] for r in recs}) == 2, report)
+        check("单条：每条视频调用一次 AI", len(calls()) - before == 2)
+        check("单条：原视频没有被覆盖或移动", {p.name: p.stat().st_size for p in own.glob("*.mp4")} == sizes and all(Path(r["output_path"]).parent.name == "制作成功" for r in recs))
+        check("单条：选千问时仍走原流程", pipeline.format_mode_label(dict(run_cfg, batch_mode="single_fission", director_provider="qwen")).startswith("完整重制"))
         if len(sys.argv) > 1 and outs:
             import shutil
             shutil.copy(outs[0], sys.argv[1])

@@ -317,7 +317,7 @@
 
             <!-- 混剪：谁来看镜头、写口播 -->
             <div id="directorCard" class="hidden flex-col gap-1.5 mb-4 p-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-low/50">
-              <label class="text-label-md text-on-surface" for="director_provider">混剪由谁挑镜头、写口播</label>
+              <label class="text-label-md text-on-surface" for="director_provider">由谁挑镜头、写口播</label>
               <div class="flex items-center gap-2">
                 <select id="director_provider" onchange="onDirectorChange()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-secondary-fixed outline-none">
                   <option value="qwen">千问（用 API Key，按量计费）</option>
@@ -2239,12 +2239,19 @@
     off: "不看镜头内容，按随机顺序拼接，容易做得很像。",
   };
 
+  const SINGLE_HINTS = {
+    qwen: "一条视频做一条：AI 看画面重写口播，重新配音加字幕，成片长度按原视频。需要先在「设置」页填千问 API Key。",
+    antigravity: "一条视频做一条：AI 从这条视频里重新挑镜头、写口播，重新剪成设定的长度，不覆盖原视频。每条视频用一次额度。",
+    off: "和选千问一样，按原来的方式制作。",
+  };
+
   function renderDirectorCard() {
-    const on = createMode === "mix_cut";
+    const on = createMode !== "title_cover";
+    const hints = createMode === "mix_cut" ? DIRECTOR_HINTS : SINGLE_HINTS;
     const card = document.getElementById("directorCard");
     card.classList.toggle("hidden", !on);
     card.classList.toggle("flex", on);
-    document.getElementById("directorHint").textContent = DIRECTOR_HINTS[document.getElementById("director_provider").value] || "";
+    document.getElementById("directorHint").textContent = hints[document.getElementById("director_provider").value] || "";
   }
 
   async function onDirectorChange() {

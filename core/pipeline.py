@@ -88,6 +88,8 @@ def format_mode_label(cfg: Dict[str, Any]) -> str:
     if cfg.get("batch_mode") == "multi_pool":
         ai_txt = {"qwen": "千问编排·", "antigravity": "反重力编排·"}.get(str(cfg.get("director_provider")), "")
         return f"跨片混剪·{ai_txt}{track_txt}·{style_txt}·输出制作成功"
+    if cfg.get("director_provider") == "antigravity":
+        return f"二次创作·反重力编排·{track_txt}·{style_txt}·输出制作成功"
     return f"完整重制·{track_txt}·{style_txt}·{out_txt}"
 
 
@@ -426,7 +428,9 @@ class BatchJobManager:
 
         # In multi_pool or multi-variant fission mode, force create_success_folder=True to protect shared pool
         create_succ = bool(cfg.get("create_success_folder", False))
-        if batch_mode == "multi_pool" or variants > 1:
+        # 反重力编排的二次创作也不覆盖原视频
+        single_directed = batch_mode != "multi_pool" and cfg.get("director_provider") == "antigravity" and not cfg.get("rename_only_mode")
+        if batch_mode == "multi_pool" or variants > 1 or single_directed:
             create_succ = True
 
         units, raw_videos = self.scan_work_folder(
@@ -485,23 +489,26 @@ class BatchJobManager:
         ordered_records: List[Dict[str, Any]] = []
         item_lock = threading.Lock()
 
-        # AI 剪辑导演：只用于同款混剪，每个商品文件夹共用一份编排
+        # AI 剪辑导演：混剪时每个商品文件夹共用一份编排；单条视频二次创作（反重力）时每条视频一份
         directors: Dict[Path, ClipDirector] = {}
         director_lock = threading.Lock()
         director_ready = {
             "qwen": bool((cfg.get("dashscope_api_key") or "").strip()),
             "antigravity": True,
         }.get(str(cfg.get("director_provider") or "off"), False)
-        use_director = batch_mode == "multi_pool" and not rename_only and director_ready
+        use_director = single_directed or (batch_mode == "multi_pool" and not rename_only and director_ready)
+
+        def director_key(unit: Dict[str, Any]) -> Path:
+            return unit["primary_video"].parent if unit["mode"] == "multi_pool" else unit["primary_video"]
 
         def get_director(unit: Dict[str, Any], clip_pool: List[Tuple[Path, float, float]], product: str, target_sec: float) -> ClipDirector:
-            key = unit["primary_video"].parent
+            key = director_key(unit)
             with director_lock:
                 if key not in directors:
                     directors[key] = ClipDirector(
                         clip_pool=clip_pool,
                         product=product,
-                        total_videos=sum(1 for u in units if u["primary_video"].parent == key),
+                        total_videos=sum(1 for u in units if director_key(u) == key),
                         target_sec=target_sec,
                         work_dir=TEMP_DIR / f"director_{batch_stamp}_{uuid.uuid4().hex[:6]}",
                         cfg=cfg,
@@ -624,7 +631,7 @@ class BatchJobManager:
 
                 target_sec = max(6.8, min(42.0, avg_dur * 0.90))
                 want_sec = float(cfg.get("mix_target_sec") or 0)
-                if unit["mode"] == "multi_pool" and clip_pool and want_sec > 0:
+                if (unit["mode"] == "multi_pool" or use_director) and clip_pool and want_sec > 0:
                     # 素材总长不够时按素材来，不硬凑
                     target_sec = max(6.8, min(42.0, want_sec, sum(e - s for _, s, e in clip_pool) * 0.90))
                 p_meta = parse_product_meta_from_filename(src_video, group_name)
@@ -871,8 +878,8 @@ class BatchJobManager:
                     moved_path = None
                     try:
                         moved_path = committer.handle_failed(
-                            # 混剪素材是多条视频共用的，一条失败不能把素材挪走
-                            src_video, move_to_failed_dir=move_failed and unit["mode"] != "multi_pool"
+                            # 混剪素材是多条视频共用的，AI 编排失败也不是视频的问题，都不挪走素材
+                            src_video, move_to_failed_dir=move_failed and unit["mode"] != "multi_pool" and not use_director
                         )
                     except Exception:
                         pass
