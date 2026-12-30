@@ -10,11 +10,11 @@ from urllib.parse import quote
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core import antigravity_cli
+from core import antigravity_cli, cloud_updater, runtime_log
 from core.asr_llm import build_project_brief_template, scan_folder_project_briefs, test_api_connections
 from core.budget_guard import budget_guard
 from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
@@ -103,6 +103,16 @@ class CatalogSkuReq(BaseModel):
     dy_item_id: Optional[str] = ""
     jd_item_id: Optional[str] = ""
     spec_hint: Optional[str] = ""
+
+
+class LogClearReq(BaseModel):
+    tab: str = "all"
+
+
+class LogUploadReq(BaseModel):
+    note: str = ""
+    tab: str = "batch"
+    memory_log: str = ""
 
 
 def _resolve_work_folder(cfg: Optional[Dict[str, Any]] = None) -> Path:
@@ -201,6 +211,10 @@ def _native_pick_directory(initial_dir: Optional[str] = None, title: str = "选�
 
 @app.on_event("startup")
 def on_startup() -> None:
+    runtime_log.append_runtime_log(
+        "系统",
+        f"🚀 带货发财树 AI {cloud_updater.current_version()}V 启动就绪（端口 {os.environ.get('KS_FACTORY_PORT', '7865')}）",
+    )
     wf = _resolve_work_folder()
     download_manager.sync_watcher(
         wf,
@@ -239,6 +253,10 @@ def api_env() -> Dict[str, Any]:
         "dy_account_details": dy_publisher.list_accounts_info(),
         "jd_account_details": jd_publisher.list_accounts_info(),
         "budget_today": budget_guard.get_today_summary(),
+        "app_version": cloud_updater.current_version(),
+        "app_sha": cloud_updater.local_commit_sha(),
+        "github_repo": cloud_updater.REPO,
+        "backup_count": len(cloud_updater.list_backups()),
     }
 
 
@@ -786,6 +804,222 @@ def api_shutdown() -> Dict[str, Any]:
 
     threading.Timer(0.4, _exit_soon).start()
     return {"ok": True}
+
+
+# --- 3.2V 云端检查更新 / 热升级 / 回退 / 平滑重启 & 日志落盘与回传 GitHub ---
+def _busy_task_reason() -> str:
+    if job_manager.running:
+        return "当前正在批量制作视频，请先等任务完成或停止后再执行版本更新。"
+    for name, pub in (("快手", ks_publisher), ("淘宝", tb_publisher), ("抖音", dy_publisher), ("京东", jd_publisher)):
+        if getattr(pub, "publishing", False):
+            return f"当前正在执行{name}自动发布任务，请先停止后再执行版本更新。"
+    if getattr(download_manager, "downloading", False):
+        return "当前正在下载链接素材，请等待完成后再执行版本更新。"
+    return ""
+
+
+def _build_runtime_summary() -> str:
+    parts: list[str] = []
+    try:
+        caps = check_capabilities()
+        parts.append(f"- 渲染加速：`{'NVENC 显卡加速' if caps.get('nvenc') else 'CPU 软编'}` · FFmpeg `{caps.get('ffmpeg')}`")
+    except Exception:
+        pass
+    try:
+        b = budget_guard.get_today_summary()
+        parts.append(f"- 今日 AI 费用：`¥{float(b.get('spent_yuan', 0.0)):.2f}` · 熔断 `{bool(b.get('circuit_open'))}`")
+    except Exception:
+        pass
+    try:
+        st = job_manager.get_status()
+        parts.append(
+            f"- 批产状态：`{'运行中' if st.get('running') else '空闲'}` · 完成 `{st.get('completed', 0)}/{st.get('total', 0)}` · 失败 `{st.get('failed', 0)}` · 排队文件夹 `{st.get('queue_count', 0)}`"
+        )
+    except Exception:
+        pass
+    try:
+        parts.append(
+            f"- 账号数量：快手 `{len(ks_publisher.list_accounts())}` · 淘宝 `{len(tb_publisher.list_accounts())}` · 抖音 `{len(dy_publisher.list_accounts())}` · 京东 `{len(jd_publisher.list_accounts())}`"
+        )
+    except Exception:
+        pass
+    try:
+        agy = antigravity_cli.get_status()
+        parts.append(
+            f"- 反重力状态：`{'已安装' if agy.get('installed') else '未安装'}` · 登录 `{agy.get('logged_in')}`"
+        )
+    except Exception:
+        pass
+    return "\n".join(parts)
+
+
+@app.get("/api/update/check")
+def api_update_check() -> Dict[str, Any]:
+    return cloud_updater.check_update()
+
+
+@app.get("/api/update/status")
+def api_update_status() -> Dict[str, Any]:
+    return {"ok": True, **cloud_updater.update_manager.get_status()}
+
+
+@app.post("/api/update/apply")
+def api_update_apply() -> Dict[str, Any]:
+    busy = _busy_task_reason()
+    if busy:
+        return {"ok": False, "error": busy}
+    return cloud_updater.update_manager.start_upgrade()
+
+
+@app.post("/api/update/rollback")
+def api_update_rollback() -> Dict[str, Any]:
+    busy = _busy_task_reason()
+    if busy:
+        return {"ok": False, "error": busy}
+    return cloud_updater.rollback_last_backup()
+
+
+@app.post("/api/update/restart")
+def api_update_restart() -> Dict[str, Any]:
+    busy = _busy_task_reason()
+    if busy:
+        return {"ok": False, "error": busy}
+    try:
+        cloud_updater.schedule_backend_restart()
+    except Exception as e:
+        return {"ok": False, "error": f"启动重启助手失败：{e}"}
+
+    def _exit_soon() -> None:
+        os._exit(0)
+
+    threading.Timer(0.35, _exit_soon).start()
+    return {"ok": True, "message": "正在重启后台引擎并加载新版本…"}
+
+
+@app.get("/api/logs/recent")
+def api_logs_recent(max_lines: int = Query(300, ge=20, le=2000)) -> Dict[str, Any]:
+    latest = runtime_log.get_latest_daily_log_path()
+    return {
+        "ok": True,
+        "log_dir": str(runtime_log.get_log_dir().resolve()),
+        "latest_file": str(latest.resolve()) if latest else "",
+        "latest_name": latest.name if latest else "",
+        "daily_log": runtime_log.tail_daily_log(max_lines),
+        "backend_log": runtime_log.tail_backend_log(120),
+        "files": runtime_log.list_daily_logs()[:14],
+    }
+
+
+@app.post("/api/logs/clear")
+def api_logs_clear(req: LogClearReq) -> Dict[str, Any]:
+    tab = (req.tab or "all").strip().lower()
+    targets = {
+        "batch": job_manager,
+        "ks": ks_publisher,
+        "tb": tb_publisher,
+        "dy": dy_publisher,
+        "jd": jd_publisher,
+        "dl": download_manager,
+    }
+    if tab == "all":
+        for obj in targets.values():
+            with obj._lock:
+                obj.logs.clear()
+        return {"ok": True, "cleared": "all"}
+    obj = targets.get(tab)
+    if obj is not None:
+        with obj._lock:
+            obj.logs.clear()
+        return {"ok": True, "cleared": tab}
+    return {"ok": False, "error": f"未知日志分类：{tab}"}
+
+
+@app.post("/api/logs/open_dir")
+def api_logs_open_dir() -> Dict[str, Any]:
+    log_dir = runtime_log.get_log_dir().resolve()
+    if os.name == "nt":
+        try:
+            os.startfile(str(log_dir))  # type: ignore[attr-defined]
+        except Exception:
+            subprocess.Popen(["explorer.exe", str(log_dir)])
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(log_dir)])
+    return {"ok": True, "opened": str(log_dir)}
+
+
+@app.get("/api/logs/export")
+def api_logs_export(tab: str = Query("daily")) -> Response:
+    import time as _t
+
+    tab_k = (tab or "daily").strip().lower()
+    tab_map = {
+        "batch": ("做视频", job_manager.get_status().get("logs") or []),
+        "ks": ("快手", ks_publisher.get_status().get("logs") or []),
+        "tb": ("淘宝", tb_publisher.get_status().get("logs") or []),
+        "dy": ("抖音", dy_publisher.get_status().get("logs") or []),
+        "jd": ("京东", jd_publisher.get_status().get("logs") or []),
+        "dl": ("链接采集", download_manager.get_status().get("logs") or []),
+    }
+    parts: list[str] = [
+        f"带货发财树 AI {cloud_updater.current_version()}V 导出日志",
+        f"导出时间：{_t.strftime('%Y-%m-%d %H:%M:%S')}",
+        "=" * 56,
+    ]
+    if tab_k in tab_map:
+        cn, lines = tab_map[tab_k]
+        parts.append(f"[{cn}实时日志]")
+        parts.append("\n".join(lines) if lines else "（当前页签暂无实时日志）")
+    else:
+        daily = runtime_log.tail_daily_log(2000)
+        parts.append("[今日按天落盘日志]")
+        parts.append(daily or "（暂无落盘日志）")
+        be = runtime_log.tail_backend_log(120)
+        if be:
+            parts.extend(["", "[后台引擎 backend.log]", be])
+
+    content = cloud_updater.redact_secrets("\n".join(parts))
+    fname = f"带货发财树日志_{_t.strftime('%Y%m%d_%H%M%S')}.txt"
+    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(fname)}"}
+    return Response(content=content.encode("utf-8"), media_type="text/plain; charset=utf-8", headers=headers)
+
+
+@app.post("/api/logs/upload")
+def api_logs_upload(req: LogUploadReq) -> Dict[str, Any]:
+    tab_labels = {
+        "batch": "做视频",
+        "ks": "快手",
+        "tb": "淘宝",
+        "dy": "抖音",
+        "jd": "京东",
+        "dl": "链接采集",
+        "daily": "今日落盘日志",
+    }
+    tab_key = (req.tab or "batch").strip().lower()
+    mem_text = (req.memory_log or "").strip()
+    if not mem_text:
+        if tab_key == "batch":
+            mem_text = "\n".join(job_manager.get_status().get("logs") or [])
+        elif tab_key == "ks":
+            mem_text = "\n".join(ks_publisher.get_status().get("logs") or [])
+        elif tab_key == "tb":
+            mem_text = "\n".join(tb_publisher.get_status().get("logs") or [])
+        elif tab_key == "dy":
+            mem_text = "\n".join(dy_publisher.get_status().get("logs") or [])
+        elif tab_key == "jd":
+            mem_text = "\n".join(jd_publisher.get_status().get("logs") or [])
+        elif tab_key == "dl":
+            mem_text = "\n".join(download_manager.get_status().get("logs") or [])
+    return cloud_updater.upload_diagnostic_log(
+        note=req.note,
+        memory_log=mem_text,
+        tab_label=tab_labels.get(tab_key, tab_key),
+        runtime_summary=_build_runtime_summary(),
+    )
+
+
+@app.get("/api/logs/issues")
+def api_logs_issues(limit: int = Query(8, ge=1, le=20)) -> Dict[str, Any]:
+    return cloud_updater.list_recent_log_issues(limit=limit)
 
 
 if __name__ == "__main__":

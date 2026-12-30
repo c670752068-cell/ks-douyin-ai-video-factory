@@ -5,6 +5,7 @@ config.json
 bin/*.exe
 bin/*.dll
 logs/
+update_backups/
 
 # User media workspace & browser login profiles
 workspace/

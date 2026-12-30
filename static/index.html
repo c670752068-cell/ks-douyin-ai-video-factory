@@ -140,13 +140,18 @@
       <span class="material-symbols-outlined text-[18px]">park</span>
     </div>
     <span class="text-title-md font-bold tracking-tight text-on-surface">带货发财树 AI</span>
-    <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-secondary-fixed/70 text-primary text-label-sm font-semibold">3.0 极简工作台</span>
+    <span id="appVersionBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-secondary-fixed/70 text-primary text-label-sm font-semibold">3.2V 极简工作台</span>
   </div>
-  <div class="flex items-center gap-2.5">
+  <div class="flex items-center gap-2">
     <div id="topCostPill" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/40 text-on-surface-variant text-label-md tabular-nums">
       <span class="material-symbols-outlined text-[16px] text-primary">payments</span>
       <span id="topCostText">今日 AI 费用：¥0.00</span>
     </div>
+    <button id="topCheckUpdateBtn" onclick="openUpdateModal()" class="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface text-label-md active:scale-95 transition-all" type="button" title="连接 GitHub 检查最新版本并一键热升级">
+      <span class="material-symbols-outlined text-[16px] text-primary">cloud_sync</span>
+      <span>检查更新</span>
+      <span id="updateBadgeDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-error ring-2 ring-white"></span>
+    </button>
     <button onclick="openReportModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface text-label-md active:scale-95 transition-all" type="button">
       <span class="material-symbols-outlined text-[16px]">assessment</span>
       <span>完成报告</span>
@@ -940,26 +945,52 @@
 
 <!-- ==================== MODALS (Light Emerald Stitch Theme) ==================== -->
 
-<!-- MODAL 1: 运行日志 (Tabbed: 做视频 / 快手 / 淘宝 / 抖音 / 京东 / 采集) -->
+<!-- MODAL 1: 运行日志 (按天落盘 + 复制/回传GitHub/打开目录/导出/清空) -->
 <div id="logModal" class="fixed inset-0 z-50 hidden bg-on-surface/35 backdrop-blur-[1px] items-center justify-center p-5">
-  <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-2xl shadow-xl w-full max-w-4xl max-h-[84vh] flex flex-col overflow-hidden">
-    <div class="px-5 py-3.5 border-b border-outline-variant/50 flex items-center justify-between">
+  <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-2xl shadow-xl w-full max-w-5xl max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3 border-b border-outline-variant/50 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-primary">terminal</span>
-        <h3 class="text-title-md text-on-surface">实时运行日志</h3>
+        <h3 class="text-title-md text-on-surface">运行日志</h3>
+        <span class="hidden md:inline text-body-sm text-on-surface-variant">— 每步进度与错误位置（已按天自动落盘）</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="copyCurrentLogs()" type="button" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-container hover:opacity-95 text-on-primary text-label-md font-semibold active:scale-95 transition-all">
+          <span class="material-symbols-outlined text-[15px]">content_copy</span>
+          <span>复制日志</span>
+        </button>
+        <button onclick="openUploadLogModal()" type="button" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-label-md font-semibold shadow-sm active:scale-95 transition-all" title="自动脱敏并上传到 GitHub Issues，方便另一端 AI 排查">
+          <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
+          <span>回传日志给Claude</span>
+        </button>
+        <button onclick="openLogFolder()" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface hover:bg-surface-container text-label-md">
+          <span class="material-symbols-outlined text-[15px]">folder_open</span>
+          <span>打开日志文件夹</span>
+        </button>
+        <button onclick="exportCurrentLogs()" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface hover:bg-surface-container text-label-md">
+          <span class="material-symbols-outlined text-[15px]">download</span>
+          <span>导出日志 (.txt)</span>
+        </button>
+        <button onclick="clearCurrentLogs()" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-outline-variant/60 text-on-surface-variant hover:bg-error-container hover:text-on-error-container text-label-md">
+          <span>清空日志</span>
+        </button>
+        <button onclick="closeModal('logModal')" type="button" class="ml-1 px-2.5 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container-low text-label-md">关闭</button>
+      </div>
+    </div>
+    <div class="px-5 py-2 border-b border-outline-variant/40 bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button onclick="switchLogTab('batch')" data-lt="batch" type="button" class="log-tab px-2.5 py-1 rounded-lg bg-secondary-fixed text-primary text-label-md font-semibold">做视频</button>
         <button onclick="switchLogTab('ks')" data-lt="ks" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">快手</button>
         <button onclick="switchLogTab('tb')" data-lt="tb" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">淘宝</button>
         <button onclick="switchLogTab('dy')" data-lt="dy" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">抖音</button>
         <button onclick="switchLogTab('jd')" data-lt="jd" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">京东</button>
         <button onclick="switchLogTab('dl')" data-lt="dl" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">链接采集</button>
-        <button onclick="closeModal('logModal')" type="button" class="ml-2 px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low text-label-md">关闭</button>
+        <button onclick="switchLogTab('daily')" data-lt="daily" type="button" class="log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md">今日落盘日志</button>
       </div>
+      <span id="logModalFileHint" class="text-label-sm text-on-surface-variant truncate max-w-xs">自动保留最近 14 天日志</span>
     </div>
     <div class="p-4 flex-1 overflow-hidden">
-      <pre id="modalLogBox" class="select-text rounded-xl bg-inverse-surface text-inverse-on-surface p-4 font-mono text-xs leading-relaxed h-[420px] overflow-y-auto whitespace-pre-wrap">等待任务启动...</pre>
+      <pre id="modalLogBox" class="select-text rounded-xl bg-inverse-surface text-inverse-on-surface p-4 font-mono text-xs leading-relaxed h-[430px] overflow-y-auto whitespace-pre-wrap">等待任务启动...</pre>
     </div>
   </div>
 </div>
@@ -1115,6 +1146,92 @@
   </div>
 </div>
 
+<!-- MODAL 8: 检查更新 · 云端热升级 (GitHub main) -->
+<div id="updateModal" class="fixed inset-0 z-50 hidden bg-on-surface/35 backdrop-blur-[1px] items-center justify-center p-5">
+  <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-2xl shadow-xl w-full max-w-xl flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/50 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary">cloud_sync</span>
+        <h3 class="text-title-md text-on-surface">检查更新 · 云端热升级</h3>
+      </div>
+      <button onclick="closeModal('updateModal')" type="button" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low text-label-md">关闭</button>
+    </div>
+    <div class="p-5 flex flex-col gap-3">
+      <div>
+        <div id="updateTitleText" class="text-title-md font-bold text-on-surface">🔄 正在检查 GitHub 更新…</div>
+        <p class="text-body-sm text-on-surface-variant mt-1">
+          仅热更新代码与界面文件，绝对不会改动你的本地账号、Cookie、API 密钥、配置、发布账本与视频素材；升级前自动备份旧版，支持随时回退。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-label-sm text-on-surface-variant">
+        <span id="updateRepoPill" class="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant/50">GitHub 仓库：加载中…</span>
+        <span id="updateBackupPill" class="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant/50">可回退备份：0 份</span>
+      </div>
+      <pre id="updateNotesBox" class="select-text rounded-xl bg-surface-container-low border border-outline-variant/50 p-3.5 font-mono text-xs leading-relaxed text-on-surface h-48 overflow-y-auto whitespace-pre-wrap">正在连接 GitHub 仓库检查最新版本，请稍候…</pre>
+      <div id="updateProgressText" class="text-body-sm font-medium text-primary min-h-[20px]"></div>
+    </div>
+    <div class="px-5 py-3 border-t border-outline-variant/50 bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <button id="updateApplyBtn" onclick="applyCloudUpdate()" disabled type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-container disabled:opacity-50 text-on-primary text-label-md font-semibold active:scale-95 transition-all">
+          <span class="material-symbols-outlined text-[16px]">bolt</span>
+          <span id="updateApplyBtnText">立即升级</span>
+        </button>
+        <button id="updateRestartBtn" onclick="restartBackendAfterUpdate()" type="button" class="hidden items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-label-md font-semibold active:scale-95 transition-all">
+          <span class="material-symbols-outlined text-[16px]">restart_alt</span>
+          <span>立即重启生效</span>
+        </button>
+        <button id="updateRollbackBtn" onclick="rollbackCloudUpdate()" disabled type="button" class="flex items-center gap-1 px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest disabled:opacity-45 hover:bg-surface-container-low text-on-surface text-label-md">
+          <span class="material-symbols-outlined text-[16px]">history</span>
+          <span>回退上一版</span>
+        </button>
+      </div>
+      <button id="updateRecheckBtn" onclick="checkCloudUpdate()" type="button" class="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant text-label-md">重新检查</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 9: ☁ 回传诊断日志给 Claude / GitHub Issues -->
+<div id="uploadLogModal" class="fixed inset-0 z-50 hidden bg-on-surface/35 backdrop-blur-[1px] items-center justify-center p-5">
+  <div class="bg-surface-container-lowest border border-outline-variant/70 rounded-2xl shadow-xl w-full max-w-lg flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-outline-variant/50 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[#2563EB]">cloud_upload</span>
+        <h3 class="text-title-md text-on-surface">☁ 回传诊断日志到 GitHub（自动脱敏）</h3>
+      </div>
+      <button onclick="closeModal('uploadLogModal')" type="button" class="px-2.5 py-1 rounded-lg border border-outline-variant hover:bg-surface-container-low text-label-md">关闭</button>
+    </div>
+    <div class="p-5 flex flex-col gap-3">
+      <p class="text-body-sm text-on-surface font-medium">
+        把当前运行状态 + 今日落盘日志 + 当前页签实时日志自动脱敏后上传到 GitHub Issues，方便另一端 Claude / Gemini 直接远程排查问题。
+      </p>
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-1">备注说明（可选，例如：快手挂车失败 / 混剪字幕没显示）：</label>
+        <input id="uploadLogNoteInput" type="text" placeholder="可留空直接点立即回传…" class="w-full h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md focus:outline-none focus:border-primary" onkeydown="if(event.key==='Enter'){doUploadLogToGithub();}" />
+      </div>
+      <div class="rounded-lg bg-surface-container-low border border-outline-variant/50 px-3 py-2 text-body-sm text-on-surface-variant">
+        🔒 所有 API Key、Token、密码和 Cookie 都会在上传前强制脱敏，绝不泄漏任何密钥。
+      </div>
+      <div id="uploadLogStatusBox" class="hidden rounded-xl border p-3 text-body-sm"></div>
+      <div class="border-t border-outline-variant/40 pt-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-label-md text-on-surface-variant font-semibold">最近已回传的 GitHub 日志记录</span>
+          <button onclick="loadRecentLogIssues()" type="button" class="text-label-sm text-primary hover:underline">刷新列表</button>
+        </div>
+        <div id="recentIssuesBox" class="max-h-28 overflow-y-auto flex flex-col gap-1 text-body-sm text-on-surface-variant">
+          <span class="text-label-sm">正在加载…</span>
+        </div>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-outline-variant/50 bg-surface-container-low/50 flex items-center justify-between gap-2">
+      <button id="uploadLogSubmitBtn" onclick="doUploadLogToGithub()" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-label-md font-semibold active:scale-95 transition-all">
+        <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
+        <span id="uploadLogSubmitText">☁ 立即回传日志</span>
+      </button>
+      <button onclick="closeModal('uploadLogModal')" type="button" class="px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md">关闭</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // ==================== Global State ====================
   const PLAT_META = {
@@ -1138,7 +1255,10 @@
   const accountData = { ks: [], tb: [], dy: [], jd: [] };
   const selectedAccounts = { ks: new Set(), tb: new Set(), dy: new Set(), jd: new Set() };
   const knownAccountNames = { ks: new Set(), tb: new Set(), dy: new Set(), jd: new Set() };
-  const platformLogs = { batch: [], ks: [], tb: [], dy: [], jd: [], dl: [] };
+  const platformLogs = { batch: [], ks: [], tb: [], dy: [], jd: [], dl: [], daily: [] };
+  let latestDailyLogPath = "";
+  let updatePollTimer = null;
+  let appCurrentVersion = "3.2";
   const platformPublishing = { ks: false, tb: false, dy: false, jd: false };
   let latestResults = [];
   let lastFinishedSamples = [];
@@ -2404,10 +2524,11 @@
     if (res.ok) { showToast("已删除该商品映射"); refreshCatalogTable(); }
   }
 
-  // ==================== Modals: Logs, Report, Ledger ====================
-  function openLogModal() {
-    renderModalLog();
+  // ==================== Modals: Logs, Cloud Upload, Cloud Update, Report, Ledger ====================
+  async function openLogModal() {
     openModal("logModal");
+    await refreshDailyLog();
+    renderModalLog();
   }
 
   function switchLogTab(lt) {
@@ -2416,7 +2537,26 @@
       if (b.dataset.lt === lt) b.className = "log-tab px-2.5 py-1 rounded-lg bg-secondary-fixed text-primary text-label-md font-semibold";
       else b.className = "log-tab px-2.5 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low text-label-md";
     });
-    renderModalLog();
+    if (lt === "daily") {
+      refreshDailyLog().then(renderModalLog);
+    } else {
+      renderModalLog();
+    }
+  }
+
+  async function refreshDailyLog() {
+    try {
+      const res = await fetch("/api/logs/recent?max_lines=400").then(r => r.json());
+      if (res.ok) {
+        platformLogs.daily = res.daily_log ? res.daily_log.split("\n") : [];
+        latestDailyLogPath = res.latest_file || res.log_dir || "";
+        const hint = document.getElementById("logModalFileHint");
+        if (hint) {
+          hint.textContent = res.latest_name ? `落盘文件：${res.latest_name}` : "自动按天落盘（保留 14 天）";
+          hint.title = latestDailyLogPath;
+        }
+      }
+    } catch (e) {}
   }
 
   function renderModalLog() {
@@ -2424,6 +2564,330 @@
     const lines = platformLogs[currentLogTab] || [];
     box.textContent = lines.length ? lines.join("\n") : "当前分类暂无运行日志...";
     box.scrollTop = box.scrollHeight;
+  }
+
+  async function copyTextSafe(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+  }
+
+  async function copyCurrentLogs() {
+    const lines = platformLogs[currentLogTab] || [];
+    if (!lines.length) { showToast("当前分类暂无可复制的日志"); return; }
+    const ok = await copyTextSafe(lines.join("\n"));
+    showToast(ok ? `已复制 ${lines.length} 行日志到剪贴板` : "复制失败，请手动选中复制");
+  }
+
+  async function openLogFolder() {
+    const res = await fetch("/api/logs/open_dir", { method: "POST" }).then(r => r.json()).catch(() => ({}));
+    if (res.ok) showToast("已打开日志文件夹");
+    else showToast("打开日志文件夹失败");
+  }
+
+  function exportCurrentLogs() {
+    const url = `/api/logs/export?tab=${encodeURIComponent(currentLogTab || "daily")}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("正在导出脱敏日志 (.txt)...");
+  }
+
+  async function clearCurrentLogs() {
+    if (currentLogTab === "daily") {
+      showToast("落盘日志文件永久保留（14天自动轮转），仅支持清空实时页签");
+      return;
+    }
+    const res = await fetch("/api/logs/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tab: currentLogTab })
+    }).then(r => r.json()).catch(() => ({}));
+    if (res.ok) {
+      platformLogs[currentLogTab] = [];
+      renderModalLog();
+      showToast("已清空当前页签的实时日志（落盘文件不受影响）");
+    }
+  }
+
+  function openUploadLogModal() {
+    const stBox = document.getElementById("uploadLogStatusBox");
+    stBox.className = "hidden rounded-xl border p-3 text-body-sm";
+    stBox.innerHTML = "";
+    document.getElementById("uploadLogSubmitBtn").disabled = false;
+    document.getElementById("uploadLogSubmitText").textContent = "☁ 立即回传日志";
+    openModal("uploadLogModal");
+    setTimeout(() => document.getElementById("uploadLogNoteInput")?.focus(), 80);
+    loadRecentLogIssues();
+  }
+
+  async function loadRecentLogIssues() {
+    const box = document.getElementById("recentIssuesBox");
+    if (!box) return;
+    box.innerHTML = `<span class="text-label-sm">正在连接 GitHub 读取最近回传记录…</span>`;
+    try {
+      const res = await fetch("/api/logs/issues?limit=6").then(r => r.json());
+      if (!res.ok) {
+        box.innerHTML = `<span class="text-label-sm text-error">${escapeHtml(res.error || "读取失败")}</span>`;
+        return;
+      }
+      const items = res.items || [];
+      if (!items.length) {
+        box.innerHTML = `<span class="text-label-sm">暂无历史回传记录，点击下方按钮即可上传第一条。</span>`;
+        return;
+      }
+      box.innerHTML = items.map(it => `
+        <div class="flex items-center justify-between gap-2 py-1 px-2 rounded-lg hover:bg-surface-container-low">
+          <a href="${escapeHtml(it.url)}" target="_blank" class="truncate text-primary hover:underline text-label-md" title="${escapeHtml(it.title)}">#${it.number} ${escapeHtml(it.title)}</a>
+          <button onclick="copyIssuePrompt(${it.number}, '${escapeHtml(it.url)}')" type="button" class="shrink-0 px-2 py-0.5 rounded bg-secondary-fixed text-primary text-label-sm hover:opacity-90">复制给AI</button>
+        </div>
+      `).join("");
+    } catch (e) {
+      box.innerHTML = `<span class="text-label-sm text-error">无法连接 GitHub：${escapeHtml(e.message)}</span>`;
+    }
+  }
+
+  async function copyIssuePrompt(num, url) {
+    const txt = `请查看带货发财树回传日志 #${num}：${url}`;
+    const ok = await copyTextSafe(txt);
+    showToast(ok ? `已复制 #${num} 提示语，直接发给 Claude / Gemini 即可！` : "复制失败");
+  }
+
+  async function doUploadLogToGithub() {
+    const btn = document.getElementById("uploadLogSubmitBtn");
+    const btnTxt = document.getElementById("uploadLogSubmitText");
+    const stBox = document.getElementById("uploadLogStatusBox");
+    const note = (document.getElementById("uploadLogNoteInput").value || "").trim();
+    const memLines = platformLogs[currentLogTab] || [];
+
+    btn.disabled = true;
+    btnTxt.textContent = "正在脱敏并上传…";
+    stBox.className = "rounded-xl border border-primary/30 bg-secondary-fixed/40 p-3 text-body-sm text-on-surface";
+    stBox.textContent = "正在脱敏并上传运行状态与最近日志到 GitHub Issues，请稍候…";
+
+    try {
+      const res = await fetch("/api/logs/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          note,
+          tab: currentLogTab || "batch",
+          memory_log: memLines.slice(-260).join("\n")
+        })
+      }).then(r => r.json());
+
+      if (res.ok) {
+        const copyText = res.copy_text || `请查看带货发财树回传日志 ${res.issue_no}：${res.url}`;
+        await copyTextSafe(copyText);
+        stBox.className = "rounded-xl border border-primary/40 bg-secondary-fixed/60 p-3 text-body-sm text-on-primary-fixed";
+        stBox.innerHTML = `
+          <div class="font-semibold mb-1">✅ ${escapeHtml(res.message)}</div>
+          <div class="break-all text-xs">链接：<a href="${escapeHtml(res.url)}" target="_blank" class="text-primary underline">${escapeHtml(res.url)}</a></div>
+          <div class="text-xs mt-1 text-on-surface-variant">已自动复制提示语到剪贴板，直接粘贴发给 Claude / Gemini 即可远程查看！</div>
+        `;
+        document.getElementById("uploadLogNoteInput").value = "";
+        showToast(`日志已回传 GitHub ${res.issue_no}，链接已复制！`, 3800);
+        loadRecentLogIssues();
+        refreshDailyLog();
+      } else {
+        stBox.className = "rounded-xl border border-error/40 bg-error-container/60 p-3 text-body-sm text-on-error-container";
+        stBox.textContent = res.message || "日志回传失败";
+      }
+    } catch (e) {
+      stBox.className = "rounded-xl border border-error/40 bg-error-container/60 p-3 text-body-sm text-on-error-container";
+      stBox.textContent = "上传请求异常：" + e.message;
+    } finally {
+      btn.disabled = false;
+      btnTxt.textContent = "☁ 立即回传日志";
+    }
+  }
+
+  // ==================== Cloud Update & Hot Upgrade ====================
+  function openUpdateModal() {
+    document.getElementById("updateRestartBtn").classList.add("hidden");
+    document.getElementById("updateRestartBtn").classList.remove("flex");
+    openModal("updateModal");
+    checkCloudUpdate();
+  }
+
+  function _setUpdateBackupsUI(backups) {
+    const cnt = (backups || []).length;
+    document.getElementById("updateBackupPill").textContent = `可回退备份：${cnt} 份`;
+    document.getElementById("updateRollbackBtn").disabled = cnt === 0;
+  }
+
+  async function checkCloudUpdate(silent = false) {
+    const titleEl = document.getElementById("updateTitleText");
+    const notesEl = document.getElementById("updateNotesBox");
+    const progEl = document.getElementById("updateProgressText");
+    const applyBtn = document.getElementById("updateApplyBtn");
+    const applyTxt = document.getElementById("updateApplyBtnText");
+    const recheckBtn = document.getElementById("updateRecheckBtn");
+
+    if (!silent) {
+      applyBtn.disabled = true;
+      recheckBtn.disabled = true;
+      titleEl.textContent = `🔄 正在检查更新（当前版本：${appCurrentVersion}V）…`;
+      progEl.textContent = "正在连接 GitHub 仓库拉取最新版本信息…";
+    }
+
+    try {
+      const res = await fetch("/api/update/check").then(r => r.json());
+      const dot = document.getElementById("updateBadgeDot");
+      if (dot) dot.classList.toggle("hidden", !(res.ok && res.has_update));
+      if (silent) return res;
+
+      recheckBtn.disabled = false;
+      _setUpdateBackupsUI(res.backups || []);
+      document.getElementById("updateRepoPill").textContent = `GitHub：${res.repo || "-"}` + (res.is_private ? "（私有）" : "（公开）");
+
+      if (!res.ok) {
+        titleEl.textContent = "⚠ 检查更新失败";
+        notesEl.textContent = res.error || "未知错误";
+        progEl.textContent = "请确认本机网络可访问 GitHub 且已完成 gh 登录。";
+        return res;
+      }
+
+      const curV = res.current_version || appCurrentVersion;
+      const remV = res.remote_version || curV;
+      const remSha = res.remote_sha || "";
+      const curSha = res.current_sha || "";
+      const notes = res.notes || [];
+      notesEl.textContent = "最近 GitHub 更新记录：\n" + (notes.length ? notes.join("\n") : "（暂无提交记录）");
+
+      if (res.has_update) {
+        titleEl.textContent = `✨ 发现新版本 ${remV}V` + (remSha ? ` (${remSha})` : "") + `（当前 ${curV}V）`;
+        progEl.textContent = `远端最新提交：${remSha || "-"} · 点「立即升级」自动备份旧版并热更新代码`;
+        applyTxt.textContent = `立即升级到 ${remV}V`;
+        applyBtn.disabled = false;
+      } else {
+        titleEl.textContent = `✅ 当前已是最新版本（${curV}V` + (curSha ? ` · ${curSha}` : "") + `）`;
+        progEl.textContent = `已与 GitHub main（${remV}V · ${remSha || "-"}）一致`;
+        applyTxt.textContent = "重新同步最新版";
+        applyBtn.disabled = false;
+      }
+      return res;
+    } catch (e) {
+      if (!silent) {
+        recheckBtn.disabled = false;
+        titleEl.textContent = "⚠ 检查更新请求失败";
+        progEl.textContent = e.message;
+      }
+      return null;
+    }
+  }
+
+  async function applyCloudUpdate() {
+    const applyBtn = document.getElementById("updateApplyBtn");
+    const rollbackBtn = document.getElementById("updateRollbackBtn");
+    const recheckBtn = document.getElementById("updateRecheckBtn");
+    const progEl = document.getElementById("updateProgressText");
+    const titleEl = document.getElementById("updateTitleText");
+
+    applyBtn.disabled = true;
+    rollbackBtn.disabled = true;
+    recheckBtn.disabled = true;
+    progEl.textContent = "正在启动云端热升级…";
+
+    const startRes = await fetch("/api/update/apply", { method: "POST" }).then(r => r.json()).catch(e => ({ ok: false, error: e.message }));
+    if (!startRes.ok) {
+      progEl.textContent = startRes.error || "无法启动升级";
+      applyBtn.disabled = false;
+      recheckBtn.disabled = false;
+      showToast(startRes.error || "无法启动升级");
+      return;
+    }
+
+    if (updatePollTimer) clearInterval(updatePollTimer);
+    updatePollTimer = setInterval(async () => {
+      try {
+        const st = await fetch("/api/update/status").then(r => r.json());
+        if (st.progress) progEl.textContent = st.progress;
+        if (!st.updating) {
+          clearInterval(updatePollTimer);
+          updatePollTimer = null;
+          recheckBtn.disabled = false;
+          _setUpdateBackupsUI(st.backups || []);
+          const lr = st.last_result || {};
+          if (lr.ok) {
+            titleEl.textContent = `✅ 已升级到 ${lr.new_version || st.current_version}V`;
+            progEl.textContent = lr.message || "升级成功，点击「立即重启生效」加载新版本";
+            const rBtn = document.getElementById("updateRestartBtn");
+            rBtn.classList.remove("hidden");
+            rBtn.classList.add("flex");
+            document.getElementById("updateBadgeDot")?.classList.add("hidden");
+            showToast("云端热升级完成！点击「立即重启生效」即可使用新版", 4000);
+          } else {
+            titleEl.textContent = "❌ 升级失败";
+            progEl.textContent = lr.message || "升级失败";
+            applyBtn.disabled = false;
+          }
+        }
+      } catch (e) {}
+    }, 650);
+  }
+
+  async function rollbackCloudUpdate() {
+    if (!confirm("确定要回退到最近一次升级前自动备份的代码版本吗？（本地账号与数据不受影响）")) return;
+    const progEl = document.getElementById("updateProgressText");
+    progEl.textContent = "正在恢复上一版代码备份…";
+    const res = await fetch("/api/update/rollback", { method: "POST" }).then(r => r.json()).catch(e => ({ ok: false, message: e.message }));
+    if (res.ok) {
+      document.getElementById("updateTitleText").textContent = `↩ 已回退到 ${res.version || ""}V`;
+      progEl.textContent = res.message || "回退完成，请重启生效";
+      _setUpdateBackupsUI(res.backups || []);
+      const rBtn = document.getElementById("updateRestartBtn");
+      rBtn.classList.remove("hidden");
+      rBtn.classList.add("flex");
+      showToast("已回退到旧版备份，点击「立即重启生效」", 3800);
+    } else {
+      progEl.textContent = res.error || res.message || "回退失败";
+      showToast(res.error || res.message || "回退失败");
+    }
+  }
+
+  async function restartBackendAfterUpdate() {
+    const rBtn = document.getElementById("updateRestartBtn");
+    const progEl = document.getElementById("updateProgressText");
+    rBtn.disabled = true;
+    progEl.textContent = "🔄 正在重启后台引擎，完成后页面将自动刷新加载新版…";
+    const res = await fetch("/api/update/restart", { method: "POST" }).then(r => r.json()).catch(() => ({ ok: true }));
+    if (res && res.ok === false) {
+      rBtn.disabled = false;
+      progEl.textContent = res.error || "重启失败";
+      return;
+    }
+    let tries = 0;
+    const waitTimer = setInterval(async () => {
+      tries += 1;
+      try {
+        const r = await fetch("/api/env", { cache: "no-store" });
+        if (r.ok && tries >= 2) {
+          clearInterval(waitTimer);
+          window.location.reload();
+        }
+      } catch (e) {}
+      if (tries > 40) {
+        clearInterval(waitTimer);
+        progEl.textContent = "等待超时，请手动刷新或重新打开软件。";
+        rBtn.disabled = false;
+      }
+    }, 650);
   }
 
   async function openReportModal() {
@@ -2595,6 +3059,9 @@
         const dl = await fetch("/api/download_status").then(r => r.json());
         platformLogs.dl = dl.logs || [];
       } catch (e) {}
+      if (currentLogTab === "daily") {
+        await refreshDailyLog();
+      }
       renderModalLog();
     }
   }
@@ -2612,6 +3079,11 @@
     ]);
     applyConfigToUI(cfgRes);
     updateBudgetPill(envRes.budget_today);
+    if (envRes.app_version) {
+      appCurrentVersion = envRes.app_version;
+      const vb = document.getElementById("appVersionBadge");
+      if (vb) vb.textContent = `${envRes.app_version}V 极简工作台`;
+    }
     await loadNiches();
 
     const caps = envRes.capabilities || {};
@@ -2629,6 +3101,7 @@
     await refreshCatalogTable();
     pollAll();
     setInterval(pollAll, 1600);
+    setTimeout(() => checkCloudUpdate(true), 2500);
   }
 
   initApp();

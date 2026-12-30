@@ -26,6 +26,7 @@ from .clip_director import ClipDirector, clips_for_video
 from .config import INPUT_DIR, TEMP_DIR, load_config, save_config
 from .dedup_renderer import render_dedup_video, select_and_order_clips
 from .ffmpeg_utils import check_capabilities, detect_scenes, probe_media
+from .runtime_log import append_runtime_log
 from .file_workflow import (
     SUCCESS_DIR_NAME,
     WORK_META_DIR,
@@ -114,6 +115,7 @@ class BatchJobManager:
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
         line = f"[{ts}] {msg}"
+        append_runtime_log("做视频", msg)
         with self._lock:
             self.logs.append(line)
             if len(self.logs) > 500:

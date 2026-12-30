@@ -24,6 +24,7 @@ from .ks_publisher import _btn_rx, clean_search_keyword, extract_product_search_
 from .network_route import edge_launch_options
 from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
+from .runtime_log import append_runtime_log
 
 _SKIP_FOLDER_NAMES = {"制作成功", "制作失败", "output", "videos", "input"}
 
@@ -95,6 +96,7 @@ class CreatorPublisherBase:
     # --- logging / status -------------------------------------------------------
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
+        append_runtime_log(self.cn, msg)
         with self._lock:
             self.logs.append(f"[{ts}] {msg}")
             if len(self.logs) > 250:

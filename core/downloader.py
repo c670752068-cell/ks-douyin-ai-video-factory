@@ -15,6 +15,7 @@ import httpx
 from .asr_llm import sanitize_filename
 from .network_route import edge_launch_options
 from .config import INPUT_DIR, WORKSPACE_DIR, load_config
+from .runtime_log import append_runtime_log
 
 DL_SESSIONS_DIR = WORKSPACE_DIR / "dl_sessions"
 LEGACY_FINDER_DIR = Path.home() / ".douyin_finder"  # Strictly READ-ONLY fallback seed if present
@@ -624,6 +625,7 @@ class DownloadAndWatchManager:
 
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
+        append_runtime_log("链接采集", msg)
         with self._lock:
             self.logs.append(f"[{ts}] {msg}")
             if len(self.logs) > 250:

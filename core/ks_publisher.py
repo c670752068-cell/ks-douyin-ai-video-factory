@@ -14,6 +14,7 @@ from .config import KS_ACCOUNTS_DIR, OUTPUT_DIR, load_config, resolve_alibaba_ba
 from .file_workflow import list_videos, matching_images
 from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
+from .runtime_log import append_runtime_log
 
 KS_PUBLISH_URL = "https://cp.kuaishou.com/article/publish/video"
 KS_DEBUG_DIR = KS_ACCOUNTS_DIR.parent / "debug" / "kuaishou"
@@ -189,6 +190,7 @@ class KuaishouPublisherManager:
 
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
+        append_runtime_log("快手", msg)
         with self._lock:
             self.logs.append(f"[{ts}] {msg}")
             if len(self.logs) > 250:

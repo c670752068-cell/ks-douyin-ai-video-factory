@@ -27,6 +27,7 @@ from .file_workflow import list_videos, matching_images
 from .ks_publisher import _btn_rx, clean_search_keyword, extract_product_search_keyword, search_keyword_fallbacks
 from .product_matcher import choose_candidate, product_catalog, verify_candidate_match
 from .publish_ledger import publish_ledger
+from .runtime_log import append_runtime_log
 
 TB_HOME_URL = "https://creator.guanghe.taobao.com/page/"
 TB_VIDEO_PUBLISH_URL = "https://creator.guanghe.taobao.com/page/publish/video"
@@ -48,6 +49,7 @@ class TaobaoGuanghePublisherManager:
 
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
+        append_runtime_log("淘宝", msg)
         with self._lock:
             self.logs.append(f"[{ts}] {msg}")
             if len(self.logs) > 250:
