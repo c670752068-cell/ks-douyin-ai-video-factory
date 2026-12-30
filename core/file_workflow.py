@@ -148,6 +148,52 @@ def list_videos(folder: Path | str, include_subfolders: bool = False) -> List[Pa
     return videos
 
 
+def list_images(folder: Path | str, include_subfolders: bool = False, exclude_video_covers: bool = True) -> List[Path]:
+    """Lists standalone product images in `folder` (and 1st-level subfolders when `include_subfolders=True`)."""
+    root = Path(folder).expanduser()
+    if not root.is_dir():
+        return []
+
+    scan_dirs: List[Path] = [root]
+    if include_subfolders:
+        try:
+            child_names = sorted(os.listdir(root))
+        except OSError:
+            child_names = []
+        for name in child_names:
+            sub = root / name
+            if (
+                name.startswith(".")
+                or name in SKIP_SUBFOLDERS
+                or _SHOW_FOLDER.fullmatch(name)
+                or not sub.is_dir()
+                or _is_link_or_junction(sub)
+            ):
+                continue
+            scan_dirs.append(sub)
+
+    images: List[Path] = []
+    for d in scan_dirs:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        vid_stems: Set[str] = set()
+        if exclude_video_covers:
+            for n in names:
+                st, ext = split_name(n)
+                if ext.lower() in VIDEO_EXTS and (d / n).is_file():
+                    vid_stems.add(st.casefold())
+        for n in names:
+            st, ext = split_name(n)
+            fp = d / n
+            if ext.lower() in IMAGE_EXTS and fp.is_file() and not _is_link_or_junction(fp):
+                if exclude_video_covers and st.casefold() in vid_stems:
+                    continue
+                images.append(fp)
+    return images
+
+
 def matching_images(video: Path | str) -> List[Path]:
     """Returns cover image files in the same folder sharing the exact stem (case-insensitive)."""
     vp = Path(video)
@@ -241,7 +287,7 @@ class SingleFolderCommitter:
             dest_dir = (parent_dir / SUCCESS_DIR_NAME) if self.create_success_folder else parent_dir
             dest_dir.mkdir(parents=True, exist_ok=True)
 
-            covers = matching_images(src)
+            covers = matching_images(src) if split_name(src)[1].lower() in VIDEO_EXTS else []
             src_stem = split_name(src)[0].casefold()
             allowed = {src_stem} if not self.create_success_folder else set()
             final_stem = self._allocate_unique_stem(dest_dir, desired_title, allowed)

@@ -20,7 +20,7 @@ from core.budget_guard import budget_guard
 from core.config import BASE_DIR, DY_ACCOUNTS_DIR, INPUT_DIR, JD_ACCOUNTS_DIR, KS_ACCOUNTS_DIR, OUTPUT_DIR, TB_ACCOUNTS_DIR, VOICES_DIR, ensure_dirs, load_config, redact_config_for_ui, save_config
 from core.downloader import download_manager
 from core.ffmpeg_utils import check_capabilities
-from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_videos, matching_images
+from core.file_workflow import IMAGE_EXTS, VIDEO_EXTS, list_images, list_videos, matching_images
 from core.ks_publisher import ks_publisher
 from core.pipeline import job_manager
 from core.product_matcher import product_catalog
@@ -238,12 +238,15 @@ def api_env() -> Dict[str, Any]:
         batch_mode=str(cfg.get("batch_mode", "single_fission")),
         variants_per_item=int(cfg.get("variants_per_item", 1)),
         process_qty=int(cfg.get("process_qty", 0)),
+        group_images=bool(cfg.get("ai_video_group_images", True)),
     )
+    raw_imgs = list_images(wf, include_subfolders=bool(cfg.get("include_subfolders", True)), exclude_video_covers=True)
     return {
         "capabilities": caps,
         "work_folder": str(wf),
         "default_input_dir": str(INPUT_DIR),
         "detected_videos": len(raw_vids),
+        "detected_images": len(raw_imgs),
         "detected_tasks": len(units),
         "queue_count": len(job_manager.folder_queue),
         "ks_accounts": ks_publisher.list_accounts(),
@@ -311,38 +314,49 @@ def api_scan(payload: Dict[str, Any]) -> Dict[str, Any]:
     variants = max(1, int(payload.get("variants_per_item") or cfg.get("variants_per_item", 1)))
     qty = max(0, int(payload.get("process_qty") if payload.get("process_qty") is not None else cfg.get("process_qty", 0)))
 
+    group_imgs = payload.get("ai_video_group_images")
+    if group_imgs is None:
+        group_imgs = cfg.get("ai_video_group_images", True)
+
     units, raw_vids = job_manager.scan_work_folder(
         work_folder=wf,
         include_subfolders=bool(inc_sub),
         batch_mode=mode,
         variants_per_item=variants,
         process_qty=qty,
+        group_images=bool(group_imgs),
     )
+    raw_imgs = list_images(wf, include_subfolders=bool(inc_sub), exclude_video_covers=True)
     def _pack_sample(vp: Path, is_finished: bool = False) -> Dict[str, Any]:
-        imgs = matching_images(vp)
+        is_img = vp.suffix.lower() in IMAGE_EXTS
+        imgs = [] if is_img else matching_images(vp)
         return {
             "name": vp.name,
             "stem": vp.stem,
             "folder": vp.parent.name,
             "path": str(vp.resolve()),
             "url": f"/api/media?path={quote(str(vp.resolve()))}",
-            "cover_url": f"/api/media?path={quote(str(imgs[0].resolve()))}" if imgs else "",
+            "cover_url": f"/api/media?path={quote(str(vp.resolve()))}" if is_img else (f"/api/media?path={quote(str(imgs[0].resolve()))}" if imgs else ""),
+            "is_image": is_img,
             "is_finished": is_finished,
         }
 
     samples = [_pack_sample(vp, False) for vp in raw_vids[:24]]
+    if mode == "ai_video_gen" and len(samples) < 24:
+        samples.extend(_pack_sample(ip, False) for ip in raw_imgs[: 24 - len(samples)])
     finished_samples: list[Dict[str, Any]] = []
     succ_dir = wf / "制作成功"
     if succ_dir.is_dir():
         fin_vids = list_videos(succ_dir, include_subfolders=bool(inc_sub))
         fin_vids.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
         finished_samples = [_pack_sample(vp, True) for vp in fin_vids[:18]]
-    sub_folders = len({vp.parent for vp in raw_vids})
+    sub_folders = len({vp.parent for vp in (raw_vids + raw_imgs)})
     project_briefs = scan_folder_project_briefs(wf, include_subfolders=bool(inc_sub))
     return {
         "ok": True,
         "work_folder": str(wf.resolve()),
         "videos": len(raw_vids),
+        "images": len(raw_imgs),
         "tasks": len(units),
         "finished_count": len(list_videos(succ_dir, include_subfolders=bool(inc_sub))) if succ_dir.is_dir() else 0,
         "folder_spread": sub_folders,

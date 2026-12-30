@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
+from .ai_video_gen import SUPPORTED_AI_VIDEO_MODELS, generate_ai_video_for_unit
 from .asr_llm import (
     analyze_and_write_copy_once,
     analyze_video_with_qwen_vl,
@@ -31,7 +32,9 @@ from .file_workflow import (
     SUCCESS_DIR_NAME,
     WORK_META_DIR,
     SingleFolderCommitter,
+    list_images,
     list_videos,
+    matching_images,
     safe_title,
 )
 from .preflight import isolated_preflight
@@ -52,6 +55,13 @@ SNAPSHOT_KEYS = (
     "batch_mode",
     "variants_per_item",
     "mix_target_sec",
+    "ai_video_model",
+    "ai_video_duration",
+    "ai_video_resolution",
+    "ai_video_ratio",
+    "ai_video_audio",
+    "ai_video_prompt_extend",
+    "ai_video_group_images",
     "director_provider",
     "antigravity_model",
     "open_after_complete",
@@ -84,6 +94,10 @@ def format_mode_label(cfg: Dict[str, Any]) -> str:
     niche_txt = str(cfg.get("publish_niche") or "").strip()
     track_txt = niche_txt or TRACK_LABELS.get(str(cfg.get("ecommerce_track", "general")), "自动识别品类")
     out_txt = "输出制作成功" if cfg.get("create_success_folder") else "覆盖原文件"
+    if cfg.get("batch_mode") == "ai_video_gen":
+        mdl = str(cfg.get("ai_video_model") or "happywan")
+        mdl_lbl = SUPPORTED_AI_VIDEO_MODELS.get(mdl, {}).get("label", mdl)
+        return f"AI生视频·{mdl_lbl}·{track_txt}·{style_txt}·输出制作成功"
     if cfg.get("rename_only_mode"):
         return f"仅重命名·{track_txt}·{out_txt}"
     if cfg.get("batch_mode") == "multi_pool":
@@ -190,21 +204,24 @@ class BatchJobManager:
                 return {"ok": False, "error": f"该文件夹已在排队列表中: {folder}"}
 
             snap = self.snapshot_mode(cfg)
-            vids = list_videos(folder, include_subfolders=bool(snap.get("include_subfolders", True)))
+            inc_s = bool(snap.get("include_subfolders", True))
+            vids = list_videos(folder, include_subfolders=inc_s)
+            imgs = list_images(folder, include_subfolders=inc_s, exclude_video_covers=True) if snap.get("batch_mode") == "ai_video_gen" else []
             label = format_mode_label(cfg)
             item = {
                 "id": uuid.uuid4().hex[:8],
                 "folder": str(folder),
                 "mode_snapshot": snap,
                 "mode_label": label,
-                "video_count": len(vids),
+                "video_count": len(vids) + len(imgs),
                 "added_at": datetime.now().strftime("%H:%M:%S"),
             }
             self.folder_queue.append(item)
             q_len = len(self.folder_queue)
 
         clip_tag = "（已从剪贴板自动识别粘贴）" if from_clipboard else ""
-        self.log(f"📋 已加入排队第 {q_len} 个{clip_tag}：【{label} · {len(vids)}个视频】{folder}")
+        media_desc = f"{len(vids)}个视频/{len(imgs)}张图" if imgs else f"{len(vids)}个视频"
+        self.log(f"📋 已加入排队第 {q_len} 个{clip_tag}：【{label} · {media_desc}】{folder}")
         return {"ok": True, "item": item, "count": q_len, "from_clipboard": from_clipboard}
 
     def remove_queue_item(self, item_id: str) -> Dict[str, Any]:
@@ -227,13 +244,64 @@ class BatchJobManager:
         batch_mode: str = "single_fission",
         variants_per_item: int = 1,
         process_qty: int = 0,
+        group_images: bool = True,
     ) -> Tuple[List[Dict[str, Any]], List[Path]]:
         raw_videos = list_videos(work_folder, include_subfolders=include_subfolders)
-        if not raw_videos:
-            return [], []
-
         variants = max(1, int(variants_per_item or 1))
         units: List[Dict[str, Any]] = []
+
+        if batch_mode == "ai_video_gen":
+            raw_images = list_images(work_folder, include_subfolders=include_subfolders, exclude_video_covers=True)
+            for vp in raw_videos:
+                covers = matching_images(vp)
+                grp = vp.parent.name if vp.parent.resolve() != work_folder.resolve() else work_folder.name
+                for v_idx in range(1, variants + 1):
+                    units.append({
+                        "mode": "ai_video_gen",
+                        "media_kind": "video",
+                        "videos": [vp],
+                        "images": covers[:2],
+                        "primary_video": vp,
+                        "group_name": grp,
+                        "variant_idx": v_idx,
+                    })
+            if raw_images:
+                if group_images:
+                    by_dir: Dict[Path, List[Path]] = {}
+                    for ip in raw_images:
+                        by_dir.setdefault(ip.parent, []).append(ip)
+                    for parent_dir, imgs in by_dir.items():
+                        grp = parent_dir.name if parent_dir.resolve() != work_folder.resolve() else work_folder.name
+                        for v_idx in range(1, variants + 1):
+                            units.append({
+                                "mode": "ai_video_gen",
+                                "media_kind": "image",
+                                "videos": [],
+                                "images": imgs[:6],
+                                "primary_video": imgs[0],
+                                "group_name": grp,
+                                "variant_idx": v_idx,
+                            })
+                else:
+                    for ip in raw_images:
+                        grp = ip.parent.name if ip.parent.resolve() != work_folder.resolve() else work_folder.name
+                        for v_idx in range(1, variants + 1):
+                            units.append({
+                                "mode": "ai_video_gen",
+                                "media_kind": "image",
+                                "videos": [],
+                                "images": [ip],
+                                "primary_video": ip,
+                                "group_name": grp,
+                                "variant_idx": v_idx,
+                            })
+            qty = max(0, int(process_qty or 0))
+            if qty > 0:
+                units = units[:qty]
+            return units, raw_videos
+
+        if not raw_videos:
+            return [], []
 
         if batch_mode == "multi_pool":
             by_dir: Dict[Path, List[Path]] = {}
@@ -276,9 +344,11 @@ class BatchJobManager:
             initial_folder = Path(work_folder_str or cfg.get("work_folder") or str(INPUT_DIR)).expanduser()
             initial_snap: Optional[Dict[str, Any]] = None
 
-            # Follow 发财树 logic: if current folder has 0 videos and queue has folders, jump directly to queue!
-            cur_vids = list_videos(initial_folder, include_subfolders=bool(cfg.get("include_subfolders", True))) if initial_folder.is_dir() else []
-            if not cur_vids and self.folder_queue:
+            # Follow 发财树 logic: if current folder has 0 media and queue has folders, jump directly to queue!
+            inc_sub = bool(cfg.get("include_subfolders", True))
+            cur_vids = list_videos(initial_folder, include_subfolders=inc_sub) if initial_folder.is_dir() else []
+            cur_imgs = list_images(initial_folder, include_subfolders=inc_sub, exclude_video_covers=True) if (initial_folder.is_dir() and cfg.get("batch_mode") == "ai_video_gen") else []
+            if not cur_vids and not cur_imgs and self.folder_queue:
                 popped = self.folder_queue.pop(0)
                 initial_folder = Path(popped["folder"])
                 initial_snap = popped.get("mode_snapshot")
@@ -315,9 +385,11 @@ class BatchJobManager:
                 if not p.is_dir():
                     self.log(f"📋 排队的文件夹已不存在，自动跳过: {p}")
                     continue
-                vids = list_videos(p, include_subfolders=bool(snap.get("include_subfolders", True)))
-                if not vids:
-                    self.log(f"📋 排队的文件夹内没有可处理视频，自动跳过: {p}")
+                inc_s = bool(snap.get("include_subfolders", True))
+                vids = list_videos(p, include_subfolders=inc_s)
+                imgs = list_images(p, include_subfolders=inc_s, exclude_video_covers=True) if snap.get("batch_mode") == "ai_video_gen" else []
+                if not vids and not imgs:
+                    self.log(f"📋 排队的文件夹内没有可处理素材，自动跳过: {p}")
                     continue
                 return p.resolve(), snap
         return None, None
@@ -428,11 +500,11 @@ class BatchJobManager:
         variants = max(1, int(cfg.get("variants_per_item", 1)))
         qty = max(0, int(cfg.get("process_qty", 0)))
 
-        # In multi_pool or multi-variant fission mode, force create_success_folder=True to protect shared pool
+        # In multi_pool, ai_video_gen, or multi-variant fission mode, force create_success_folder=True to protect originals
         create_succ = bool(cfg.get("create_success_folder", False))
         # 反重力编排的二次创作也不覆盖原视频
-        single_directed = batch_mode != "multi_pool" and cfg.get("director_provider") == "antigravity" and not cfg.get("rename_only_mode")
-        if batch_mode == "multi_pool" or variants > 1 or single_directed:
+        single_directed = batch_mode not in ("multi_pool", "ai_video_gen") and cfg.get("director_provider") == "antigravity" and not cfg.get("rename_only_mode")
+        if batch_mode in ("multi_pool", "ai_video_gen") or variants > 1 or single_directed:
             create_succ = True
 
         units, raw_videos = self.scan_work_folder(
@@ -441,10 +513,11 @@ class BatchJobManager:
             batch_mode=batch_mode,
             variants_per_item=variants,
             process_qty=qty,
+            group_images=bool(cfg.get("ai_video_group_images", True)),
         )
 
         if not units:
-            self.log(f"⚠️ 工作文件夹 [{work_folder}] 中未找到可处理的视频文件。")
+            self.log(f"⚠️ 工作文件夹 [{work_folder}] 中未找到可处理的{'图片或视频' if batch_mode == 'ai_video_gen' else '视频'}素材。")
             return {
                 "folder": str(work_folder),
                 "mode_label": mode_lbl,
@@ -606,6 +679,105 @@ class BatchJobManager:
                 videos: List[Path] = unit["videos"]
                 group_name: Optional[str] = unit["group_name"]
                 creative_id = f"c_{batch_stamp}_{task_index:04d}_{uuid.uuid4().hex[:6]}"
+
+                # ── 3.3V HappyWan / Wan 3.0 AI 视频生成分支（自动识别图片或参考视频） ──
+                if unit["mode"] == "ai_video_gen":
+                    unit_images: List[Path] = unit.get("images") or []
+                    staged_mp4 = job_tmp / "ai_gen_output.mp4"
+                    gen_res = generate_ai_video_for_unit(
+                        images=unit_images,
+                        videos=videos,
+                        primary_media=src_video,
+                        group_name=group_name,
+                        work_dir=job_tmp,
+                        staged_mp4=staged_mp4,
+                        cfg=cfg,
+                        work_folder=work_folder,
+                        variant_idx=int(unit.get("variant_idx") or 1),
+                        stop_check=lambda: self.stop_requested,
+                        log=self.log,
+                    )
+                    if self.stop_requested:
+                        raise InterruptedError("用户请求停止")
+
+                    p_meta = gen_res["product_meta"]
+                    tmpl = (cfg.get("filename_template") or "{title}").strip()
+                    if tmpl == "{title}":
+                        if keep_pid and p_meta.get("product_id"):
+                            desired_title = f"{p_meta['product_id']}_{gen_res['title']}"
+                        else:
+                            desired_title = gen_res["title"]
+                    else:
+                        desired_title = tmpl.format(
+                            index=f"{task_index:04d}",
+                            product=p_meta["product_prefix"],
+                            title=gen_res["title"],
+                            orig_name=sanitize_filename(src_video.stem, 24),
+                        )
+                    desired_title = safe_title(desired_title, max_len=74)
+                    tags_str = " ".join(gen_res["hashtags"])
+                    full_caption = f"{gen_res['title']} {tags_str}".strip()
+
+                    commit_info = committer.commit_rendered_video(
+                        source_video=src_video,
+                        staged_mp4=staged_mp4,
+                        desired_title=desired_title,
+                        sidecar_caption=full_caption,
+                        export_txt=export_txt,
+                        enable_smart_cover=True,
+                        rebuild_cover_from_video=True,
+                        cover_add_title_banner=bool(cfg.get("cover_add_title_banner", False)),
+                    )
+                    out_path_str = commit_info["output_path"]
+                    cov_note = f" + 同步封面×{commit_info['cover_count']}" if int(commit_info.get("cover_count", "0")) > 0 else ""
+                    rec = {
+                        "index": task_index,
+                        "creative_id": creative_id,
+                        "source_name": src_video.name,
+                        "product": p_meta["product_prefix"],
+                        "product_kw": p_meta.get("product_id") or p_meta.get("product_name", ""),
+                        "mode": "ai_video_gen",
+                        "filename": commit_info["filename"],
+                        "output_path": out_path_str,
+                        "rel_url": f"/api/media?path={quote(out_path_str)}",
+                        "title": gen_res["title"],
+                        "hashtags": tags_str,
+                        "full_caption": full_caption,
+                        "script": gen_res["prompt"],
+                        "duration": gen_res["duration"],
+                        "angle_deg": 0.0,
+                        "encoder": f"{gen_res['model']}({gen_res['resolution']})",
+                        "clips_used": len(unit_images) + len(videos),
+                        "llm_used": gen_res["llm_used"],
+                        "prompt_profile": gen_res.get("prompt_profile_label", "通用百货"),
+                        "project_brief_source": gen_res.get("project_brief_source", ""),
+                        "platform_preset_label": gen_res.get("media_kind", ""),
+                    }
+                    try:
+                        ks_acc = str(cfg.get("ks_default_account") or "默认快手号1")
+                        tb_acc = str(cfg.get("tb_default_account") or "默认淘宝逛逛号1")
+                        publish_ledger.enqueue_if_new("kuaishou", ks_acc, out_path_str, rec["title"], full_caption, rec["product_kw"], creative_id)
+                        publish_ledger.enqueue_if_new("taobao", tb_acc, out_path_str, rec["title"], full_caption, rec["product_kw"], creative_id)
+                    except Exception:
+                        pass
+
+                    with self._lock:
+                        self.completed_tasks += 1
+                        self.results.append(rec)
+                        cur_done = self.completed_tasks
+                        cur_tot = self.total_tasks
+
+                    with item_lock:
+                        folder_done += 1
+                        ordered_records.append(rec)
+                        item_reports.append({
+                            "source": f"[{gen_res['media_kind']}] {src_video.name}",
+                            "status": "ok",
+                            "target": commit_info["filename"],
+                            "reason": f"{gen_res['duration']}s · {gen_res['model']} {gen_res['resolution']}{cov_note}",
+                        })
+                    self.log(f"✅ [{cur_done}/{cur_tot}] [{gen_res['media_kind']}] {src_video.name[:22]} → {commit_info['filename']} ({gen_res['model']} {gen_res['resolution']}){cov_note}")
+                    return
 
                 # 2.1V P0-04: Pre-AI Media Preflight (¥0 AI cost for NO_MAIN_VIDEO / CORRUPT_FRAME / TRUNCATED!)
                 pf = isolated_preflight(src_video, timeout=45.0, minimum=2.0)
@@ -880,8 +1052,8 @@ class BatchJobManager:
                     moved_path = None
                     try:
                         moved_path = committer.handle_failed(
-                            # 混剪素材是多条视频共用的，AI 编排失败也不是视频的问题，都不挪走素材
-                            src_video, move_to_failed_dir=move_failed and unit["mode"] != "multi_pool" and not use_director
+                            # 混剪和 AI 生视频素材都不要挪走原文件
+                            src_video, move_to_failed_dir=move_failed and unit["mode"] not in ("multi_pool", "ai_video_gen") and not use_director
                         )
                     except Exception:
                         pass
@@ -900,6 +1072,8 @@ class BatchJobManager:
                 shutil.rmtree(job_tmp, ignore_errors=True)
 
         workers = max(1, min(12, int(cfg.get("max_workers", 2))))
+        if batch_mode == "ai_video_gen":
+            workers = min(workers, 3)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(process_unit, idx + 1, u) for idx, u in enumerate(units)]
             for fut in as_completed(futures):

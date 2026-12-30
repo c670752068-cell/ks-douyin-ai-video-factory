@@ -63,9 +63,17 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "keep_product_id_prefix": True,  # 原文件名带>=6位数字商品ID前缀时自动保留以便挂车
     "daily_budget_yuan": 60.0,  # 2.1V 每日AI云端调用预算上限(元)
     "per_video_limit_yuan": 0.30,  # 2.1V 单条视频AI调用软上限(元，硬顶<1元)
-    "batch_mode": "single_fission",  # "single_fission" (1对1单文件夹模式) | "multi_pool" (同款跨片混剪到制作成功)
+    "batch_mode": "single_fission",  # "single_fission" (1对1单文件夹模式) | "multi_pool" (同款跨片混剪到制作成功) | "ai_video_gen" (HappyWan/Wan3.0 AI生视频)
     "variants_per_item": 1,
     "mix_target_sec": 30,  # 混剪每条成片的目标秒数；0 = 按素材平均时长
+    # 3.3V HappyWan / Wan 3.0 Video AI 生成视频设置
+    "ai_video_model": "happywan",  # "happywan" (最长45s) | "wan3.0-video" (最长30s)
+    "ai_video_duration": 10,  # 2~45 (wan3.0上限30) 或 -1=AI自动
+    "ai_video_resolution": "720P",  # "480P" | "720P" | "1080P"
+    "ai_video_ratio": "9:16",  # "9:16" | "16:9" | "1:1" | "adaptive"
+    "ai_video_audio": True,  # 同步生成原生口播与配乐音效
+    "ai_video_prompt_extend": True,  # 自动润色镜头提示词
+    "ai_video_group_images": True,  # True=同文件夹多张商品图合并作为参考生成1条(按裂变数) | False=每张图单独生成1条
     # 同款混剪由谁看镜头编排："qwen"(千问，需 API Key) | "antigravity"(反重力会员额度，调用本机官方 agy) | "off"(按原来的方式随机排镜头)
     "director_provider": "qwen",
     "antigravity_model": "gemini-helium-medium",

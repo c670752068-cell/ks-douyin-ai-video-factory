@@ -282,8 +282,8 @@
               <span class="text-body-sm text-on-surface-variant">选择 AI 处理方式、文案风格与商品赛道</span>
             </div>
 
-            <!-- 3 Large Radio Option Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4" id="mode-selector">
+            <!-- 4 Large Radio Option Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4" id="mode-selector">
               <div id="mode-card-dub_sub" onclick="selectCreateMode('dub_sub')" class="mode-card cursor-pointer rounded-xl border-2 border-primary-container bg-secondary-fixed/35 p-3.5 flex flex-col gap-1.5 transition-all">
                 <div class="flex items-center justify-between">
                   <span class="mode-icon w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center">
@@ -318,6 +318,86 @@
                 <p class="text-title-md text-on-surface mt-0.5">多个视频混剪</p>
                 <p class="text-body-sm text-on-surface-variant">同款多素材跨片打散混剪，一键生成高原创爆款视频</p>
               </div>
+
+              <div id="mode-card-ai_video_gen" onclick="selectCreateMode('ai_video_gen')" class="mode-card cursor-pointer rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low p-3.5 flex flex-col gap-1.5 transition-all">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <span class="mode-icon w-8 h-8 rounded-lg bg-surface-container text-on-surface-variant flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[18px]">movie_filter</span>
+                    </span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-secondary-fixed text-primary text-[10px] font-bold">New</span>
+                  </div>
+                  <span class="mode-check w-5 h-5 rounded-full border border-outline-variant bg-surface-container-lowest flex items-center justify-center"></span>
+                </div>
+                <p class="text-title-md text-on-surface mt-0.5">AI 生成视频（HappyWan / Wan3.0）</p>
+                <p class="text-body-sm text-on-surface-variant">自动识别图片或参考视频，云端直出全新高原创带货短视频</p>
+              </div>
+            </div>
+
+            <!-- AI 生成视频参数卡片（HappyWan / Wan 3.0 Video） -->
+            <div id="aiVideoGenCard" class="hidden flex-col gap-2.5 mb-4 p-3.5 rounded-xl border border-primary/30 bg-secondary-fixed/20">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-label-lg text-on-surface font-semibold flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[17px] text-primary">auto_awesome</span>
+                  <span>云端 AI 视频生成设置（自动识别商品图 / 参考视频）</span>
+                </span>
+                <span class="text-label-sm text-primary">使用当前阿里 Token Plan Key（sk-sp-）</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                  <label class="block text-label-sm text-on-surface-variant mb-1" for="ai_video_model">视频生成模型</label>
+                  <select id="ai_video_model" onchange="onAiVideoModelChange()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-body-sm text-on-surface focus:border-primary-container outline-none">
+                    <option value="happywan">HappyWan（推荐 · 最长45s）</option>
+                    <option value="wan3.0-video">Wan 3.0 Video（最长30s）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-label-sm text-on-surface-variant mb-1" for="ai_video_duration">生成时长</label>
+                  <select id="ai_video_duration" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-body-sm text-on-surface focus:border-primary-container outline-none">
+                    <option value="5">5 秒（快速试跑）</option>
+                    <option value="10">10 秒（带货推荐）</option>
+                    <option value="15">15 秒</option>
+                    <option value="20">20 秒</option>
+                    <option value="30">30 秒</option>
+                    <option value="45">45 秒（仅 HappyWan）</option>
+                    <option value="-1">AI 自动决定时长</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-label-sm text-on-surface-variant mb-1" for="ai_video_resolution">清晰度</label>
+                  <select id="ai_video_resolution" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-body-sm text-on-surface focus:border-primary-container outline-none">
+                    <option value="480P">480P（省额度·快）</option>
+                    <option value="720P">720P（推荐）</option>
+                    <option value="1080P">1080P（高清）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-label-sm text-on-surface-variant mb-1" for="ai_video_ratio">画面比例</label>
+                  <select id="ai_video_ratio" onchange="saveQuickPrefs()" class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-body-sm text-on-surface focus:border-primary-container outline-none">
+                    <option value="9:16">9:16 竖屏带货</option>
+                    <option value="16:9">16:9 横屏</option>
+                    <option value="1:1">1:1 方形</option>
+                    <option value="adaptive">按素材自适应</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-body-sm text-on-surface">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="chk-ai_video_audio" type="checkbox" checked onchange="saveQuickPrefs()" class="accent-primary w-4 h-4 rounded" />
+                  <span>同步原生口播与音效</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="chk-ai_video_group_images" type="checkbox" checked onchange="saveAndScan()" class="accent-primary w-4 h-4 rounded" />
+                  <span>同文件夹多张商品图合拍一条</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="chk-ai_video_prompt_extend" type="checkbox" checked onchange="saveQuickPrefs()" class="accent-primary w-4 h-4 rounded" />
+                  <span>AI 自动润色分镜提示词</span>
+                </label>
+              </div>
+              <p id="aiVideoGenHint" class="text-[11px] text-on-surface-variant">
+                文件夹放商品图片 → 图生视频；放原视频 → 参考视频AI二创；混放则全部自动识别。成片统一保存到「制作成功」，绝不覆盖原素材，并可直接一键发抖/快/淘/京。
+              </p>
             </div>
 
             <!-- 混剪：谁来看镜头、写口播 -->
@@ -1322,8 +1402,9 @@
   // ==================== Step 1 & 2 Controls (做视频) ====================
   function selectCreateMode(mode) {
     createMode = mode;
-    for (const m of ["dub_sub", "title_cover", "mix_cut"]) {
+    for (const m of ["dub_sub", "title_cover", "mix_cut", "ai_video_gen"]) {
       const card = document.getElementById("mode-card-" + m);
+      if (!card) continue;
       const icon = card.querySelector(".mode-icon");
       const chk = card.querySelector(".mode-check");
       if (m === mode) {
@@ -1338,11 +1419,21 @@
         chk.innerHTML = "";
       }
     }
-    if (mode === "mix_cut") {
+    if (mode === "mix_cut" || mode === "ai_video_gen") {
       document.getElementById("chk-create_success_folder").checked = true;
     }
     renderDirectorCard();
     saveAndScan();
+  }
+
+  function onAiVideoModelChange() {
+    const mdl = document.getElementById("ai_video_model").value;
+    const durSel = document.getElementById("ai_video_duration");
+    if (mdl === "wan3.0-video" && Number(durSel.value) > 30) {
+      durSel.value = "30";
+      showToast("Wan 3.0 Video 单次最长 30 秒，已自动调整为 30 秒");
+    }
+    saveQuickPrefs();
   }
 
   function setSwitchVisual(el, checked) {
@@ -1426,7 +1517,14 @@
     const payload = {
       work_folder: document.getElementById("work_folder").value.trim(),
       rename_only_mode: createMode === "title_cover",
-      batch_mode: createMode === "mix_cut" ? "multi_pool" : "single_fission",
+      batch_mode: createMode === "ai_video_gen" ? "ai_video_gen" : (createMode === "mix_cut" ? "multi_pool" : "single_fission"),
+      ai_video_model: document.getElementById("ai_video_model").value,
+      ai_video_duration: Number(document.getElementById("ai_video_duration").value),
+      ai_video_resolution: document.getElementById("ai_video_resolution").value,
+      ai_video_ratio: document.getElementById("ai_video_ratio").value,
+      ai_video_audio: document.getElementById("chk-ai_video_audio").checked,
+      ai_video_group_images: document.getElementById("chk-ai_video_group_images").checked,
+      ai_video_prompt_extend: document.getElementById("chk-ai_video_prompt_extend").checked,
       director_provider: document.getElementById("director_provider").value,
       mix_target_sec: Number(document.getElementById("mix_target_sec").value),
       antigravity_model: document.getElementById("antigravity_model").value,
@@ -1473,13 +1571,15 @@
     document.getElementById("work_folder").value = cfg.work_folder || "";
     document.getElementById("workFolderDisplay").textContent = cfg.work_folder || "尚未选择文件夹";
 
-    if (cfg.rename_only_mode) createMode = "title_cover";
+    if (cfg.batch_mode === "ai_video_gen") createMode = "ai_video_gen";
+    else if (cfg.rename_only_mode) createMode = "title_cover";
     else if (cfg.batch_mode === "multi_pool") createMode = "mix_cut";
     else createMode = "dub_sub";
 
     // Render mode card visuals without triggering save
-    for (const m of ["dub_sub", "title_cover", "mix_cut"]) {
+    for (const m of ["dub_sub", "title_cover", "mix_cut", "ai_video_gen"]) {
       const card = document.getElementById("mode-card-" + m);
+      if (!card) continue;
       const icon = card.querySelector(".mode-icon");
       const chk = card.querySelector(".mode-check");
       if (m === createMode) {
@@ -1499,6 +1599,13 @@
       const el = document.getElementById(id);
       if (el && v !== undefined && v !== null) el.value = v;
     };
+    setVal("ai_video_model", cfg.ai_video_model || "happywan");
+    setVal("ai_video_duration", cfg.ai_video_duration ?? 10);
+    setVal("ai_video_resolution", cfg.ai_video_resolution || "720P");
+    setVal("ai_video_ratio", cfg.ai_video_ratio || "9:16");
+    if (document.getElementById("chk-ai_video_audio")) document.getElementById("chk-ai_video_audio").checked = cfg.ai_video_audio !== false;
+    if (document.getElementById("chk-ai_video_group_images")) document.getElementById("chk-ai_video_group_images").checked = cfg.ai_video_group_images !== false;
+    if (document.getElementById("chk-ai_video_prompt_extend")) document.getElementById("chk-ai_video_prompt_extend").checked = cfg.ai_video_prompt_extend !== false;
     setVal("director_provider", cfg.director_provider || "qwen");
     setVal("mix_target_sec", cfg.mix_target_sec ?? 30);
     setAgyModel(cfg.antigravity_model);
@@ -1658,7 +1765,11 @@
     if (res.ok) {
       document.getElementById("workFolderDisplay").textContent = res.work_folder || "";
       document.getElementById("work_folder").value = res.work_folder || "";
-      document.getElementById("scanCountBadge").textContent = `已识别 ${res.videos} 个视频`;
+      const imgCnt = Number(res.images || 0);
+      const scanText = (createMode === "ai_video_gen" || imgCnt > 0)
+        ? `已识别 ${res.videos} 个视频 · ${imgCnt} 张图`
+        : `已识别 ${res.videos} 个视频`;
+      document.getElementById("scanCountBadge").textContent = scanText;
       document.getElementById("sidebarQueueBadge").textContent = `${res.tasks} 条`;
       lastFinishedSamples = res.finished_samples || [];
       lastSourceSamples = res.sample_files || [];
@@ -2366,12 +2477,20 @@
   };
 
   function renderDirectorCard() {
-    const on = createMode !== "title_cover";
+    const isAiGen = createMode === "ai_video_gen";
+    const on = !isAiGen && createMode !== "title_cover";
     const hints = createMode === "mix_cut" ? DIRECTOR_HINTS : SINGLE_HINTS;
     const card = document.getElementById("directorCard");
     card.classList.toggle("hidden", !on);
     card.classList.toggle("flex", on);
-    document.getElementById("directorHint").textContent = hints[document.getElementById("director_provider").value] || "";
+    if (on) {
+      document.getElementById("directorHint").textContent = hints[document.getElementById("director_provider").value] || "";
+    }
+    const aiCard = document.getElementById("aiVideoGenCard");
+    if (aiCard) {
+      aiCard.classList.toggle("hidden", !isAiGen);
+      aiCard.classList.toggle("flex", isAiGen);
+    }
   }
 
   async function onDirectorChange() {
