@@ -229,7 +229,11 @@ def index() -> FileResponse:
 
 @app.get("/api/env")
 def api_env() -> Dict[str, Any]:
-    caps = check_capabilities()
+    try:
+        caps = check_capabilities()
+    except FileNotFoundError as e:
+        # 缺 ffmpeg 时界面照常打开，并明确告诉用户缺什么
+        caps = {"ffmpeg_path": "", "nvenc": False, "libass": False, "error": str(e)}
     cfg = load_config()
     wf = _resolve_work_folder(cfg)
     units, raw_vids = job_manager.scan_work_folder(
@@ -260,6 +264,7 @@ def api_env() -> Dict[str, Any]:
         "app_sha": cloud_updater.local_commit_sha(),
         "github_repo": cloud_updater.REPO,
         "backup_count": len(cloud_updater.list_backups()),
+        "launcher_outdated": cloud_updater.launcher_outdated(),
     }
 
 
@@ -891,6 +896,11 @@ def api_update_rollback() -> Dict[str, Any]:
     if busy:
         return {"ok": False, "error": busy}
     return cloud_updater.rollback_last_backup()
+
+
+@app.post("/api/update/launcher")
+def api_update_launcher() -> Dict[str, Any]:
+    return cloud_updater.update_launcher()
 
 
 @app.post("/api/update/restart")

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -21,6 +22,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import quote
 
 import build_info
 from core.config import BASE_DIR, SECRET_CONFIG_KEYS, load_config
@@ -428,6 +430,71 @@ def rollback_last_backup() -> Dict[str, Any]:
         }
     except Exception as exc:
         return {"ok": False, "message": f"回退失败：{exc}"}
+
+
+# --- 桌面程序（exe）更换：代码热升级不碰 exe，这里单独比对指纹、校验后替换 ---
+def _launcher_info() -> tuple[str, str]:
+    text = (BASE_DIR / "build_info.py").read_text(encoding="utf-8", errors="ignore")
+    exe = re.search(r'LAUNCHER_EXE\s*=\s*"([^"/\\\\]+\.exe)"', text)
+    sha = re.search(r'LAUNCHER_SHA256\s*=\s*"([0-9a-f]{64})"', text)
+    return (exe.group(1) if exe else ""), (sha.group(1) if sha else "")
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def launcher_outdated() -> bool:
+    """当前代码需要的桌面程序，和文件夹里的 exe 不一致时返回 True（仅 Windows）。"""
+    if os.name != "nt":
+        return False
+    try:
+        name, sha = _launcher_info()
+        exe = BASE_DIR / name
+        return bool(name and sha) and (not exe.is_file() or _file_sha256(exe) != sha)
+    except OSError:
+        return False
+
+
+def replace_launcher(data: bytes) -> Path:
+    """校验指纹后替换 exe。正在运行的 exe 不能覆盖但可以改名，所以先改名再放新的。"""
+    name, sha = _launcher_info()
+    if not name or not sha:
+        raise RuntimeError("版本信息里没有桌面程序的指纹。")
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise RuntimeError("下载的桌面程序和当前版本对不上，请先点「检查更新」升级到最新版再试。")
+    exe = BASE_DIR / name
+    old, new = exe.with_suffix(".old.exe"), exe.with_suffix(".new.exe")
+    new.write_bytes(data)
+    if old.exists():
+        old.unlink()
+    if exe.exists():
+        exe.rename(old)
+    try:
+        new.rename(exe)
+    except OSError:
+        if old.exists():
+            old.rename(exe)
+        raise
+    return exe
+
+
+def update_launcher() -> Dict[str, Any]:
+    try:
+        name, _ = _launcher_info()
+        data = _run_gh(
+            ["api", f"repos/{REPO}/contents/{quote(name)}?ref={BRANCH}", "-H", "Accept: application/vnd.github.raw"],
+            timeout=120,
+            binary=True,
+        )
+        exe = replace_launcher(data)
+        subprocess.Popen([str(exe)], cwd=str(BASE_DIR), close_fds=True)
+        append_runtime_log("系统", "✅ 桌面程序已更换为新版")
+        return {"ok": True, "message": "新窗口正在打开，这个旧窗口可以关掉了。"}
+    except PermissionError:
+        return {"ok": False, "message": "旧的桌面程序正被占用。请右键右下角图标退出软件，重新打开后再点一次。"}
+    except Exception as exc:
+        return {"ok": False, "message": f"更换桌面程序失败：{exc}"}
 
 
 def schedule_backend_restart() -> None:

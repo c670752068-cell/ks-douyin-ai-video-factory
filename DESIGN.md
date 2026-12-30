@@ -125,6 +125,20 @@ spacing:
   space-xl: 1.5rem
 ---
 
+## 桌面版界面规范（3.5V 起以本节为准）
+
+- 整个窗口不滚动，只有列表和设置区内部滚动。最小窗口 1080×660。
+- 结构固定：40px 自绘标题栏，72px 左侧图标导航，中间停靠面板，28px 状态栏。
+- 面板之间用 1px 线（#DFE3E1）隔开，不用卡片、大圆角、阴影和渐变。圆角 4px。
+- 颜色：窗口 #F3F4F5，面板 #FFFFFF，文字 #1B1F1D，次要文字 #5C6662，主色 #00785A，选中 #E3F3EC，提醒 #FFB020。
+- 正文 12.5–13px，按钮和输入框高 28px，主按钮 36px，表格行高 34px 左右。
+- 账号、发布任务一律用表格；每页只有一个主按钮，放在右下角操作栏。
+- 标题栏的最小化、最大化、关闭只在软件窗口里显示（`body.framed`），页面和窗口之间用 `chrome.webview` 消息通信，见 `launcher/MainWindow.cs`。
+- 设计稿：Stitch 项目「带货发财树桌面端设计」。
+
+以下是 3.4V 及以前的网页版规范，只作参考。
+
+
 ## Brand & Style
 
 This design system establishes a crisp, high-density desktop SaaS productivity workbench tailored for power users, creators, and knowledge workers. Drawing inspiration from Linear, Raycast, and modern desktop creator studios, it prioritizes speed, clarity, and effortless focus over decorative flourish.

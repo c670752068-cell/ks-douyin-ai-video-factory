@@ -18,3 +18,8 @@ venv/
 build/
 dist/
 *.spec
+
+# Launcher build cache
+launcher/obj/
+*.old.exe
+*.new.exe

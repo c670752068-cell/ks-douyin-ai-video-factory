@@ -1,3 +1,4 @@
+import hashlib
 import sys
 from pathlib import Path
 
@@ -5,6 +6,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app as app_mod
@@ -93,3 +95,35 @@ def test_daily_log_append_and_api_routes():
     upd_st = client.get("/api/update/status")
     assert upd_st.status_code == 200
     assert upd_st.json()["ok"] is True
+
+
+def test_replace_launcher_checks_hash_and_keeps_old_copy(tmp_path: Path, monkeypatch):
+    new_data = b"new launcher"
+    sha = hashlib.sha256(new_data).hexdigest()
+    (tmp_path / "build_info.py").write_text(
+        f'LAUNCHER_EXE = "测试.exe"\nLAUNCHER_SHA256 = "{sha}"\n', encoding="utf-8"
+    )
+    exe = tmp_path / "测试.exe"
+    exe.write_bytes(b"old launcher")
+    monkeypatch.setattr(cloud_updater, "BASE_DIR", tmp_path)
+
+    # 指纹不对：拒绝，原来的 exe 不动
+    with pytest.raises(RuntimeError):
+        cloud_updater.replace_launcher(b"something else")
+    assert exe.read_bytes() == b"old launcher"
+
+    # 指纹正确：换成新的，旧的留一份；重复执行也不会出错
+    for _ in range(2):
+        assert cloud_updater.replace_launcher(new_data) == exe
+        assert exe.read_bytes() == new_data
+    assert not (tmp_path / "测试.new.exe").exists()
+
+
+def test_env_still_works_without_ffmpeg(monkeypatch):
+    def missing():
+        raise FileNotFoundError("未找到可用的 ffmpeg.exe")
+
+    monkeypatch.setattr(app_mod, "check_capabilities", missing)
+    res = TestClient(app_mod.app).get("/api/env")
+    assert res.status_code == 200
+    assert "ffmpeg" in res.json()["capabilities"]["error"]
