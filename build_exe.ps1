@@ -1,20 +1,8 @@
 ﻿$ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-python -c "
-from PIL import Image, ImageDraw
-img = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
-# Stitch Emerald Workbench rounded gradient-style icon + white pine tree ('park')
-d.rounded_rectangle([(16, 16), (240, 240)], radius=56, fill=(15, 118, 110, 255))
-d.rounded_rectangle([(24, 24), (232, 232)], radius=48, fill=(0, 106, 99, 255))
-# Pine tree canopy & trunk
-d.polygon([(128, 54), (78, 122), (178, 122)], fill=(255, 255, 255, 255))
-d.polygon([(128, 92), (64, 168), (192, 168)], fill=(255, 255, 255, 255))
-d.rounded_rectangle([(116, 162), (140, 202)], radius=6, fill=(255, 255, 255, 255))
-img.save('launcher/app.ico', format='ICO', sizes=[(256,256), (64,64), (48,48), (32,32), (16,16)])
-print('ICO_GENERATED')
-"
+# 图标直接用仓库里的 launcher\app.ico（与 static\logo.svg 同款），不要在这里重新画
+if (-not (Test-Path "launcher\app.ico")) { throw "缺少 launcher\app.ico" }
 
 $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:winexe /optimize+ `
