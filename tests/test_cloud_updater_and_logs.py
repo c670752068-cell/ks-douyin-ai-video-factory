@@ -14,6 +14,7 @@ from core import cloud_updater, runtime_log
 def test_redact_secrets_masks_patterns_and_extra_values():
     raw = (
         "dashscope=sk-sp-abc1234567890xyz "
+        "dotted=sk-sp-H.IMXXPD.aMiF.FakeTokenValue1234567890 "
         "openai=sk-1234567890abcdef1234 "
         "gemini=AIzaSyDummyKeyValue1234567890abcd "
         "gh=ghp_1234567890abcdefghij "
@@ -23,6 +24,8 @@ def test_redact_secrets_masks_patterns_and_extra_values():
     )
     redacted = cloud_updater.redact_secrets(raw, extra_secrets=["SUPER_CUSTOM_TOKEN_XYZ"])
     assert "sk-sp-abc1234567890xyz" not in redacted
+    assert "sk-sp-H.IMXXPD.aMiF.FakeTokenValue1234567890" not in redacted
+    assert "FakeTokenValue1234567890" not in redacted
     assert "sk-1234567890abcdef1234" not in redacted
     assert "AIzaSyDummyKeyValue1234567890abcd" not in redacted
     assert "ghp_1234567890abcdefghij" not in redacted

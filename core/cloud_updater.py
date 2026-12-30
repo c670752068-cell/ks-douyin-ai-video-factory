@@ -45,8 +45,8 @@ _IGNORED_NAMES = {"__pycache__", ".DS_Store", "Thumbs.db"}
 _IGNORED_SUFFIXES = (".pyc", ".pyo", ".exe", ".dll", ".log")
 
 _SECRET_REDACT_PATTERNS = (
-    (re.compile(r"sk-sp-[A-Za-z0-9_-]{8,}"), "[REDACTED_KEY]"),
-    (re.compile(r"sk-ws-[A-Za-z0-9_-]{8,}"), "[REDACTED_KEY]"),
+    (re.compile(r"sk-sp-[A-Za-z0-9._-]{8,}"), "[REDACTED_KEY]"),
+    (re.compile(r"sk-ws-[A-Za-z0-9._-]{8,}"), "[REDACTED_KEY]"),
     (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"), "[REDACTED_KEY]"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"), "[REDACTED_KEY]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{16,}\b"), "[REDACTED_TOKEN]"),
